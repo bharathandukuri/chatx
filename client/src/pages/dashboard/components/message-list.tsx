@@ -97,7 +97,7 @@ export function MessageList({
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
         {messages.map((message) => (
           <MessageBubble
-            key={"localId" in message ? message.localId : message._id}
+            key={message.localId || message._id}
             message={message}
             isOwn={message.senderId._id === currentUser._id}
             showSender={isGroup}

@@ -25,6 +25,7 @@ export interface PopulatedMessage extends Omit<
   Message,
   "senderId" | "replyTo"
 > {
+  __id: string;
   senderId: PublicUser;
   replyTo?: PopulatedMessage;
   localId: string;
@@ -33,6 +34,7 @@ export interface PopulatedMessage extends Omit<
 export type MessageStatus = "sending" | "sent" | "error";
 
 export interface MessageWithStatus extends PopulatedMessage {
+  _id: string;
   localId: string;
   status: MessageStatus;
   cancel?: () => void;
