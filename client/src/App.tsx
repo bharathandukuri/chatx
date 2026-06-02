@@ -1,0 +1,55 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import Login from "@/pages/auth/login";
+import Register from "@/pages/auth/register";
+import VerifyEmail from "@/pages/auth/verify-email";
+import VerifyEmailPending from "@/pages/auth/verify-email-pending";
+import ForgotPassword from "@/pages/auth/forgot-password";
+import ResetPassword from "@/pages/auth/reset-password";
+import VerifyEmailChange from "@/pages/auth/verify-email-change";
+import Dashboard from "@/pages/dashboard/dashboard";
+import CompleteProfile from "@/pages/complete-profile";
+import SettingsLayout from "@/pages/settings/layout";
+import SettingsProfilePage from "@/pages/settings/profile";
+import SettingsSessionsPage from "@/pages/settings/sessions";
+import SettingsAccountPage from "@/pages/settings/account";
+import SettingsAppearancePage from "@/pages/settings/appearance";
+import SettingsPrivacySecurityPage from "@/pages/settings/security";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/auth/login" element={<Login />} />
+      <Route path="/auth/register" element={<Register />} />
+      <Route path="/auth/verify-email" element={<VerifyEmail />} />
+      <Route
+        path="/auth/verify-email-pending"
+        element={<VerifyEmailPending />}
+      />
+      <Route path="/auth/forgot-password" element={<ForgotPassword />} />
+      <Route path="/auth/reset-password" element={<ResetPassword />} />
+      <Route
+        path="/auth/verify-email-change"
+        element={<VerifyEmailChange />}
+      />
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/complete-profile" element={<CompleteProfile />} />
+
+        <Route path="/settings" element={<SettingsLayout />}>
+          <Route index element={<Navigate to="/settings/profile" replace />} />
+          <Route path="profile" element={<SettingsProfilePage />} />
+          <Route path="sessions" element={<SettingsSessionsPage />} />
+          <Route path="account" element={<SettingsAccountPage />} />
+          <Route path="appearance" element={<SettingsAppearancePage />} />
+          <Route path="security" element={<SettingsPrivacySecurityPage />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<Navigate to="/auth/login" replace />} />
+    </Routes>
+  );
+}
+
+export default App;

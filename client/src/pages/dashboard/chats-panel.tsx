@@ -1,0 +1,75 @@
+import { useState } from "react";
+import { PlusIcon, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { ConversationList } from "@/pages/dashboard/conversation-list";
+import type { ConversationFilter } from "@/types/chat";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+type ChatsPanelProps = {
+  currentUserId?: string;
+  filter: ConversationFilter;
+  setNewGroupOpen: (open: boolean) => void;
+  setNewDmOpen: (open: boolean) => void;
+};
+
+export function ChatsPanel({
+  currentUserId,
+  filter,
+  setNewDmOpen,
+  setNewGroupOpen,
+}: ChatsPanelProps) {
+  const [query, setQuery] = useState("");
+
+  const title = filter === "dm" ? "Chats" : "Groups";
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 space-y-3 border-b border-border/50 bg-card/20 px-4 py-4">
+        <div className="flex flex-row items-center justify-between">
+          <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  if (filter === "dm") {
+                    setNewDmOpen(true);
+                  } else {
+                    setNewGroupOpen(true);
+                  }
+                }}
+              >
+                <PlusIcon className="size-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              New {title.toLowerCase().substring(0, title.length - 1)}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+
+        <div className="relative">
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search conversations..."
+            className="h-9 pl-9"
+          />
+        </div>
+      </div>
+
+      <ConversationList
+        currentUserId={currentUserId}
+        searchQuery={query}
+        filter={filter}
+      />
+    </div>
+  );
+}

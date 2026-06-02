@@ -1,0 +1,89 @@
+import api from "../axios";
+import { type AxiosProgressEvent } from "axios";
+import type { ApiResponse } from "@/types/api";
+import type { PopulatedMessage } from "@/types/chat";
+
+export interface SendMessagePayload {
+  text?: string;
+  replyTo?: string;
+  files?: File[];
+  localId?: string;
+}
+
+export type SendMessageResponse = ApiResponse<PopulatedMessage>;
+
+export async function sendMessage(
+  conversationId: string,
+  payload: SendMessagePayload,
+  signal?: AbortSignal,
+  onUploadProgress?: (progressEvent: AxiosProgressEvent) => void
+) {
+  const formData = new FormData();
+  if (payload.text) formData.append("text", payload.text);
+  if (payload.replyTo) formData.append("replyTo", payload.replyTo);
+  if (payload.localId) formData.append("localId", payload.localId);
+
+  payload.files?.forEach((file) => formData.append("attachments", file));
+
+  const res = await api.post<SendMessageResponse>(
+    `/messages/${conversationId}`,
+    formData,
+    {
+      signal,
+      headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: onUploadProgress,
+    }
+  );
+  return res.data;
+}
+
+export interface GetMessagesData {
+  messages: PopulatedMessage[];
+  nextCursor: string | null;
+}
+
+export type GetMessagesResponse = ApiResponse<GetMessagesData>;
+
+export async function getMessages(
+  conversationId: string,
+  cursor?: string,
+  limit: number = 50
+) {
+  const res = await api.get<GetMessagesResponse>(
+    `/messages/${conversationId}`,
+    {
+      params: { cursor, limit },
+    }
+  );
+  return res.data;
+}
+
+export async function markMessagesRead(conversationId: string) {
+  const res = await api.post<ApiResponse<{ modifiedCount: number }>>(
+    `/messages/${conversationId}/read`
+  );
+  return res.data;
+}
+
+export async function editMessage(messageId: string, text: string) {
+  const res = await api.patch<ApiResponse<{ message: PopulatedMessage }>>(
+    `/messages/${messageId}`,
+    { text }
+  );
+  return res.data;
+}
+
+export async function deleteMessage(messageId: string) {
+  const res = await api.delete<ApiResponse<{ message: PopulatedMessage }>>(
+    `/messages/${messageId}`
+  );
+  return res.data;
+}
+
+export async function reactToMessage(messageId: string, emoji: string) {
+  const res = await api.post<ApiResponse<{ message: PopulatedMessage }>>(
+    `/messages/${messageId}/react`,
+    { emoji }
+  );
+  return res.data;
+}

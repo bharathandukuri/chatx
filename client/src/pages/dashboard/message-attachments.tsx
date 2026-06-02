@@ -1,0 +1,152 @@
+import { Download, FileText, Film, Music, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatFileSize, getAttachmentKind } from "@/lib/attachment-utils";
+import type { FileDetails } from "@/types/file-details";
+
+type MessageAttachmentsProps = {
+  attachments: FileDetails[];
+  isOwn?: boolean;
+  isSending?: boolean;
+  progress?: number;
+};
+
+export function MessageAttachments({
+  attachments,
+  isOwn = false,
+  isSending = false,
+  progress,
+}: MessageAttachmentsProps) {
+  if (!attachments.length) return null;
+
+  const images = attachments.filter(
+    (a) => getAttachmentKind(a.type, a.url) === "image"
+  );
+  const others = attachments.filter(
+    (a) => getAttachmentKind(a.type, a.url) !== "image"
+  );
+
+  return (
+    <div className="space-y-1.5 p-1.5">
+      {images.length > 0 && (
+        <div
+          className={cn(
+            "grid gap-1 overflow-hidden rounded-xl",
+            images.length === 1 ? "grid-cols-1" : "grid-cols-2"
+          )}
+        >
+          {images.map((file, index) => (
+            <a
+              key={`${file.publicId}-${index}`}
+              href={isSending ? undefined : file.url}
+              target={isSending ? undefined : "_blank"}
+              rel="noreferrer"
+              className={cn(
+                "relative block overflow-hidden rounded-lg bg-black/5",
+                isSending ? "cursor-default" : "cursor-pointer"
+              )}
+            >
+              <img
+                src={file.url}
+                alt={file.name ?? "Image"}
+                className={cn(
+                  "w-full object-cover transition-transform",
+                  !isSending && "hover:scale-[1.02]",
+                  images.length === 1 ? "max-h-72" : "h-36"
+                )}
+              />
+
+              {isSending && progress !== undefined && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-[2px]">
+                  <div className="flex flex-col items-center gap-1.5 rounded-full bg-background/80 px-3 py-1.5 shadow-sm">
+                    <Loader2 className="h-4 w-4 animate-spin text-foreground" />
+                    <span className="text-xs font-bold text-foreground">
+                      {progress}%
+                    </span>
+                  </div>
+                </div>
+              )}
+            </a>
+          ))}
+        </div>
+      )}
+
+      {others.map((file, index) => {
+        const kind = getAttachmentKind(file.type, file.url);
+        return (
+          <a
+            key={`${file.publicId}-${index}`}
+            href={isSending ? undefined : file.url}
+            target={isSending ? undefined : "_blank"}
+            rel="noreferrer"
+            className={cn(
+              "relative flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 transition-colors",
+              isOwn
+                ? "bg-primary-foreground/10 hover:bg-primary-foreground/15"
+                : "bg-muted/60 hover:bg-muted",
+              isSending ? "cursor-default opacity-80" : "cursor-pointer"
+            )}
+          >
+            {isSending && progress !== undefined && (
+              <div
+                className="absolute bottom-0 left-0 h-1 bg-primary/30 transition-all duration-300 ease-in-out"
+                style={{ width: `${progress}%` }}
+              />
+            )}
+
+            <div
+              className={cn(
+                "z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+                isOwn ? "bg-primary-foreground/15" : "bg-background"
+              )}
+            >
+              <KindIcon kind={kind} isOwn={isOwn} />
+            </div>
+
+            <div className="z-10 min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">
+                {file.name ?? "Attachment"}
+              </p>
+              {file.size ? (
+                <p
+                  className={cn(
+                    "text-xs",
+                    isOwn
+                      ? "text-primary-foreground/70"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {formatFileSize(file.size)}
+                </p>
+              ) : null}
+            </div>
+
+            {!isSending && (
+              <Download
+                className={cn(
+                  "z-10 h-4 w-4 shrink-0",
+                  isOwn ? "text-primary-foreground/80" : "text-muted-foreground"
+                )}
+              />
+            )}
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+function KindIcon({
+  kind,
+  isOwn,
+}: {
+  kind: ReturnType<typeof getAttachmentKind>;
+  isOwn: boolean;
+}) {
+  const className = cn(
+    "h-5 w-5",
+    isOwn ? "text-primary-foreground" : "text-primary"
+  );
+  if (kind === "video") return <Film className={className} />;
+  if (kind === "audio") return <Music className={className} />;
+  return <FileText className={className} />;
+}

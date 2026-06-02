@@ -1,0 +1,117 @@
+import { useEffect, useMemo, useState } from "react";
+import { useGetMe } from "@/api/hooks/user";
+import { useChatSocket } from "@/hooks/use-chat-socket";
+import { cn } from "@/lib/utils";
+import { toPublicUser } from "@/lib/chat-utils";
+import { AppNav } from "@/pages/dashboard/app-nav";
+import { ChatWindow } from "@/pages/dashboard/chat-window";
+import { ChatsPanel } from "@/pages/dashboard/chats-panel";
+import { NewDmDialog } from "@/pages/dashboard/new-dm-dialog";
+import { NewGroupDialog } from "@/pages/dashboard/new-group-dialog";
+import { useChatStore } from "@/store/chat";
+import type { PublicUser } from "@/types/chat";
+import { useNavigate } from "react-router-dom";
+
+export default function DashboardPage() {
+  const [filter, setFilter] = useState<"dm" | "groups">("dm");
+  const [newGroupOpen, setNewGroupOpen] = useState(false);
+  const [newDmOpen, setNewDmOpen] = useState(false);
+  const { data: meData } = useGetMe();
+
+  useChatSocket();
+
+  const fetchConversations = useChatStore((s) => s.fetchConversations);
+  const conversations = useChatStore((state) => state.conversations);
+  const activeConversationId = useChatStore(
+    (state) => state.activeConversationId
+  );
+  const setActiveConversation = useChatStore(
+    (state) => state.setActiveConversation
+  );
+
+  const currentUser: PublicUser | null = meData?.data?.user
+    ? toPublicUser(meData.data.user)
+    : null;
+
+  const activeConversation = useMemo(
+    () =>
+      conversations.find((item) => item._id === activeConversationId) ?? null,
+    [conversations, activeConversationId]
+  );
+
+  const showChatOnMobile = !!activeConversation;
+
+  const navigate = useNavigate();
+  const setCurrentUserId = useChatStore((s) => s.setCurrentUserId);
+
+  useEffect(() => {
+    if (currentUser?._id) {
+      setCurrentUserId(currentUser._id);
+    }
+  }, [currentUser?._id, setCurrentUserId]);
+
+  useEffect(() => {
+    fetchConversations();
+  }, [fetchConversations]);
+
+  function handleSettingsClick() {
+    navigate("/settings");
+  }
+
+  function handleLogout() {
+    navigate("/");
+  }
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
+      <AppNav
+        variant="sidebar"
+        filter={filter}
+        setFilter={setFilter}
+        currentUser={currentUser}
+        onSettingsClick={handleSettingsClick}
+      />
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <aside
+          className={cn(
+            "flex min-h-0 w-full shrink-0 flex-col border-r border-border/50 bg-card/20 md:w-80 lg:w-85",
+            showChatOnMobile ? "hidden md:flex" : "flex flex-1 md:flex-none"
+          )}
+        >
+          <ChatsPanel
+            currentUserId={currentUser?._id}
+            filter={filter}
+            setNewGroupOpen={setNewGroupOpen}
+            setNewDmOpen={setNewDmOpen}
+          />
+        </aside>
+
+        <main
+          className={cn(
+            "min-h-0 min-w-0 flex-1 flex-col",
+            showChatOnMobile ? "flex" : "hidden md:flex"
+          )}
+        >
+          <ChatWindow
+            conversation={activeConversation}
+            currentUser={currentUser}
+            onBack={() => setActiveConversation(null)}
+          />
+        </main>
+      </div>
+
+      <AppNav
+        variant="bottom"
+        filter={filter}
+        setFilter={setFilter}
+        onSettingsClick={handleSettingsClick}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+      />
+
+      <NewDmDialog open={newDmOpen} onOpenChange={setNewDmOpen} />
+      <NewGroupDialog open={newGroupOpen} onOpenChange={setNewGroupOpen} />
+    </div>
+  );
+}

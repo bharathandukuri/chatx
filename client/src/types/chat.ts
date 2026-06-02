@@ -1,0 +1,51 @@
+import type { PopulatedConversation } from '@/types/conversation';
+import type { PopulatedMessage, MessageWithStatus, SendMessageInput, MessageStatus } from '@/types/message';
+import type { PublicUser } from '@/types/user';
+
+export type { PublicUser, PopulatedConversation, PopulatedMessage, MessageWithStatus, SendMessageInput, MessageStatus };
+
+export type ConversationFilter = 'dm' | 'groups';
+
+export type ConversationMessages = {
+  messages: (PopulatedMessage | MessageWithStatus)[];
+  loadMoreMessages: () => Promise<number>;
+  isLoadingMore: boolean;
+  hasMore: boolean;
+  nextCursor: string | null;
+  isLoaded?: boolean;
+};
+
+export interface ChatStore {
+  conversations: PopulatedConversation[];
+  isLoadingConversations: boolean;
+  messages: Record<string, ConversationMessages>;
+  activeConversationId: string | null;
+  mutedConversationIds: string[];
+
+  currentUserId: string | null;
+  setCurrentUserId: (id: string | null) => void;
+
+  setActiveConversation: (id: string | null) => void;
+  fetchConversations: () => Promise<void>;
+
+  sendNewMessage: (
+    conversationId: string,
+    input: SendMessageInput,
+    sender: PublicUser,
+    localId?: string
+  ) => Promise<void>;
+
+  createConversation: (name: string, participantIds: string[]) => void;
+  startDm: (participantId: string) => Promise<void>;
+
+  onNewMessage: (message: PopulatedMessage) => void;
+  onUploadProgress: (data: { localId: string; progress: number }) => void;
+  markConversationRead: (conversationId: string) => void;
+  applyMessagesRead: (conversationId: string, readerId: string) => void;
+  onMessageEdited: (message: PopulatedMessage) => void;
+  onMessageDeleted: (message: PopulatedMessage) => void;
+  onMessageReacted: (message: PopulatedMessage) => void;
+  onConversationUpdated: (conversation: PopulatedConversation) => void;
+  removeConversationLocally: (conversationId: string) => void;
+  toggleMuteConversation: (conversationId: string) => void;
+}

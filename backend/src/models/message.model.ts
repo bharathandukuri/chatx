@@ -1,0 +1,79 @@
+import mongoose, { Document, Schema } from "mongoose";
+import { fileSchema, FileSubDocument } from "@/models/file.model";
+
+export interface MessageDocument extends Document {
+  conversationId: mongoose.Types.ObjectId;
+  senderId: mongoose.Types.ObjectId;
+  text?: string;
+  attachments?: FileSubDocument[];
+  readBy: mongoose.Types.ObjectId[];
+  replyTo?: mongoose.Types.ObjectId;
+  isDeleted: boolean;
+  isEdited?: boolean;
+  reactions?: {
+    userId: mongoose.Types.ObjectId;
+    emoji: string;
+  }[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const messageSchema = new Schema<MessageDocument>(
+  {
+    conversationId: {
+      type: Schema.Types.ObjectId,
+      ref: "Conversation",
+      required: true,
+    },
+    senderId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    text: {
+      type: String,
+      trim: true,
+    },
+    attachments: [fileSchema],
+    readBy: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+    replyTo: {
+      type: Schema.Types.ObjectId,
+      ref: "Message",
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
+    isEdited: {
+      type: Boolean,
+      default: false,
+    },
+    reactions: [
+      {
+        userId: {
+          type: Schema.Types.ObjectId,
+          ref: "User",
+          required: true,
+        },
+        emoji: {
+          type: String,
+          required: true,
+        },
+      },
+    ],
+  },
+  { timestamps: true },
+);
+
+// Compound index for extremely fast retrieval and pagination of messages in a conversation
+messageSchema.index({ conversationId: 1, createdAt: -1 });
+
+export const Message = mongoose.model<MessageDocument>(
+  "Message",
+  messageSchema,
+);

@@ -1,0 +1,659 @@
+import { FileSubDocument } from "@/models/file.model";
+import { User } from "@/models/user.model";
+import { Report } from "@/models/report.model";
+import {
+  BadRequestError,
+  ConflictError,
+  InternalServerError,
+  NotFoundError,
+} from "@/utils/app-error";
+import { deleteFile, uploadFile } from "@/utils/cloudinary";
+import speakeasy from "speakeasy";
+import qrcode from "qrcode";
+import crypto from "crypto";
+import { sendEmail } from "@/utils/email";
+import {
+  generate2FAOtpTemplate,
+  TwoFAOtpSubject,
+} from "@/templates/email-templates";
+import { generateVerificationToken } from "@/utils/verificationToken";
+
+function isProfileComplete(user: {
+  name?: string;
+  username?: string;
+  dob?: Date;
+}): boolean {
+  return !!(user.name && user.username && user.dob);
+}
+
+export async function updateProfile(
+  userId: string,
+  data: {
+    name?: string;
+    bio?: string;
+    removeAvatar?: string;
+    dob?: string;
+    privacyOnlineStatus?: string;
+    privacyLastSeen?: string;
+    privacyReadReceipts?: boolean | string;
+    privacyAllowUnknown?: boolean | string;
+  },
+  file?: Express.Multer.File,
+): Promise<{ user: any; isProfileComplete: boolean }> {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  const {
+    name,
+    bio,
+    removeAvatar,
+    dob,
+    privacyOnlineStatus,
+    privacyLastSeen,
+    privacyReadReceipts,
+    privacyAllowUnknown,
+  } = data;
+
+  let avatar: FileSubDocument | undefined = undefined;
+
+  if (removeAvatar === "true") {
+    if (user.avatar?.publicId) {
+      try {
+        await deleteFile(user.avatar.publicId);
+      } catch (err) {
+        console.warn("Failed to delete avatar:", err);
+      }
+    }
+    user.avatar = undefined;
+  } else if (file) {
+    const fileUpload = await uploadFile(file);
+
+    if (!fileUpload) {
+      throw new InternalServerError(
+        "Error uploading file",
+        "FILE_UPLOAD_FAILED",
+      );
+    }
+
+    if (user.avatar?.publicId) {
+      try {
+        await deleteFile(user.avatar.publicId);
+      } catch (err) {
+        console.warn("Old avatar deletion failed:", err);
+      }
+    }
+
+    avatar = {
+      url: fileUpload.secure_url,
+      publicId: fileUpload.public_id,
+    } as FileSubDocument;
+  }
+
+  if (name) user.name = name;
+  if (avatar) user.avatar = avatar;
+  if (bio !== undefined) user.bio = bio;
+  if (dob) user.dob = new Date(dob);
+
+  if (privacyOnlineStatus !== undefined) {
+    user.privacyOnlineStatus = privacyOnlineStatus as any;
+  }
+  if (privacyLastSeen !== undefined) {
+    user.privacyLastSeen = privacyLastSeen as any;
+  }
+  if (privacyReadReceipts !== undefined) {
+    user.privacyReadReceipts =
+      privacyReadReceipts === true || privacyReadReceipts === "true";
+  }
+  if (privacyAllowUnknown !== undefined) {
+    user.privacyAllowUnknown =
+      privacyAllowUnknown === true || privacyAllowUnknown === "true";
+  }
+
+  await user.save();
+
+  return { user, isProfileComplete: isProfileComplete(user) };
+}
+
+export async function completeProfile(
+  userId: string,
+  data: {
+    name: string;
+    username: string;
+    dob: string;
+    bio?: string;
+    removeAvatar?: string;
+  },
+  file?: Express.Multer.File,
+): Promise<{ user: any; isProfileComplete: boolean }> {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  if (isProfileComplete(user)) {
+    throw new BadRequestError("Profile is already completed", "BAD_REQUEST");
+  }
+
+  const { name, username, dob, bio, removeAvatar } = data;
+  const normalizedUsername = username.trim();
+
+  if (normalizedUsername !== user.username) {
+    const existing = await User.findOne({ username: normalizedUsername });
+    if (existing) {
+      throw new ConflictError("Username is already taken", "USERNAME_TAKEN");
+    }
+  }
+
+  let avatar: FileSubDocument | undefined = undefined;
+
+  if (removeAvatar === "true") {
+    if (user.avatar?.publicId) {
+      try {
+        await deleteFile(user.avatar.publicId);
+      } catch (err) {
+        console.warn("Failed to delete avatar:", err);
+      }
+    }
+    user.avatar = undefined;
+  } else if (file) {
+    const fileUpload = await uploadFile(file);
+
+    if (!fileUpload) {
+      throw new InternalServerError(
+        "Error uploading file",
+        "FILE_UPLOAD_FAILED",
+      );
+    }
+
+    if (user.avatar?.publicId) {
+      try {
+        await deleteFile(user.avatar.publicId);
+      } catch (err) {
+        console.warn("Old avatar deletion failed:", err);
+      }
+    }
+
+    avatar = {
+      url: fileUpload.secure_url,
+      publicId: fileUpload.public_id,
+    } as FileSubDocument;
+  }
+
+  user.name = name.trim();
+  user.username = normalizedUsername;
+  user.dob = new Date(dob);
+  if (bio !== undefined) user.bio = bio;
+  if (avatar) user.avatar = avatar;
+
+  await user.save();
+
+  return { user, isProfileComplete: true };
+}
+
+export async function getMe(
+  userId: string,
+): Promise<{ user: any; isProfileComplete: boolean }> {
+  const user = await User.findById(userId);
+
+  if (!user) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  return { user, isProfileComplete: isProfileComplete(user) };
+}
+
+export async function checkUsername(
+  username: string,
+): Promise<{ available: boolean }> {
+  const existing = await User.findOne({ username });
+  return { available: !existing };
+}
+
+export async function getUsers(
+  query: { search: string; cursor?: string; limit?: string },
+  currentUserId: string,
+): Promise<{
+  users: any[];
+  pagination: { nextCursor: any; hasNextPage: boolean; limit: number };
+}> {
+  const { search, cursor, limit = "10" } = query;
+  const limitNumber = parseInt(limit, 10) || 10;
+
+  const { Conversation } = await import("@/models/conversation.model");
+  const conversations = await Conversation.find(
+    { participants: currentUserId },
+    { participants: 1 },
+  );
+  const knownUserIds = new Set<string>();
+  conversations.forEach((c) => {
+    c.participants.forEach((p) => {
+      knownUserIds.add(p.toString());
+    });
+  });
+
+  const mongoose = await import("mongoose");
+  const knownUserObjectIds = Array.from(knownUserIds).map(
+    (id) => new mongoose.Types.ObjectId(id),
+  );
+
+  const currentUser = await User.findById(currentUserId, { blockedUsers: 1 });
+  const usersWhoBlockedMe = await User.find(
+    { blockedUsers: currentUserId },
+    { _id: 1 },
+  );
+  const excludeUserIds = [
+    new mongoose.Types.ObjectId(currentUserId),
+    ...(currentUser?.blockedUsers || []),
+    ...usersWhoBlockedMe.map((u) => u._id),
+  ];
+
+  let searchCriteria: any = {};
+  if (search.startsWith("@")) {
+    searchCriteria.username = { $regex: search.slice(1), $options: "i" };
+  } else {
+    searchCriteria.$or = [
+      { username: { $regex: search, $options: "i" } },
+      { name: { $regex: search, $options: "i" } },
+    ];
+  }
+
+  const dbQuery: any = {
+    _id: { $nin: excludeUserIds },
+    ...searchCriteria,
+    $or: [
+      { privacyAllowUnknown: { $ne: false } },
+      { _id: { $in: knownUserObjectIds } },
+    ],
+  };
+
+  if (cursor) {
+    dbQuery._id = { ...dbQuery._id, $gt: new mongoose.Types.ObjectId(cursor) };
+  }
+
+  const users = await User.find(dbQuery)
+    .sort({ _id: 1 })
+    .limit(limitNumber + 1);
+
+  const hasNextPage = users.length > limitNumber;
+
+  if (hasNextPage) {
+    users.pop();
+  }
+
+  const nextCursor = hasNextPage ? users[users.length - 1]._id : null;
+
+  return {
+    users,
+    pagination: {
+      nextCursor,
+      hasNextPage,
+      limit: limitNumber,
+    },
+  };
+}
+
+export async function blockUser(
+  currentUserId: string,
+  targetUserId: string,
+): Promise<void> {
+  if (currentUserId === targetUserId) {
+    throw new BadRequestError("You cannot block yourself", "BAD_REQUEST");
+  }
+
+  const targetUser = await User.findById(targetUserId);
+  if (!targetUser) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  await User.findByIdAndUpdate(currentUserId, {
+    $addToSet: { blockedUsers: targetUser._id },
+  });
+}
+
+export async function unblockUser(
+  currentUserId: string,
+  targetUserId: string,
+): Promise<void> {
+  const targetUser = await User.findById(targetUserId);
+  if (!targetUser) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  await User.findByIdAndUpdate(currentUserId, {
+    $pull: { blockedUsers: targetUser._id },
+  });
+}
+
+export async function reportUser(
+  reporterId: string,
+  targetUserId: string,
+  reason?: string,
+): Promise<void> {
+  const targetUser = await User.findById(targetUserId);
+  if (!targetUser) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  await Report.create({
+    reporterId,
+    reportedUserId: targetUser._id,
+    reason: reason || "Reported by user",
+  });
+}
+
+export async function getBlockedUsers(
+  userId: string,
+): Promise<{ blockedUsers: any[] }> {
+  const populatedUser = await User.findById(userId).populate(
+    "blockedUsers",
+    "name email avatar username",
+  );
+
+  return { blockedUsers: populatedUser?.blockedUsers || [] };
+}
+
+export async function changePassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  const isPasswordValid = await user.comparePassword(currentPassword);
+  if (!isPasswordValid) {
+    throw new BadRequestError(
+      "Invalid current password",
+      "INVALID_CREDENTIALS",
+    );
+  }
+
+  user.password = newPassword;
+  await user.save();
+}
+
+export async function changeUsername(
+  userId: string,
+  newUsername: string,
+  currentPassword: string,
+): Promise<{ user: any }> {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  const isPasswordValid = await user.comparePassword(currentPassword);
+  if (!isPasswordValid) {
+    throw new BadRequestError("Invalid password", "INVALID_CREDENTIALS");
+  }
+
+  const normalizedUsername = newUsername.trim();
+  if (normalizedUsername === user.username) {
+    throw new BadRequestError(
+      "New username must be different from current username",
+      "BAD_REQUEST",
+    );
+  }
+
+  const existing = await User.findOne({ username: normalizedUsername });
+  if (existing) {
+    throw new ConflictError("Username is already taken", "USERNAME_TAKEN");
+  }
+
+  user.username = normalizedUsername;
+  await user.save();
+
+  return { user };
+}
+
+export async function changeEmail(
+  userId: string,
+  newEmail: string,
+  currentPassword: string,
+): Promise<{ message: string }> {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new NotFoundError("User not found", "USER_NOT_FOUND");
+  }
+
+  const isPasswordValid = await user.comparePassword(currentPassword);
+  if (!isPasswordValid) {
+    throw new BadRequestError("Invalid password", "INVALID_CREDENTIALS");
+  }
+
+  const targetEmail = newEmail.toLowerCase().trim();
+  if (targetEmail === user.email.toLowerCase()) {
+    throw new BadRequestError(
+      "New email must be different from current email",
+      "BAD_REQUEST",
+    );
+  }
+
+  const existingUser = await User.findOne({ email: targetEmail });
+  if (existingUser) {
+    throw new ConflictError(
+      "Email is already registered",
+      "EMAIL_ALREADY_EXISTS",
+    );
+  }
+
+  const verificationToken = generateVerificationToken(
+    targetEmail,
+    "EMAIL_CHANGE",
+  );
+
+  user.pendingEmail = targetEmail;
+  user.pendingEmailVerificationToken = verificationToken;
+  user.pendingEmailVerificationExpiry = new Date(Date.now() + 60 * 60 * 1000);
+
+  await user.save();
+
+  const verificationLink = `${process.env.FRONTEND_URL}/auth/verify-email-change?token=${verificationToken}`;
+
+  await sendEmail(
+    targetEmail,
+    "Verify Your New Email Address",
+    `You requested an email change to this address. Click the link to verify and complete the update: ${verificationLink}`,
+  );
+
+  return {
+    message:
+      "Verification link sent to your new email. Please verify it to complete the change.",
+  };
+}
+
+export async function deleteAccount(userId: string): Promise<void> {
+  await User.findByIdAndDelete(userId);
+}
+
+export async function setup2FA(
+  userId: string,
+  method: "totp" | "email",
+): Promise<{ qrDataUrl?: string; secret?: string; message?: string }> {
+  const user = await User.findById(userId);
+  if (!user) throw new NotFoundError("User not found", "USER_NOT_FOUND");
+
+  if (method === "totp" && user.twoFactorTotpEnabled) {
+    throw new BadRequestError(
+      "Authenticator App 2FA is already enabled",
+      "TWO_FA_ALREADY_ENABLED",
+    );
+  }
+  if (method === "email" && user.twoFactorEmailEnabled) {
+    throw new BadRequestError(
+      "Email OTP 2FA is already enabled",
+      "TWO_FA_ALREADY_ENABLED",
+    );
+  }
+
+  if (method === "totp") {
+    const secret = speakeasy.generateSecret({
+      name: `ChatX (${user.email})`,
+      issuer: "ChatX",
+    });
+
+    user.twoFactorTempSecret = secret.base32;
+    await user.save();
+
+    const qrDataUrl = await qrcode.toDataURL(secret.otpauth_url!);
+    return { qrDataUrl, secret: secret.base32 };
+  } else {
+    const otp = crypto.randomInt(100000, 999999).toString();
+    const expiry = new Date(Date.now() + 10 * 60 * 1000);
+
+    user.twoFactorEmailOtp = otp;
+    user.twoFactorEmailOtpExpiry = expiry;
+    await user.save();
+
+    await sendEmail(
+      user.email,
+      TwoFAOtpSubject,
+      generate2FAOtpTemplate(user.name, otp),
+    );
+
+    return { message: `OTP sent to ${user.email}` };
+  }
+}
+
+export async function verify2FA(
+  userId: string,
+  code: string,
+  method?: "totp" | "email",
+): Promise<void> {
+  const user = await User.findById(userId);
+  if (!user) throw new NotFoundError("User not found", "USER_NOT_FOUND");
+
+  const resolvedMethod =
+    method ||
+    (user.twoFactorTempSecret
+      ? "totp"
+      : user.twoFactorEmailOtp
+        ? "email"
+        : undefined);
+
+  if (resolvedMethod === "totp") {
+    if (user.twoFactorTotpEnabled) {
+      throw new BadRequestError(
+        "Authenticator App 2FA is already enabled",
+        "TWO_FA_ALREADY_ENABLED",
+      );
+    }
+    if (!user.twoFactorTempSecret) {
+      throw new BadRequestError(
+        "No TOTP setup in progress",
+        "TWO_FA_NO_PENDING",
+      );
+    }
+
+    const isValid = speakeasy.totp.verify({
+      secret: user.twoFactorTempSecret,
+      encoding: "base32",
+      token: code,
+      window: 2,
+    });
+
+    if (!isValid) {
+      throw new BadRequestError(
+        "Invalid verification code",
+        "TWO_FA_INVALID_CODE",
+      );
+    }
+
+    user.twoFactorSecret = user.twoFactorTempSecret;
+    user.twoFactorTempSecret = undefined;
+    user.twoFactorTotpEnabled = true;
+    user.twoFactorEnabled = true;
+  } else if (resolvedMethod === "email") {
+    if (user.twoFactorEmailEnabled) {
+      throw new BadRequestError(
+        "Email OTP 2FA is already enabled",
+        "TWO_FA_ALREADY_ENABLED",
+      );
+    }
+    if (!user.twoFactorEmailOtp) {
+      throw new BadRequestError(
+        "No Email OTP setup in progress",
+        "TWO_FA_NO_PENDING",
+      );
+    }
+
+    if (
+      !user.twoFactorEmailOtpExpiry ||
+      user.twoFactorEmailOtpExpiry < new Date()
+    ) {
+      throw new BadRequestError("OTP has expired", "TWO_FA_CODE_EXPIRED");
+    }
+
+    if (user.twoFactorEmailOtp !== code) {
+      throw new BadRequestError("Invalid OTP", "TWO_FA_INVALID_CODE");
+    }
+
+    user.twoFactorEmailOtp = undefined;
+    user.twoFactorEmailOtpExpiry = undefined;
+    user.twoFactorEmailEnabled = true;
+    user.twoFactorEnabled = true;
+  } else {
+    throw new BadRequestError("No 2FA setup in progress", "TWO_FA_NO_PENDING");
+  }
+
+  await user.save();
+}
+
+export async function disable2FA(
+  userId: string,
+  currentPassword: string,
+  method?: "totp" | "email",
+): Promise<void> {
+  const user = await User.findById(userId);
+  if (!user) throw new NotFoundError("User not found", "USER_NOT_FOUND");
+
+  if (!user.twoFactorEnabled) {
+    throw new BadRequestError("2FA is not enabled", "TWO_FA_NOT_ENABLED");
+  }
+
+  const isPasswordValid = await user.comparePassword(currentPassword);
+  if (!isPasswordValid) {
+    throw new BadRequestError(
+      "Invalid current password",
+      "INVALID_CREDENTIALS",
+    );
+  }
+
+  if (method === "totp") {
+    user.twoFactorTotpEnabled = false;
+    user.twoFactorSecret = undefined;
+    user.twoFactorTempSecret = undefined;
+  } else if (method === "email") {
+    user.twoFactorEmailEnabled = false;
+    user.twoFactorEmailOtp = undefined;
+    user.twoFactorEmailOtpExpiry = undefined;
+  } else {
+    user.twoFactorTotpEnabled = false;
+    user.twoFactorSecret = undefined;
+    user.twoFactorTempSecret = undefined;
+    user.twoFactorEmailEnabled = false;
+    user.twoFactorEmailOtp = undefined;
+    user.twoFactorEmailOtpExpiry = undefined;
+  }
+
+  user.twoFactorEnabled =
+    user.twoFactorTotpEnabled || user.twoFactorEmailEnabled;
+  await user.save();
+}
+
+export async function get2FAStatus(
+  userId: string,
+): Promise<{ enabled: boolean; totpEnabled: boolean; emailEnabled: boolean }> {
+  const user = await User.findById(userId);
+  if (!user) throw new NotFoundError("User not found", "USER_NOT_FOUND");
+
+  return {
+    enabled: user.twoFactorEnabled,
+    totpEnabled: user.twoFactorTotpEnabled,
+    emailEnabled: user.twoFactorEmailEnabled,
+  };
+}
