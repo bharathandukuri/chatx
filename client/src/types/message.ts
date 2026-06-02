@@ -25,7 +25,7 @@ export interface PopulatedMessage extends Omit<
   Message,
   "senderId" | "replyTo"
 > {
-  __id: string;
+  _id: string;
   senderId: PublicUser;
   replyTo?: PopulatedMessage;
   localId: string;
