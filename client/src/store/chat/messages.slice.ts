@@ -226,9 +226,11 @@ export const createMessagesSlice: StateCreator<
       text,
       attachments: input.files?.map((f) => ({
         url: URL.createObjectURL(f),
-        publicId: localId,
+        key: localId,
         createdAt: new Date(),
         type: f.type,
+        name: f.name,
+        size: f.size,
       })),
       senderId: sender,
       readBy: [],
@@ -289,7 +291,7 @@ export const createMessagesSlice: StateCreator<
           if (!progressEvent.total) return;
 
           const percentage = Math.round(
-            (progressEvent.loaded * 50) / progressEvent.total
+            (progressEvent.loaded * 90) / progressEvent.total
           );
 
           set((state) => {
@@ -395,11 +397,19 @@ export const createMessagesSlice: StateCreator<
         if (hasMsg) {
           updatedMessages[convId] = {
             ...slice,
-            messages: slice.messages.map((m) =>
-              "localId" in m && m.localId === data.localId
-                ? { ...m, progress: data.progress }
-                : m
-            ),
+            messages: slice.messages.map((m) => {
+              if ("localId" in m && m.localId === data.localId) {
+                const currentProgress =
+                  "progress" in m && typeof m.progress === "number"
+                    ? m.progress
+                    : 0;
+                return {
+                  ...m,
+                  progress: Math.max(currentProgress, data.progress),
+                };
+              }
+              return m;
+            }),
           };
           found = true;
           break;

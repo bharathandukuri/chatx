@@ -1,6 +1,7 @@
 import { Download, FileText, Film, Music, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatFileSize, getAttachmentKind } from "@/lib/attachment-utils";
+import { getFileUrl } from "@/lib/chat-utils";
 import type { FileDetails } from "@/types/file-details";
 
 type MessageAttachmentsProps = {
@@ -34,48 +35,56 @@ export function MessageAttachments({
             images.length === 1 ? "grid-cols-1" : "grid-cols-2"
           )}
         >
-          {images.map((file, index) => (
-            <a
-              key={`${file.publicId}-${index}`}
-              href={isSending ? undefined : file.url}
-              target={isSending ? undefined : "_blank"}
-              rel="noreferrer"
-              className={cn(
-                "relative block overflow-hidden rounded-lg bg-black/5",
-                isSending ? "cursor-default" : "cursor-pointer"
-              )}
-            >
-              <img
-                src={file.url}
-                alt={file.name ?? "Image"}
+          {images.map((file, index) => {
+            const fileUrl = getFileUrl(file.url);
+            const title = file.size
+              ? `${file.name ?? "Image"} (${formatFileSize(file.size)})`
+              : file.name;
+            return (
+              <a
+                key={`${file.key ?? file.publicId ?? file.url}-${index}`}
+                href={isSending ? undefined : fileUrl}
+                target={isSending ? undefined : "_blank"}
+                rel="noreferrer"
+                title={title}
                 className={cn(
-                  "w-full object-cover transition-transform",
-                  !isSending && "hover:scale-[1.02]",
-                  images.length === 1 ? "max-h-72" : "h-36"
+                  "relative block overflow-hidden rounded-lg bg-black/5",
+                  isSending ? "cursor-default" : "cursor-pointer"
                 )}
-              />
+              >
+                <img
+                  src={fileUrl}
+                  alt={file.name ?? "Image"}
+                  className={cn(
+                    "w-full object-cover transition-transform",
+                    !isSending && "hover:scale-[1.02]",
+                    images.length === 1 ? "max-h-72" : "h-36"
+                  )}
+                />
 
-              {isSending && progress !== undefined && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-[2px]">
-                  <div className="flex flex-col items-center gap-1.5 rounded-full bg-background/80 px-3 py-1.5 shadow-sm">
-                    <Loader2 className="h-4 w-4 animate-spin text-foreground" />
-                    <span className="text-xs font-bold text-foreground">
-                      {progress}%
-                    </span>
+                {isSending && progress !== undefined && (
+                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/40 backdrop-blur-[2px]">
+                    <div className="flex flex-col items-center gap-1.5 rounded-full bg-background/80 px-3 py-1.5 shadow-sm">
+                      <Loader2 className="h-4 w-4 animate-spin text-foreground" />
+                      <span className="text-xs font-bold text-foreground">
+                        {progress}%
+                      </span>
+                    </div>
                   </div>
-                </div>
-              )}
-            </a>
-          ))}
+                )}
+              </a>
+            );
+          })}
         </div>
       )}
 
       {others.map((file, index) => {
         const kind = getAttachmentKind(file.type, file.url);
+        const fileUrl = getFileUrl(file.url);
         return (
           <a
-            key={`${file.publicId}-${index}`}
-            href={isSending ? undefined : file.url}
+            key={`${file.key ?? file.publicId ?? file.url}-${index}`}
+            href={isSending ? undefined : fileUrl}
             target={isSending ? undefined : "_blank"}
             rel="noreferrer"
             className={cn(

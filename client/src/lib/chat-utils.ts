@@ -4,8 +4,19 @@ import type { User } from "@/types/user";
 import type { FileDetails } from "@/types/file-details";
 import { format, isToday, isYesterday } from "date-fns";
 
+const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/+$/, "");
+
+export function getFileUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  if (/^(https?:|blob:|data:)/i.test(url)) {
+    return url;
+  }
+  const normalizedPath = url.startsWith("/") ? url : `/${url}`;
+  return BACKEND_URL ? `${BACKEND_URL}${normalizedPath}` : normalizedPath;
+}
+
 export function getAvatarUrl(avatar?: FileDetails) {
-  return avatar?.url;
+  return getFileUrl(avatar?.url);
 }
 
 export function getInitials(name?: string) {

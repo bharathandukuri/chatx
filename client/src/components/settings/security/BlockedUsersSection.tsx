@@ -4,6 +4,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { AxiosError } from "axios";
 import { Ban } from "lucide-react";
 import { toast } from "sonner";
+import { getAvatarUrl } from "@/lib/chat-utils";
 
 export function BlockedUsersSection() {
   const { data: blockedUsersData, isLoading: blockedUsersLoading } =
@@ -51,9 +52,9 @@ export function BlockedUsersSection() {
             >
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-muted">
-                  {user.avatar?.url ? (
+                  {getAvatarUrl(user.avatar) ? (
                     <img
-                      src={user.avatar.url}
+                      src={getAvatarUrl(user.avatar)}
                       alt={user.name}
                       className="h-full w-full object-cover"
                     />

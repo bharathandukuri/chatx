@@ -9,7 +9,7 @@ import {
   removeParticipant,
   makeAdmin,
 } from "@/api/methods/conversation";
-import { getInitials } from "@/lib/chat-utils";
+import { getAvatarUrl, getInitials } from "@/lib/chat-utils";
 import { toast } from "sonner";
 import { AxiosError } from "axios";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
@@ -153,9 +153,9 @@ export function GroupMembersSection({
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-[10px] font-bold text-primary">
-                      {user.avatar?.url ? (
+                      {getAvatarUrl(user.avatar) ? (
                         <img
-                          src={user.avatar.url}
+                          src={getAvatarUrl(user.avatar)}
                           alt={user.name}
                           className="h-full w-full object-cover"
                         />
@@ -203,9 +203,9 @@ export function GroupMembersSection({
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">
-                  {member.avatar?.url ? (
+                  {getAvatarUrl(member.avatar) ? (
                     <img
-                      src={member.avatar.url}
+                      src={getAvatarUrl(member.avatar)}
                       alt={member.name}
                       className="h-full w-full object-cover"
                     />

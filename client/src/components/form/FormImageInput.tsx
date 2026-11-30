@@ -20,6 +20,7 @@ import {
   ImageIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getFileUrl } from "@/lib/chat-utils";
 
 type ImageSize = "sm" | "md" | "lg" | "xl";
 
@@ -133,7 +134,7 @@ function FormImageInput({
     field.state.value instanceof File
       ? fileUrl
       : typeof field.state.value === "string"
-        ? field.state.value
+        ? (getFileUrl(field.state.value) ?? null)
         : null;
 
   return (

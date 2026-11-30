@@ -12,6 +12,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/store/chat";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
+import { getAvatarUrl } from "@/lib/chat-utils";
 import { toast } from "sonner";
 
 import DetailPanelHeader from "./components/detail-panel/DetailPanelHeader";
@@ -187,14 +188,14 @@ export function ConversationDetailPanel({
           <DetailPanelAvatar
             isGroup={isGroup}
             avatarPreview={avatarPreview}
-            groupAvatarUrl={conversation.groupAvatar?.url || null}
+            groupAvatarUrl={getAvatarUrl(conversation.groupAvatar) || null}
             removeAvatar={removeAvatar}
             name={editName || conversation.name || ""}
             isEditingDetails={isEditingDetails}
             onFileChange={handleFileChange}
             onRemoveAvatar={handleRemoveAvatar}
             fileInputRef={fileInputRef}
-            otherUserAvatarUrl={otherUser?.avatar?.url || null}
+            otherUserAvatarUrl={getAvatarUrl(otherUser?.avatar) || null}
             isLoading={isSubmitting}
           />
 
