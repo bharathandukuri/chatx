@@ -46,6 +46,7 @@ function FormBase({
     <Field
       orientation={horizantal ? "horizontal" : undefined}
       data-invalid={isInvalid}
+      className="gap-1.5"
     >
       {controlFirst ? (
         <>

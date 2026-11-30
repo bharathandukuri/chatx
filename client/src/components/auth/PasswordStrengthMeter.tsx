@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle } from "lucide-react";
+import { Check } from "lucide-react";
 import { evaluatePasswordStrength } from "@/lib/auth-feedback";
 import { cn } from "@/lib/utils";
 
@@ -10,29 +10,19 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
   const { score, label, barClassName, requirements } =
     evaluatePasswordStrength(password);
 
-  return (
-    <div className="space-y-2.5 rounded-xl border border-border/60 bg-muted/30 p-3">
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-muted-foreground">
-            Password strength
-          </span>
-          <span
-            className={cn(
-              "font-semibold",
-              score === 0 && "text-muted-foreground",
-              score === 1 && "text-destructive",
-              score === 2 && "text-amber-600 dark:text-amber-400",
-              score === 3 && "text-sky-600 dark:text-sky-400",
-              score === 4 && "text-emerald-600 dark:text-emerald-400"
-            )}
-          >
-            {label}
-          </span>
-        </div>
+  if (password.length === 0) {
+    return (
+      <p className="px-0.5 text-xs text-muted-foreground">
+        Use at least 8 characters with letters, numbers, or symbols.
+      </p>
+    );
+  }
 
+  return (
+    <div className="space-y-2 pt-0.5">
+      <div className="flex items-center gap-2.5">
         <div
-          className="grid grid-cols-4 gap-1.5"
+          className="grid flex-1 grid-cols-4 gap-1.5"
           role="progressbar"
           aria-valuenow={score}
           aria-valuemin={0}
@@ -49,24 +39,32 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
             />
           ))}
         </div>
+
+        <span
+          className={cn(
+            "shrink-0 text-[11px] font-semibold",
+            score <= 1 && "text-destructive",
+            score === 2 && "text-amber-600 dark:text-amber-400",
+            score === 3 && "text-sky-600 dark:text-sky-400",
+            score === 4 && "text-emerald-600 dark:text-emerald-400"
+          )}
+        >
+          {label}
+        </span>
       </div>
 
-      <ul className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+      <ul className="flex flex-wrap gap-1.5">
         {requirements.map((req) => (
           <li
             key={req.id}
             className={cn(
-              "flex items-center gap-1.5 transition-colors motion-reduce:transition-none",
+              "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors motion-reduce:transition-none",
               req.met
-                ? "font-medium text-emerald-600 dark:text-emerald-400"
-                : "text-muted-foreground"
+                ? "border-emerald-500/30 bg-emerald-500/10 font-medium text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-400"
+                : "border-border/60 bg-muted/40 text-muted-foreground"
             )}
           >
-            {req.met ? (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <Circle className="h-3.5 w-3.5 shrink-0 opacity-60" />
-            )}
+            {req.met && <Check className="h-3 w-3 shrink-0" />}
             <span>{req.label}</span>
           </li>
         ))}

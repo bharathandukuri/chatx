@@ -14,7 +14,10 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthLayoutShell announcement={announcement}>
+    <AuthLayoutShell
+      announcement={announcement}
+      cardClassName="rounded-3xl gap-5 py-5"
+    >
       <RegisterForm onSuccess={handleSuccess} onAnnouncement={setAnnouncement} />
     </AuthLayoutShell>
   );

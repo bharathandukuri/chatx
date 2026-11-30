@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AxiosError } from "axios";
-import { RESPONSE_CODE, type ApiResponse } from "@/types/api";
+import { RESPONSE_CODE, type ApiResponse } from "../types/api.ts";
 
 export const DEFAULT_RESEND_COOLDOWN_SECONDS = 60;
 
@@ -61,34 +61,44 @@ export function evaluatePasswordStrength(
   const requirements: PasswordRequirement[] = [
     {
       id: "length",
-      label: "At least 8 characters",
+      label: "8+ chars",
       met: password.length >= 8,
     },
     {
       id: "case",
-      label: "Uppercase and lowercase letters",
+      label: "Upper & lower",
       met: /[a-z]/.test(password) && /[A-Z]/.test(password),
     },
     {
       id: "number",
-      label: "At least one number",
+      label: "Number",
       met: /\d/.test(password),
     },
     {
       id: "symbol",
-      label: "At least one special character",
+      label: "Symbol",
       met: /[^a-zA-Z0-9\s]/.test(password),
     },
   ];
 
   const metCount = requirements.filter((req) => req.met).length;
-  const score = password.length === 0 ? 0 : Math.max(1, metCount);
+  const isTooShort = password.length > 0 && password.length < 8;
+  const score =
+    password.length === 0 ? 0 : isTooShort ? 1 : Math.max(1, metCount);
 
   if (password.length === 0) {
     return {
       score: 0,
-      label: "Enter a password",
+      label: "At least 8 characters",
       barClassName: "bg-muted",
+      requirements,
+    };
+  }
+  if (isTooShort) {
+    return {
+      score: 1,
+      label: "Too short",
+      barClassName: "bg-destructive",
       requirements,
     };
   }

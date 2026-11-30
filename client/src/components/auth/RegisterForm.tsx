@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,14 @@ import { registerSchema, type RegisterSchemaType } from "@/schema/auth.schema";
 import { RESPONSE_CODE } from "@/types/api";
 import type { ApiResponse } from "@/types/api";
 import type { AxiosError } from "axios";
-import { AlertCircle, LockKeyhole, Mail, User, UserPlus } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  LockKeyhole,
+  Mail,
+  User,
+  UserPlus,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -29,7 +36,9 @@ interface RegisterFormProps {
 
 export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
   const { mutateAsync: registerAsync } = useRegister();
+  const formRef = useRef<HTMLFormElement>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [emailAlreadyExists, setEmailAlreadyExists] = useState(false);
 
   const form = useAppForm({
     defaultValues: {
@@ -45,8 +54,19 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
       onSubmit: registerSchema,
     },
 
+    onSubmitInvalid: () => {
+      onAnnouncement?.("Please review the highlighted fields before continuing.");
+      requestAnimationFrame(() => {
+        const firstInvalid = formRef.current?.querySelector<HTMLElement>(
+          '[aria-invalid="true"]'
+        );
+        firstInvalid?.focus();
+      });
+    },
+
     onSubmit: async ({ value }) => {
       setFormError(null);
+      setEmailAlreadyExists(false);
       const email = value.email.trim();
       try {
         const data = await registerAsync({
@@ -59,10 +79,11 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
       } catch (err) {
         const axiosErr = err as AxiosError<ApiResponse>;
         const code = axiosErr?.response?.data?.code;
-        const msg =
-          code === RESPONSE_CODE.EMAIL_ALREADY_EXISTS
-            ? "This email address is already in use. Try signing in or resetting your password."
-            : getAuthErrorMessage(err, "Registration failed. Please try again.");
+        const isExisting = code === RESPONSE_CODE.EMAIL_ALREADY_EXISTS;
+        const msg = isExisting
+          ? "An account with this email already exists."
+          : getAuthErrorMessage(err, "Registration failed. Please try again.");
+        setEmailAlreadyExists(isExisting);
         setFormError(msg);
         onAnnouncement?.(msg);
       }
@@ -71,33 +92,56 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
 
   return (
     <>
-      <CardHeader className="space-y-1.5 pb-4 text-left">
+      <CardHeader className="space-y-1 pb-0 text-left">
         <CardTitle className="font-heading text-2xl font-bold tracking-tight">
           Create your account
         </CardTitle>
         <CardDescription>
-          Get started with fast direct and group messaging
+          Join ChatX for fast, private messaging and groups
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-4">
         {formError && (
-          <Alert variant="destructive" className="border-destructive/40 bg-destructive/5">
+          <Alert
+            variant="destructive"
+            className="border-destructive/40 bg-destructive/5"
+          >
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Could not create account</AlertTitle>
-            <AlertDescription>{formError}</AlertDescription>
+            <AlertDescription className="space-y-1.5">
+              <p>{formError}</p>
+              {emailAlreadyExists && (
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+                  <Link
+                    to="/auth/login"
+                    className="underline underline-offset-4 hover:text-destructive-foreground"
+                  >
+                    Sign in instead
+                  </Link>
+                  <Link
+                    to="/auth/forgot-password"
+                    className="underline underline-offset-4 hover:text-destructive-foreground"
+                  >
+                    Reset password
+                  </Link>
+                </p>
+              )}
+            </AlertDescription>
           </Alert>
         )}
 
         <form.AppForm>
           <form
+            ref={formRef}
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               form.handleSubmit();
             }}
-            className="space-y-5"
+            className="space-y-4"
           >
-            <FieldGroup className="gap-4">
+            <FieldGroup className="gap-3.5">
               <form.AppField
                 name="name"
                 children={(field) => (
@@ -123,7 +167,7 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
                 )}
               />
 
-              <div className="space-y-2.5">
+              <div className="space-y-1.5">
                 <form.AppField
                   name="password"
                   children={(field) => (
@@ -131,7 +175,7 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
                       label="Password"
                       type="password"
                       autoComplete="new-password"
-                      placeholder="Create a strong password"
+                      placeholder="Create a password"
                       icon={LockKeyhole}
                     />
                   )}
@@ -142,54 +186,68 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
                 </form.Subscribe>
               </div>
 
-              <form.AppField
-                name="confirmPassword"
-                children={(field) => (
-                  <field.Input
-                    label="Confirm Password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Re-enter your password"
-                    icon={LockKeyhole}
-                  />
-                )}
-              />
+              <div className="space-y-1.5">
+                <form.AppField
+                  name="confirmPassword"
+                  children={(field) => (
+                    <field.Input
+                      label="Confirm Password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Re-enter your password"
+                      icon={LockKeyhole}
+                    />
+                  )}
+                />
+
+                <form.Subscribe
+                  selector={(s) => [s.values.password, s.values.confirmPassword]}
+                >
+                  {([password, confirmPassword]) => {
+                    if (
+                      !confirmPassword ||
+                      !password ||
+                      password.length < 8 ||
+                      confirmPassword !== password
+                    ) {
+                      return null;
+                    }
+                    return (
+                      <p className="flex items-center gap-1.5 px-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        Passwords match
+                      </p>
+                    );
+                  }}
+                </form.Subscribe>
+              </div>
             </FieldGroup>
 
-            <form.Subscribe
-              selector={(s) => [s.canSubmit, s.isSubmitting, s.values.name, s.values.email, s.values.password, s.values.confirmPassword]}
-            >
-              {([canSubmit, isSubmitting, name, email, password, confirmPassword]) => {
-                const hasValues =
-                  Boolean(name) &&
-                  Boolean(email) &&
-                  Boolean(password) &&
-                  Boolean(confirmPassword);
-                return (
-                  <Button
-                    type="submit"
-                    size="lg"
-                    className="h-10 w-full rounded-xl shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
-                    disabled={!hasValues || !canSubmit || Boolean(isSubmitting)}
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Spinner className="h-4 w-4" /> Creating account…
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus className="h-4 w-4" /> Create account
-                      </>
-                    )}
-                  </Button>
-                );
-              }}
+            <form.Subscribe selector={(s) => s.isSubmitting}>
+              {(isSubmitting) => (
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="h-10.5 w-full rounded-xl font-semibold shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+                  disabled={Boolean(isSubmitting)}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Spinner className="h-4 w-4" /> Creating account…
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="h-4 w-4" /> Create account
+                    </>
+                  )}
+                </Button>
+              )}
             </form.Subscribe>
           </form>
         </form.AppForm>
       </CardContent>
 
-      <CardFooter className="border-t border-border/50 pt-4">
+      <CardFooter className="border-t border-border/50 pt-4!">
         <p className="w-full text-center text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link

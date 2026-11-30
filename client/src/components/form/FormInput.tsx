@@ -41,7 +41,7 @@ function FormInput({
 
   return (
     <FormBase {...props}>
-      <InputGroup className="h-10 rounded-xl border border-input bg-background/80 transition-colors focus-within:border-ring motion-reduce:transition-none">
+      <InputGroup className="h-10 rounded-xl border border-border/80 bg-background/75 transition-[color,border-color,box-shadow,background-color] hover:border-border focus-within:border-primary/70 focus-within:ring-3 focus-within:ring-primary/15 motion-reduce:transition-none">
         {Icon && (
           <InputGroupAddon align="inline-start">
             <Icon className="h-4 w-4 text-muted-foreground" />

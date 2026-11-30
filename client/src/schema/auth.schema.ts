@@ -2,11 +2,13 @@ import { z } from "zod"
 
 export const nameSchema = z
   .string("Name is required")
+  .trim()
   .min(2, "Name must be at least 2 characters long")
   .max(50, "Name cannot exceed 50 characters")
 
 export const usernameSchema = z
   .string("Username is required")
+  .trim()
   .min(3, "Username must be at least 3 characters long")
   .max(20, "Username cannot exceed 20 characters")
   .regex(
@@ -14,7 +16,10 @@ export const usernameSchema = z
     "Username can only contain letters, numbers, and underscores"
   )
 
-export const emailSchema = z.email("Invalid email address")
+export const emailSchema = z
+  .string("Email is required")
+  .trim()
+  .pipe(z.email("Invalid email address"))
 
 export const passwordSchema = z
   .string("Password is required")
