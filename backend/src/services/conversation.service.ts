@@ -278,19 +278,39 @@ export async function getMyConversations(userId: string) {
     })
     .sort({ updatedAt: -1 });
 
-  const conversationsWithUnread = await Promise.all(
-    conversations.map(async (conv) => {
-      const unreadCount = await Message.countDocuments({
-        conversationId: conv._id,
-        senderId: { $ne: userId },
-        readBy: { $ne: userId },
-      });
-      return {
-        ...conv.toObject(),
-        unreadCount,
-      };
-    }),
+  if (conversations.length === 0) {
+    return { conversations: [] };
+  }
+
+  const userObjectId = new mongoose.Types.ObjectId(userId);
+  const unreadCounts = await Message.aggregate<{
+    _id: mongoose.Types.ObjectId;
+    count: number;
+  }>([
+    {
+      $match: {
+        conversationId: { $in: conversations.map((conv) => conv._id) },
+        isDeleted: false,
+        senderId: { $ne: userObjectId },
+        readBy: { $ne: userObjectId },
+      },
+    },
+    {
+      $group: {
+        _id: "$conversationId",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const unreadByConversationId = new Map(
+    unreadCounts.map((entry) => [entry._id.toString(), entry.count]),
   );
+
+  const conversationsWithUnread = conversations.map((conv) => ({
+    ...conv.toObject(),
+    unreadCount: unreadByConversationId.get(conv._id.toString()) ?? 0,
+  }));
 
   return { conversations: conversationsWithUnread };
 }
