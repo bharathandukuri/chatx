@@ -14,7 +14,7 @@ import {
     makeAdmin,
     removeParticipant,
     unarchiveConversation,
-} from "@/services/conversation.service";
+} from "@/services/conversation";
 
 export const createOrGetDmHandler = asyncHandler(async (req, res) => {
     const user = req.user!;

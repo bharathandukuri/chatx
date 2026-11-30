@@ -20,7 +20,7 @@ const { PERF_MONGO_URI } = vi.hoisted(() => {
 import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
-import { createOrGetDm, getMyConversations } from "@/services/conversation.service";
+import { createOrGetDm, getMyConversations } from "@/services/conversation";
 import { getUsers } from "@/services/user";
 import {
   getSharedConversationUserIds,

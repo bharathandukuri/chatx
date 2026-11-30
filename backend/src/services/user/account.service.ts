@@ -5,7 +5,7 @@ import { User } from "@/models/user.model";
 import {
   deleteConversationCascade,
   removeUserFromGroupConversation,
-} from "@/services/conversation.service";
+} from "@/services/conversation";
 import { clearUserPresence } from "@/services/presence.service";
 import { emitToUser } from "@/socket";
 import { getFileStorageKey, storage } from "@/storage";

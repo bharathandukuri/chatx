@@ -1,9 +1,12 @@
 import mongoose from "mongoose";
 import { Conversation, ConversationDocument } from "@/models/conversation.model";
-import { FileSubDocument } from "@/models/file.model";
-import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
 import { emitToConversation, SocketEvent } from "@/socket";
+import {
+  commitAvatarUpdate,
+  prepareAvatarUpdate,
+  rollbackAvatarUpdate,
+} from "@/storage";
 import {
   BadRequestError,
   ForbiddenError,
@@ -11,76 +14,23 @@ import {
 } from "@/utils/app-error";
 import { hasSharedConversation } from "@/utils/shared-conversation";
 import {
-  commitAvatarUpdate,
-  getFileStorageKey,
-  prepareAvatarUpdate,
-  rollbackAvatarUpdate,
-  storage,
-} from "@/storage";
+  deleteConversationCascade,
+  populateConversation,
+} from "./conversation.service";
 
-const PUBLIC_USER_FIELDS = "name email avatar username isOnline lastSeenAt";
-
-export async function populateConversation(conversationId: string) {
-  return Conversation.findById(conversationId)
-    .populate("participants", PUBLIC_USER_FIELDS)
-    .populate("admin", PUBLIC_USER_FIELDS)
-    .populate({
-      path: "lastMessage",
-      populate: { path: "senderId", select: PUBLIC_USER_FIELDS },
-    });
+async function populateAndEmitGroupUpdate(conversationId: string) {
+  const populated = await populateConversation(conversationId);
+  if (populated) {
+    emitToConversation(
+      conversationId,
+      SocketEvent.CONVERSATION_UPDATED,
+      populated,
+    );
+  }
+  return { conversation: populated };
 }
 
-export async function createOrGetDm(userId: string, participantId: string) {
-  if (participantId === userId) {
-    throw new BadRequestError("Cannot message yourself", "VALIDATION_ERROR");
-  }
-
-  const otherUser = await User.findById(participantId);
-  if (!otherUser) {
-    throw new NotFoundError("User not found", "USER_NOT_FOUND");
-  }
-
-  // const currentUser = await User.findById(userId);
-  // if (currentUser?.blockedUsers.some((id) => id.toString() === participantId)) {
-  //   throw new BadRequestError("You have blocked this user. Unblock them to message them.", "USER_BLOCKED");
-  // }
-
-  if (otherUser.blockedUsers.some((id) => id.toString() === userId)) {
-    throw new BadRequestError("This user has blocked you.", "USER_BLOCKED");
-  }
-
-  let conversation = await Conversation.findOne({
-    isGroup: false,
-    participants: { $all: [userId, otherUser._id] },
-    $expr: { $eq: [{ $size: "$participants" }, 2] },
-  });
-
-  if (!conversation) {
-    // Check if otherUser blocks unknown users from messaging
-    // Only users who already have some existing connection/history with me can DM the current user.
-    if (otherUser.privacyAllowUnknown === false) {
-      const shared = await hasSharedConversation(userId, otherUser._id);
-      if (!shared) {
-        throw new BadRequestError(
-          "This user does not accept direct messages from unknown contacts",
-          "USER_PRIVACY_RESTRICTED",
-        );
-      }
-    }
-
-    conversation = await Conversation.create({
-      participants: [userId, otherUser._id],
-      isGroup: false,
-    });
-  }
-
-  const populatedConversation = await populateConversation(
-    conversation._id.toString(),
-  );
-
-  return { conversation: populatedConversation };
-}
-
+/** Creates a new group conversation with the creator as admin after validating members and privacy rules. */
 export async function createGroup(
   userId: string,
   data: { name: string; participants: string[] },
@@ -130,53 +80,6 @@ export async function createGroup(
 }
 
 /**
- * Delete a conversation along with all of its messages and stored files
- * (group avatar and message attachments).
- */
-export async function deleteConversationCascade(
-  conversationId: string,
-  existingConversation?: {
-    _id?: unknown;
-    groupAvatar?: FileSubDocument | null;
-  } | null,
-): Promise<void> {
-  const conversation =
-    existingConversation !== undefined
-      ? existingConversation
-      : await Conversation.findById(conversationId).select("groupAvatar");
-
-  const keysToDelete: string[] = [];
-
-  const groupAvatarKey = getFileStorageKey(
-    conversation?.groupAvatar ?? undefined,
-  );
-  if (groupAvatarKey) {
-    keysToDelete.push(groupAvatarKey);
-  }
-
-  const messagesWithFiles = await Message.find({
-    conversationId,
-    "attachments.0": { $exists: true },
-  }).select("attachments");
-
-  for (const msg of messagesWithFiles) {
-    msg.attachments?.forEach((file) => {
-      const key = getFileStorageKey(file);
-      if (key) keysToDelete.push(key);
-    });
-  }
-
-  await Message.deleteMany({ conversationId });
-  await Conversation.deleteOne({ _id: conversationId });
-
-  if (keysToDelete.length > 0) {
-    await storage
-      .deleteMany(keysToDelete)
-      .catch((err) => console.error("Storage bulk delete failed:", err));
-  }
-}
-
-/**
  * Remove a participant from a group conversation, cascade-deleting the group
  * if empty or promoting the longest-standing member if no admin remains.
  */
@@ -219,146 +122,10 @@ export async function removeUserFromGroupConversation(
 
   await conversation.save();
 
-  const populated = await populateConversation(conversationId);
-  if (populated) {
-    emitToConversation(
-      conversationId,
-      SocketEvent.CONVERSATION_UPDATED,
-      populated,
-    );
-  }
-
-  return { conversation: populated };
+  return populateAndEmitGroupUpdate(conversationId);
 }
 
-export async function deleteConversation(
-  userId: string,
-  conversationId: string,
-) {
-  const conversation = await Conversation.findById(conversationId);
-
-  if (!conversation) {
-    throw new NotFoundError("Conversation not found", "CONVERSATION_NOT_FOUND");
-  }
-
-  const isParticipant = conversation.participants.some(
-    (p) => p.toString() === userId,
-  );
-  if (!isParticipant) {
-    throw new ForbiddenError("Unauthorized", "UNAUTHORIZED");
-  }
-
-  if (conversation.isGroup) {
-    const isAdmin = conversation.admin?.some((a) => a.toString() === userId);
-    if (!isAdmin) {
-      throw new ForbiddenError(
-        "Only admins can delete groups",
-        "UNAUTHORIZED",
-      );
-    }
-  }
-
-  await deleteConversationCascade(conversationId, conversation);
-
-  return { success: true, conversationId };
-}
-
-export async function getMyConversations(userId: string) {
-  const conversations = await Conversation.find({
-    participants: userId,
-  })
-    .populate("participants", PUBLIC_USER_FIELDS)
-    .populate("admin", PUBLIC_USER_FIELDS)
-    .populate({
-      path: "lastMessage",
-      populate: { path: "senderId", select: PUBLIC_USER_FIELDS },
-    })
-    .sort({ updatedAt: -1 });
-
-  if (conversations.length === 0) {
-    return { conversations: [] };
-  }
-
-  const userObjectId = new mongoose.Types.ObjectId(userId);
-  const unreadCounts = await Message.aggregate<{
-    _id: mongoose.Types.ObjectId;
-    count: number;
-  }>([
-    {
-      $match: {
-        conversationId: { $in: conversations.map((conv) => conv._id) },
-        isDeleted: false,
-        senderId: { $ne: userObjectId },
-        readBy: { $ne: userObjectId },
-      },
-    },
-    {
-      $group: {
-        _id: "$conversationId",
-        count: { $sum: 1 },
-      },
-    },
-  ]);
-
-  const unreadByConversationId = new Map(
-    unreadCounts.map((entry) => [entry._id.toString(), entry.count]),
-  );
-
-  const conversationsWithUnread = conversations.map((conv) => ({
-    ...conv.toObject(),
-    unreadCount: unreadByConversationId.get(conv._id.toString()) ?? 0,
-  }));
-
-  return { conversations: conversationsWithUnread };
-}
-
-async function setConversationArchivedStatus(
-  conversationId: string,
-  userId: string,
-  archived: boolean,
-): Promise<{ archived: boolean; conversationId: string }> {
-  const conversation = await Conversation.findById(conversationId).select(
-    "participants",
-  );
-
-  if (!conversation) {
-    throw new NotFoundError("Conversation not found", "CONVERSATION_NOT_FOUND");
-  }
-
-  const isParticipant = conversation.participants.some(
-    (p) => p.toString() === userId,
-  );
-  if (!isParticipant) {
-    throw new ForbiddenError(
-      "You are not a participant in this conversation",
-      "UNAUTHORIZED",
-    );
-  }
-
-  await Conversation.updateOne(
-    { _id: conversationId },
-    archived
-      ? { $addToSet: { archivedBy: userId } }
-      : { $pull: { archivedBy: userId } },
-  );
-
-  return { archived, conversationId };
-}
-
-export async function archiveConversation(
-  conversationId: string,
-  userId: string,
-) {
-  return setConversationArchivedStatus(conversationId, userId, true);
-}
-
-export async function unarchiveConversation(
-  conversationId: string,
-  userId: string,
-) {
-  return setConversationArchivedStatus(conversationId, userId, false);
-}
-
+/** Removes the requesting member from a group conversation and transfers admin or deletes the group if needed. */
 export async function leaveConversation(
   conversationId: string,
   userId: string,
@@ -385,6 +152,7 @@ export async function leaveConversation(
   return removeUserFromGroupConversation(conversation, userId);
 }
 
+/** Adds a new participant to a group conversation (admin-only), enforcing unknown-contact privacy settings. */
 export async function addParticipant(
   conversationId: string,
   userId: string,
@@ -432,18 +200,10 @@ export async function addParticipant(
 
   await conversation.save();
 
-  const populated = await populateConversation(conversation._id.toString());
-  if (populated) {
-    emitToConversation(
-      conversationId,
-      SocketEvent.CONVERSATION_UPDATED,
-      populated,
-    );
-  }
-
-  return { conversation: populated };
+  return populateAndEmitGroupUpdate(conversationId);
 }
 
+/** Removes a participant from a group conversation (admin-only). */
 export async function removeParticipant(
   conversationId: string,
   userId: string,
@@ -474,6 +234,7 @@ export async function removeParticipant(
   return removeUserFromGroupConversation(conversation, participantId);
 }
 
+/** Promotes an existing group participant to admin (admin-only). */
 export async function makeAdmin(
   conversationId: string,
   userId: string,
@@ -515,18 +276,10 @@ export async function makeAdmin(
 
   await conversation.save();
 
-  const populated = await populateConversation(conversation._id.toString());
-  if (populated) {
-    emitToConversation(
-      conversationId,
-      SocketEvent.CONVERSATION_UPDATED,
-      populated,
-    );
-  }
-
-  return { conversation: populated };
+  return populateAndEmitGroupUpdate(conversationId);
 }
 
+/** Updates a group's name, description, and optional avatar image (admin-only). */
 export async function editConversationDetails(
   conversationId: string,
   userId: string,
@@ -571,14 +324,5 @@ export async function editConversationDetails(
 
   await commitAvatarUpdate(avatarUpdate);
 
-  const populated = await populateConversation(conversation._id.toString());
-  if (populated) {
-    emitToConversation(
-      conversationId,
-      SocketEvent.CONVERSATION_UPDATED,
-      populated,
-    );
-  }
-
-  return { conversation: populated };
+  return populateAndEmitGroupUpdate(conversationId);
 }

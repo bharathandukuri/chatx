@@ -39,7 +39,7 @@ import {
   deleteConversationCascade,
   getMyConversations,
   leaveConversation,
-} from "@/services/conversation.service";
+} from "@/services/conversation";
 import {
   deleteMessage,
   editMessage,
