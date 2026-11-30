@@ -9,6 +9,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/utils/app-error";
+import { hasSharedConversation } from "@/utils/shared-conversation";
 import {
   commitAvatarUpdate,
   getFileStorageKey,
@@ -58,9 +59,7 @@ export async function createOrGetDm(userId: string, participantId: string) {
     // Check if otherUser blocks unknown users from messaging
     // Only users who already have some existing connection/history with me can DM the current user.
     if (otherUser.privacyAllowUnknown === false) {
-      const shared = await Conversation.findOne({
-        participants: { $all: [userId, otherUser._id] },
-      });
+      const shared = await hasSharedConversation(userId, otherUser._id);
       if (!shared) {
         throw new BadRequestError(
           "This user does not accept direct messages from unknown contacts",
@@ -106,9 +105,7 @@ export async function createGroup(
   // Check if any participant blocks unknown users from adding them to groups
   for (const u of orderedUsers) {
     if (u.privacyAllowUnknown === false) {
-      const shared = await Conversation.findOne({
-        participants: { $all: [userId, u._id] },
-      });
+      const shared = await hasSharedConversation(userId, u._id);
       if (!shared) {
         throw new BadRequestError(
           `User @${u.username || u.name} does not allow unknown contacts to add them to groups`,
@@ -419,9 +416,7 @@ export async function addParticipant(
     throw new NotFoundError("User not found", "USER_NOT_FOUND");
   }
   if (targetUser.privacyAllowUnknown === false) {
-    const shared = await Conversation.findOne({
-      participants: { $all: [userId, targetUser._id] },
-    });
+    const shared = await hasSharedConversation(userId, targetUser._id);
     if (!shared) {
       throw new BadRequestError(
         `User @${targetUser.username || targetUser.name} does not allow unknown contacts to add them to groups`,

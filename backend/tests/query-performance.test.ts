@@ -20,7 +20,12 @@ const { PERF_MONGO_URI } = vi.hoisted(() => {
 import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
-import { getMyConversations } from "@/services/conversation.service";
+import { createOrGetDm, getMyConversations } from "@/services/conversation.service";
+import { getUsers } from "@/services/user.service";
+import {
+  getSharedConversationUserIds,
+  hasSharedConversation,
+} from "@/utils/shared-conversation";
 import { planAndSyncIndexes } from "../scripts/sync-indexes";
 
 async function createTestUser(name: string, email: string, username: string) {
@@ -311,5 +316,56 @@ describe("Query performance and unread aggregation", () => {
     expect(
       rawAfter.some((i) => i.name === "conversationId_1_isDeleted_1_createdAt_-1"),
     ).toBe(true);
+  });
+
+  it("deduplicates shared conversation privacy lookups and enforces unknown-contact privacy consistently", async () => {
+    const me = await createTestUser("Me", "me-priv@example.com", "mepriv");
+    const friend = await createTestUser(
+      "Private Friend",
+      "friend-priv@example.com",
+      "friendpriv",
+    );
+    const stranger = await createTestUser(
+      "Private Stranger",
+      "stranger-priv@example.com",
+      "strangerpriv",
+    );
+
+    await User.updateMany(
+      { _id: { $in: [friend._id, stranger._id] } },
+      { $set: { privacyAllowUnknown: false } },
+    );
+
+    await Conversation.create({
+      isGroup: true,
+      name: "Shared Group",
+      participants: [me._id, friend._id],
+      admin: [friend._id],
+    });
+
+    const sharedIds = await getSharedConversationUserIds(me._id.toString());
+    expect(sharedIds).toEqual([friend._id.toString()]);
+    expect(await hasSharedConversation(me._id.toString(), friend._id)).toBe(
+      true,
+    );
+    expect(await hasSharedConversation(me._id.toString(), stranger._id)).toBe(
+      false,
+    );
+
+    // Search respects shared conversation helper: finds private friend, excludes private stranger
+    const searchRes = await getUsers({ search: "Private" }, me._id.toString());
+    expect(searchRes.users.map((u) => u._id.toString())).toEqual([
+      friend._id.toString(),
+    ]);
+
+    // DM creation allows shared contact and rejects unknown private stranger
+    await expect(
+      createOrGetDm(me._id.toString(), stranger._id.toString()),
+    ).rejects.toMatchObject({ errorCode: "USER_PRIVACY_RESTRICTED" });
+    await expect(
+      createOrGetDm(me._id.toString(), friend._id.toString()),
+    ).resolves.toMatchObject({
+      conversation: expect.objectContaining({ isGroup: false }),
+    });
   });
 });

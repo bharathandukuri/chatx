@@ -8,6 +8,7 @@ import {
   removeUserFromGroupConversation,
 } from "@/services/conversation.service";
 import { clearUserPresence } from "@/services/presence.service";
+import { getSharedConversationUserIds } from "@/utils/shared-conversation";
 import {
   BadRequestError,
   ConflictError,
@@ -211,20 +212,10 @@ export async function getUsers(
   const { search, cursor, limit = 10 } = query;
   const limitNumber = Number(limit) || 10;
 
-  const { Conversation } = await import("@/models/conversation.model");
-  const conversations = await Conversation.find(
-    { participants: currentUserId },
-    { participants: 1 },
-  );
-  const knownUserIds = new Set<string>();
-  conversations.forEach((c) => {
-    c.participants.forEach((p) => {
-      knownUserIds.add(p.toString());
-    });
-  });
+  const knownUserIds = await getSharedConversationUserIds(currentUserId);
 
   const mongoose = await import("mongoose");
-  const knownUserObjectIds = Array.from(knownUserIds).map(
+  const knownUserObjectIds = knownUserIds.map(
     (id) => new mongoose.Types.ObjectId(id),
   );
 

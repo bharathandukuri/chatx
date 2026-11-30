@@ -6,6 +6,7 @@ import {
   setUserOffline,
   setUserOnline,
 } from "@/services/presence.service";
+import { getSharedConversationUserIds } from "@/utils/shared-conversation";
 
 async function getVisibleRecipients(
   userId: string,
@@ -20,20 +21,7 @@ async function getVisibleRecipients(
     return [];
   }
   if (setting === "conversations") {
-    const { Conversation } = await import("@/models/conversation.model");
-    const conversations = await Conversation.find(
-      { participants: userId },
-      { participants: 1 },
-    );
-    const participantIds = new Set<string>();
-    conversations.forEach((c) => {
-      c.participants.forEach((p) => {
-        if (p.toString() !== userId) {
-          participantIds.add(p.toString());
-        }
-      });
-    });
-    return Array.from(participantIds);
+    return getSharedConversationUserIds(userId);
   }
   return "all";
 }
@@ -59,22 +47,12 @@ export async function handlePresence(io: SocketIOServer, socket: Socket) {
 
   const onlineIds = await getOnlineUserIds();
   const { User } = await import("@/models/user.model");
-  const { Conversation } = await import("@/models/conversation.model");
   const allUsers = await User.find(
     { _id: { $in: onlineIds } },
     { privacyOnlineStatus: 1, privacyLastSeen: 1, lastSeenAt: 1 },
   );
 
-  const Aconversations = await Conversation.find(
-    { participants: userId },
-    { participants: 1 },
-  );
-  const AknownUserIds = new Set<string>();
-  Aconversations.forEach((c) => {
-    c.participants.forEach((p) => {
-      AknownUserIds.add(p.toString());
-    });
-  });
+  const AknownUserIds = new Set(await getSharedConversationUserIds(userId));
 
   const visibleOnlineIds: string[] = [];
   const visibleLastSeenMap: Record<string, string> = {};
