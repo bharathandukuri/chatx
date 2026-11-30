@@ -64,10 +64,12 @@ export default function LoginPage() {
         />
       ) : (
         <MfaVerification
+          key={mfaToken}
           mfaToken={mfaToken}
           allowedMethods={mfaAllowedMethods}
           onSuccess={handleSuccessLogin}
           onCancel={handleCancelMfa}
+          onAnnouncement={setAnnouncement}
         />
       )}
     </AuthLayoutShell>
