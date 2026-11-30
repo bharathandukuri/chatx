@@ -253,7 +253,7 @@ export function LoginForm({
         </form.AppForm>
       </CardContent>
 
-      <CardFooter className="border-t border-border/50 pt-4">
+      <CardFooter className="flex-col gap-2 border-t border-border/50 pt-4">
         <p className="w-full text-center text-sm text-muted-foreground">
           New to ChatX?{" "}
           <Link
@@ -261,6 +261,21 @@ export function LoginForm({
             className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             Create an account
+          </Link>
+        </p>
+        <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground/80">
+          <Link
+            to="/terms"
+            className="rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Terms of Service
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link
+            to="/privacy"
+            className="rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Privacy Policy
           </Link>
         </p>
       </CardFooter>

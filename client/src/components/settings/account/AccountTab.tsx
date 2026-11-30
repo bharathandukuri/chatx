@@ -1,4 +1,4 @@
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useGetMe } from "@/api/hooks/user";
 import { Button } from "@/components/ui/button";
 import { AtSign, ChevronRight, Mail, Trash2 } from "lucide-react";
@@ -124,6 +124,25 @@ export function AccountTab() {
         open={activeDialog === "delete"}
         onClose={closeDialog}
       />
+
+      <p className="text-xs text-muted-foreground">
+        Learn what happens to your profile, DMs, and group messages on account
+        deletion in our{" "}
+        <Link
+          to="/privacy"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Privacy Policy
+        </Link>{" "}
+        and{" "}
+        <Link
+          to="/terms"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Terms of Service
+        </Link>
+        .
+      </p>
     </div>
   );
 }

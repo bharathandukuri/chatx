@@ -243,6 +243,24 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
                 </Button>
               )}
             </form.Subscribe>
+
+            <p className="text-center text-xs leading-relaxed text-muted-foreground">
+              By creating an account, you agree to our{" "}
+              <Link
+                to="/terms"
+                className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link
+                to="/privacy"
+                className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </form>
         </form.AppForm>
       </CardContent>

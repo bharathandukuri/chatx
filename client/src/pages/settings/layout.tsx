@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   User,
   Mail,
@@ -64,6 +64,26 @@ const NavItems = ({ onClick }: { onClick?: () => void }) => (
   </nav>
 );
 
+const SettingsLegalFooter = ({ onClick }: { onClick?: () => void }) => (
+  <div className="flex items-center gap-2 border-t border-border/50 px-4 py-3 text-xs text-muted-foreground">
+    <Link
+      to="/terms"
+      onClick={onClick}
+      className="rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      Terms of Service
+    </Link>
+    <span aria-hidden="true">·</span>
+    <Link
+      to="/privacy"
+      onClick={onClick}
+      className="rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      Privacy Policy
+    </Link>
+  </div>
+);
+
 export default function SettingsLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -94,6 +114,7 @@ export default function SettingsLayout() {
           </div>
         </div>
         <NavItems />
+        <SettingsLegalFooter />
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -116,16 +137,17 @@ export default function SettingsLayout() {
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-0">
+            <SheetContent side="left" className="flex w-72 flex-col p-0">
               <SheetHeader className="border-b border-border/50 p-4 text-left">
                 <SheetTitle className="flex items-center gap-2">
                   <MessageSquare className="h-5 w-5 text-primary" />
                   Settings
                 </SheetTitle>
               </SheetHeader>
-              <div className="mt-2">
+              <div className="mt-2 flex-1 overflow-y-auto">
                 <NavItems onClick={() => setOpen(false)} />
               </div>
+              <SettingsLegalFooter onClick={() => setOpen(false)} />
             </SheetContent>
           </Sheet>
         </header>

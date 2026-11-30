@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useGetMe } from "@/api/hooks/user";
 import { PasswordSection } from "./PasswordSection";
 import { TwoFASection } from "./TwoFASection";
@@ -68,6 +68,28 @@ export function PrivacySecurityTab() {
       <PrivacySection currentUser={currentUser} />
 
       <BlockedUsersSection />
+
+      <div className="rounded-xl border border-border/50 bg-card p-4 shadow-xs">
+        <p className="text-sm font-medium">Legal &amp; Data Practices</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Review how ChatX handles messages, sessions, and account deletion in
+          our{" "}
+          <Link
+            to="/privacy"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Privacy Policy
+          </Link>{" "}
+          and{" "}
+          <Link
+            to="/terms"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Terms of Service
+          </Link>
+          .
+        </p>
+      </div>
 
       <ChangePasswordDialog
         open={activeDialog === "password"}
