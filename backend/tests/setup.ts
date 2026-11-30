@@ -11,6 +11,3 @@ process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret";
 process.env.RESEND_API_KEY ??= "re_test_123456789";
 process.env.VERIFICATION_TOKEN_SECRET ??= "test-verification-secret";
 process.env.UPLOAD_DIR ??= path.join(os.tmpdir(), "chatx-vitest-uploads");
-process.env.CLOUDINARY_CLOUD_NAME ??= "test-cloud";
-process.env.CLOUDINARY_API_KEY ??= "test-key";
-process.env.CLOUDINARY_API_SECRET ??= "test-secret";
