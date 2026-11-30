@@ -90,7 +90,12 @@ export const getUserBlocksHandler = asyncHandler(async (req, res) => {
 
 export const changePasswordHandler = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.validated?.body ?? changePasswordSchema.parse(req.body);
-  await changePassword(req.user!._id.toString(), currentPassword, newPassword);
+  await changePassword(
+    req.user!._id.toString(),
+    currentPassword,
+    newPassword,
+    req.sessionId?.toHexString(),
+  );
   return successResponse(res, HTTP_STATUS.OK, "Password changed successfully");
 });
 

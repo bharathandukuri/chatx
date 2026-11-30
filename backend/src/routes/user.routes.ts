@@ -19,6 +19,10 @@ import {
   verify2FAHandler,
 } from "@/controllers/user.controller";
 import { authenticate } from "@/middlewares/authenticate";
+import {
+  checkUsernameLimiter,
+  twoFactorLimiter,
+} from "@/middlewares/rateLimiter";
 import { uploadAvatar } from "@/middlewares/upload";
 import { validate } from "@/middlewares/validate";
 import {
@@ -44,6 +48,7 @@ userRoutes.get("/", validate({ query: getUsersQuerySchema }), getUsersHandler);
 userRoutes.get("/me", getMeHandler);
 userRoutes.get(
   "/check-username",
+  checkUsernameLimiter,
   validate({ query: checkUsernameQuerySchema }),
   checkUsernameHandler,
 );
@@ -80,9 +85,24 @@ userRoutes.patch(
 userRoutes.delete("/delete-account", deleteAccountHandler);
 
 // 2FA routes
-userRoutes.post("/2fa/setup", validate({ body: setup2FASchema }), setup2FAHandler);
-userRoutes.post("/2fa/verify", validate({ body: verify2FASchema }), verify2FAHandler);
-userRoutes.post("/2fa/disable", validate({ body: disable2FASchema }), disable2FAHandler);
+userRoutes.post(
+  "/2fa/setup",
+  twoFactorLimiter,
+  validate({ body: setup2FASchema }),
+  setup2FAHandler,
+);
+userRoutes.post(
+  "/2fa/verify",
+  twoFactorLimiter,
+  validate({ body: verify2FASchema }),
+  verify2FAHandler,
+);
+userRoutes.post(
+  "/2fa/disable",
+  twoFactorLimiter,
+  validate({ body: disable2FASchema }),
+  disable2FAHandler,
+);
 userRoutes.get("/2fa/status", get2FAStatusHandler);
 
 // Block & safety routes

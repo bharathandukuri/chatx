@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getSessionsHandler,
+  revokeOtherSessionsHandler,
   revokeSessionHandler,
 } from "@/controllers/session.controller";
 import { authenticate } from "@/middlewares/authenticate";
@@ -12,6 +13,7 @@ const sessionRoutes = Router();
 sessionRoutes.use(authenticate);
 
 sessionRoutes.get("/", getSessionsHandler);
+sessionRoutes.post("/revoke-others", revokeOtherSessionsHandler);
 sessionRoutes.delete(
   "/:sessionId",
   validate({ params: sessionIdParamSchema }),

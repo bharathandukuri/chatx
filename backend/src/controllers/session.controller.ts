@@ -44,3 +44,33 @@ export const revokeSessionHandler = asyncHandler(async (req, res) => {
 
   return successResponse(res, HTTP_STATUS.OK, "Session revoked successfully");
 });
+
+export const revokeOtherSessionsHandler = asyncHandler(async (req, res) => {
+  const user = req.user!;
+  const currentSessionId = req.sessionId?.toHexString();
+  const now = new Date();
+  const revokedIds: string[] = [];
+
+  for (const session of user.sessions) {
+    const sid = session._id.toHexString();
+    if (!session.isRevoked && (!currentSessionId || sid !== currentSessionId)) {
+      session.isRevoked = true;
+      session.revokedAt = now;
+      revokedIds.push(sid);
+    }
+  }
+
+  if (revokedIds.length > 0) {
+    await user.save();
+    for (const sessionId of revokedIds) {
+      emitToUser(user._id.toHexString(), "session:revoked", { sessionId });
+    }
+  }
+
+  return successResponse(
+    res,
+    HTTP_STATUS.OK,
+    "Other sessions revoked successfully",
+    { revokedCount: revokedIds.length },
+  );
+});

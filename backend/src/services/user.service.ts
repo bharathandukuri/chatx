@@ -1,3 +1,5 @@
+import { env } from "@/config/env.config";
+import { emitToUser } from "@/socket";
 import { User } from "@/models/user.model";
 import { Report } from "@/models/report.model";
 import {
@@ -17,10 +19,33 @@ import qrcode from "qrcode";
 import crypto from "crypto";
 import { sendEmail } from "@/utils/email";
 import {
+  EmailChangeSubject,
   generate2FAOtpTemplate,
+  generateEmailChangeTemplate,
   TwoFAOtpSubject,
 } from "@/templates/email-templates";
-import { generateVerificationToken } from "@/utils/verificationToken";
+import {
+  EMAIL_OTP_TTL_MS,
+  verifyAndConsumeEmailOtp,
+  verifyTotpWithReplayGuard,
+} from "@/utils/mfa";
+import {
+  generateVerificationToken,
+  VerificationTokenTypes,
+} from "@/utils/verificationToken";
+
+const CASE_INSENSITIVE_COLLATION = { locale: "en", strength: 2 } as const;
+
+async function findUserByUsernameInsensitive(
+  username: string,
+  excludeUserId?: string,
+) {
+  const filter: Record<string, unknown> = { username: username.trim() };
+  if (excludeUserId) {
+    filter._id = { $ne: excludeUserId };
+  }
+  return await User.findOne(filter).collation(CASE_INSENSITIVE_COLLATION);
+}
 
 function isProfileComplete(user: {
   name?: string;
@@ -117,8 +142,11 @@ export async function completeProfile(
   const { name, username, dob, bio, removeAvatar } = data;
   const normalizedUsername = username.trim();
 
-  if (normalizedUsername !== user.username) {
-    const existing = await User.findOne({ username: normalizedUsername });
+  if (normalizedUsername.toLowerCase() !== (user.username ?? "").toLowerCase()) {
+    const existing = await findUserByUsernameInsensitive(
+      normalizedUsername,
+      user._id.toString(),
+    );
     if (existing) {
       throw new ConflictError("Username is already taken", "USERNAME_TAKEN");
     }
@@ -159,7 +187,7 @@ export async function getMe(
 export async function checkUsername(
   username: string,
 ): Promise<{ available: boolean }> {
-  const existing = await User.findOne({ username });
+  const existing = await findUserByUsernameInsensitive(username);
   return { available: !existing };
 }
 
@@ -333,6 +361,7 @@ export async function changePassword(
   userId: string,
   currentPassword: string,
   newPassword: string,
+  currentSessionId?: string,
 ): Promise<void> {
   const user = await User.findById(userId);
   if (!user) {
@@ -348,7 +377,23 @@ export async function changePassword(
   }
 
   user.password = newPassword;
+
+  const now = new Date();
+  const revokedSessionIds: string[] = [];
+  for (const session of user.sessions) {
+    const sid = session._id.toHexString();
+    if (!session.isRevoked && (!currentSessionId || sid !== currentSessionId)) {
+      session.isRevoked = true;
+      session.revokedAt = now;
+      revokedSessionIds.push(sid);
+    }
+  }
+
   await user.save();
+
+  for (const sessionId of revokedSessionIds) {
+    emitToUser(user._id.toHexString(), "session:revoked", { sessionId });
+  }
 }
 
 export async function changeUsername(
@@ -374,7 +419,10 @@ export async function changeUsername(
     );
   }
 
-  const existing = await User.findOne({ username: normalizedUsername });
+  const existing = await findUserByUsernameInsensitive(
+    normalizedUsername,
+    user._id.toString(),
+  );
   if (existing) {
     throw new ConflictError("Username is already taken", "USERNAME_TAKEN");
   }
@@ -418,7 +466,7 @@ export async function changeEmail(
 
   const verificationToken = generateVerificationToken(
     targetEmail,
-    "EMAIL_CHANGE",
+    VerificationTokenTypes.EMAIL_CHANGE,
   );
 
   user.pendingEmail = targetEmail;
@@ -427,12 +475,12 @@ export async function changeEmail(
 
   await user.save();
 
-  const verificationLink = `${process.env.FRONTEND_URL}/auth/verify-email-change?token=${verificationToken}`;
+  const verificationLink = `${env.FRONTEND_URL}/auth/verify-email-change?token=${encodeURIComponent(verificationToken)}`;
 
   await sendEmail(
     targetEmail,
-    "Verify Your New Email Address",
-    `You requested an email change to this address. Click the link to verify and complete the update: ${verificationLink}`,
+    EmailChangeSubject,
+    generateEmailChangeTemplate(user.name, targetEmail, verificationLink),
   );
 
   return {
@@ -483,11 +531,12 @@ export async function setup2FA(
     const qrDataUrl = await qrcode.toDataURL(secret.otpauth_url!);
     return { qrDataUrl, secret: secret.base32 };
   } else {
-    const otp = crypto.randomInt(100000, 999999).toString();
-    const expiry = new Date(Date.now() + 10 * 60 * 1000);
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const expiry = new Date(Date.now() + EMAIL_OTP_TTL_MS);
 
     user.twoFactorEmailOtp = otp;
     user.twoFactorEmailOtpExpiry = expiry;
+    user.twoFactorEmailOtpAttempts = 0;
     await user.save();
 
     await sendEmail(
@@ -530,19 +579,7 @@ export async function verify2FA(
       );
     }
 
-    const isValid = speakeasy.totp.verify({
-      secret: user.twoFactorTempSecret,
-      encoding: "base32",
-      token: code,
-      window: 2,
-    });
-
-    if (!isValid) {
-      throw new BadRequestError(
-        "Invalid verification code",
-        "TWO_FA_INVALID_CODE",
-      );
-    }
+    verifyTotpWithReplayGuard(user, user.twoFactorTempSecret, code);
 
     user.twoFactorSecret = user.twoFactorTempSecret;
     user.twoFactorTempSecret = undefined;
@@ -562,19 +599,8 @@ export async function verify2FA(
       );
     }
 
-    if (
-      !user.twoFactorEmailOtpExpiry ||
-      user.twoFactorEmailOtpExpiry < new Date()
-    ) {
-      throw new BadRequestError("OTP has expired", "TWO_FA_CODE_EXPIRED");
-    }
+    await verifyAndConsumeEmailOtp(user, code);
 
-    if (user.twoFactorEmailOtp !== code) {
-      throw new BadRequestError("Invalid OTP", "TWO_FA_INVALID_CODE");
-    }
-
-    user.twoFactorEmailOtp = undefined;
-    user.twoFactorEmailOtpExpiry = undefined;
     user.twoFactorEmailEnabled = true;
     user.twoFactorEnabled = true;
   } else {
@@ -608,17 +634,21 @@ export async function disable2FA(
     user.twoFactorTotpEnabled = false;
     user.twoFactorSecret = undefined;
     user.twoFactorTempSecret = undefined;
+    user.twoFactorTotpLastStep = undefined;
   } else if (method === "email") {
     user.twoFactorEmailEnabled = false;
     user.twoFactorEmailOtp = undefined;
     user.twoFactorEmailOtpExpiry = undefined;
+    user.twoFactorEmailOtpAttempts = 0;
   } else {
     user.twoFactorTotpEnabled = false;
     user.twoFactorSecret = undefined;
     user.twoFactorTempSecret = undefined;
+    user.twoFactorTotpLastStep = undefined;
     user.twoFactorEmailEnabled = false;
     user.twoFactorEmailOtp = undefined;
     user.twoFactorEmailOtpExpiry = undefined;
+    user.twoFactorEmailOtpAttempts = 0;
   }
 
   user.twoFactorEnabled =

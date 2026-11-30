@@ -8,7 +8,8 @@
         "dev": "nodemon",
         "build": "tsc && tsc-alias",
         "test": "vitest run",
-        "test:watch": "vitest"
+        "test:watch": "vitest",
+        "migrate:identity": "ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity.ts"
     },
     "keywords": [],
     "author": "",

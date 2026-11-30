@@ -5,6 +5,7 @@ import { clearRefreshCookie, setRefreshCookie } from "@/utils/cookies";
 import {
     forgotPassword,
     loginUser,
+    logoutAllUser,
     logoutUser,
     refreshTokens,
     registerUser,
@@ -46,7 +47,7 @@ export const resendVerificationHandler = asyncHandler(async (req, res) => {
     return successResponse(
         res,
         HTTP_STATUS.OK,
-        "Verification email resent successfully.",
+        "If an unverified account exists for that email, a verification link has been sent.",
     );
 });
 
@@ -82,13 +83,19 @@ export const logoutHandler = asyncHandler(async (req, res) => {
     return successResponse(res, HTTP_STATUS.OK, "Logged out successfully");
 });
 
+export const logoutAllHandler = asyncHandler(async (req, res) => {
+    await logoutAllUser(req.user!._id.toHexString());
+    clearRefreshCookie(req, res);
+    return successResponse(res, HTTP_STATUS.OK, "Logged out from all devices");
+});
+
 export const forgotPasswordHandler = asyncHandler(async (req, res) => {
     const {email} = req.validated?.params ?? req.params;
     await forgotPassword(email);
     return successResponse(
         res,
         HTTP_STATUS.OK,
-        "Password reset link sent to your email.",
+        "If an account exists for that email, a password reset link has been sent.",
     );
 });
 

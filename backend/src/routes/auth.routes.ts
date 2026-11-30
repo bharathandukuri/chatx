@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   forgotPasswordHandler,
   loginHandler,
+  logoutAllHandler,
   logoutHandler,
   refreshHandler,
   registerHandler,
@@ -12,6 +13,15 @@ import {
   verifyEmailHandler,
   verifyMfaLoginHandler,
 } from "@/controllers/auth.controller";
+import { authenticate } from "@/middlewares/authenticate";
+import {
+  forgotPasswordLimiter,
+  loginLimiter,
+  registerLimiter,
+  resendVerificationLimiter,
+  resetPasswordLimiter,
+  twoFactorLimiter,
+} from "@/middlewares/rateLimiter";
 import { validate } from "@/middlewares/validate";
 import {
   emailParamSchema,
@@ -26,7 +36,12 @@ import {
 
 const authRoutes = Router();
 
-authRoutes.post("/register", validate({ body: regitserSchema }), registerHandler);
+authRoutes.post(
+  "/register",
+  registerLimiter,
+  validate({ body: regitserSchema }),
+  registerHandler,
+);
 authRoutes.get(
   "/verify-email",
   validate({ query: verifyEmailSchema }),
@@ -34,6 +49,7 @@ authRoutes.get(
 );
 authRoutes.get(
   "/resend-verification/:email",
+  resendVerificationLimiter,
   validate({ params: emailParamSchema }),
   resendVerificationHandler,
 );
@@ -44,28 +60,38 @@ authRoutes.get(
   verifyEmailChangeHandler,
 );
 
-authRoutes.post("/login", validate({ body: loginSchema }), loginHandler);
+authRoutes.post(
+  "/login",
+  loginLimiter,
+  validate({ body: loginSchema }),
+  loginHandler,
+);
 authRoutes.post("/logout", logoutHandler);
+authRoutes.post("/logout-all", authenticate, logoutAllHandler);
 authRoutes.post("/refresh", refreshHandler);
 
 authRoutes.post(
   "/forgot-password/:email",
+  forgotPasswordLimiter,
   validate({ params: emailParamSchema }),
   forgotPasswordHandler,
 );
 authRoutes.post(
   "/reset-password",
+  resetPasswordLimiter,
   validate({ body: resetPasswordSchema }),
   resetPasswordHandler,
 );
 
 authRoutes.post(
   "/2fa/send-otp",
+  twoFactorLimiter,
   validate({ body: mfaOtpSchema }),
   sendMfaOtpHandler,
 );
 authRoutes.post(
   "/2fa/verify-login",
+  twoFactorLimiter,
   validate({ body: mfaLoginSchema }),
   verifyMfaLoginHandler,
 );
