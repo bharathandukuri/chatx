@@ -277,7 +277,7 @@ export async function editMessage(
     throw new NotFoundError("Message not found", "MESSAGE_NOT_FOUND");
   }
 
-  if (message.senderId.toString() !== userId) {
+  if (message.senderId?.toString() !== userId) {
     throw new ForbiddenError(
       "Cannot edit someone else's message",
       "UNAUTHORIZED",
@@ -313,7 +313,7 @@ export async function deleteMessage(
     throw new NotFoundError("Message not found", "MESSAGE_NOT_FOUND");
   }
 
-  if (message.senderId.toString() !== userId) {
+  if (message.senderId?.toString() !== userId) {
     throw new ForbiddenError(
       "Cannot delete someone else's message",
       "UNAUTHORIZED",
@@ -366,7 +366,7 @@ export async function reactToMessage(
   if (!message.reactions) message.reactions = [];
 
   const existingIndex = message.reactions.findIndex(
-    (r) => r.userId.toString() === userId,
+    (r) => r.userId?.toString() === userId,
   );
 
   if (existingIndex > -1) {

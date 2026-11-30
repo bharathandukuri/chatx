@@ -13,6 +13,7 @@ import {
   changeUsernameSchema,
 } from "@/schema/user.schema";
 import { successResponse } from "@/utils/api-response";
+import { clearRefreshCookie } from "@/utils/cookies";
 import {
   blockUser,
   changeEmail,
@@ -113,6 +114,7 @@ export const changeEmailHandler = asyncHandler(async (req, res) => {
 
 export const deleteAccountHandler = asyncHandler(async (req, res) => {
   await deleteAccount(req.user!._id.toString());
+  clearRefreshCookie(req, res);
   return successResponse(res, HTTP_STATUS.OK, "Account permanently deleted");
 });
 

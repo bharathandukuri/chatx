@@ -27,6 +27,10 @@ export function isUserOnline(userId: string): boolean {
   return (connectionCount.get(userId) ?? 0) > 0;
 }
 
+export function clearUserPresence(userId: string): void {
+  connectionCount.delete(userId);
+}
+
 export async function getOnlineUserIds(): Promise<string[]> {
   const users = await User.find({ isOnline: true }).select("_id").lean();
   return users.map((u) => u._id.toString());

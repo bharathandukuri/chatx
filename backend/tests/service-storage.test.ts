@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
+import { Report } from "@/models/report.model";
 import { User } from "@/models/user.model";
 import { deleteConversation } from "@/services/conversation.service";
 import { deleteMessage, sendMessage } from "@/services/message.service";
@@ -123,6 +124,9 @@ describe("Service storage integration & cleanup", () => {
       _id: "user-1",
       avatar: saved,
     } as never);
+    vi.spyOn(User, "updateMany").mockResolvedValue({ modifiedCount: 0 } as never);
+    vi.spyOn(Report, "deleteMany").mockResolvedValue({ deletedCount: 0 } as never);
+    vi.spyOn(Conversation, "find").mockResolvedValue([] as never);
 
     await deleteAccount("user-1");
 

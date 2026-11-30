@@ -1,7 +1,13 @@
 import { env } from "@/config/env.config";
+import { Conversation } from "@/models/conversation.model";
 import { emitToUser } from "@/socket";
 import { User } from "@/models/user.model";
 import { Report } from "@/models/report.model";
+import {
+  deleteConversationCascade,
+  removeUserFromGroupConversation,
+} from "@/services/conversation.service";
+import { clearUserPresence } from "@/services/presence.service";
 import {
   BadRequestError,
   ConflictError,
@@ -491,11 +497,44 @@ export async function changeEmail(
 
 export async function deleteAccount(userId: string): Promise<void> {
   const deletedUser = await User.findByIdAndDelete(userId);
+
+  const activeSessionIds = (deletedUser?.sessions ?? [])
+    .filter((s) => !s.isRevoked && s._id)
+    .map((s) => s._id.toString());
+
+  for (const sessionId of activeSessionIds) {
+    emitToUser(userId, "session:revoked", { sessionId });
+  }
+
   const avatarKey = getFileStorageKey(deletedUser?.avatar);
   if (avatarKey) {
     await storage
       .delete(avatarKey)
       .catch((err) => console.warn("Failed to delete avatar:", err));
+  }
+
+  clearUserPresence(userId);
+
+  await Promise.all([
+    User.updateMany(
+      { blockedUsers: userId },
+      { $pull: { blockedUsers: userId } },
+    ),
+    Report.deleteMany({
+      $or: [{ reporterId: userId }, { reportedUserId: userId }],
+    }),
+  ]);
+
+  const userConversations = await Conversation.find({ participants: userId });
+  for (const conversation of userConversations) {
+    if (conversation.isGroup) {
+      await removeUserFromGroupConversation(conversation, userId);
+    } else {
+      await deleteConversationCascade(
+        conversation._id.toString(),
+        conversation,
+      );
+    }
   }
 }
 
