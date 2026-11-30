@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Lock, MessageSquare, Moon, ShieldCheck, Sun } from "lucide-react";
+import { MessageSquare, Moon, Sun } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
@@ -62,27 +62,17 @@ export function AuthLayoutShell({
       </div>
 
       {/* Centered single-column container */}
-      <main className="relative z-10 w-full max-w-[436px] space-y-5">
-        <header className="flex flex-col items-center gap-2 text-center">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20">
-              <MessageSquare className="h-5 w-5" />
-            </div>
-            <div className="text-left">
-              <span className="font-heading block text-xl leading-none font-bold tracking-tight">
-                ChatX
-              </span>
-              <span className="text-[11px] font-medium text-muted-foreground">
-                Real-time messaging
-              </span>
-            </div>
+      <main className="relative z-10 w-full max-w-[436px] space-y-6">
+        <header className="flex flex-col items-center text-center">
+          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20">
+            <MessageSquare className="h-5 w-5" />
           </div>
-
-          {tagline && (
-            <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-              {tagline}
-            </p>
-          )}
+          <span className="font-heading text-xl leading-none font-bold tracking-tight">
+            ChatX
+          </span>
+          <p className="mt-1.5 max-w-sm text-sm leading-snug text-muted-foreground">
+            {tagline ?? "Real-time messaging"}
+          </p>
         </header>
 
         <Card
@@ -93,18 +83,6 @@ export function AuthLayoutShell({
         >
           {children}
         </Card>
-
-        <footer className="flex items-center justify-center gap-3 text-xs text-muted-foreground/80">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-primary/80" />
-            2FA &amp; session control
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1.5">
-            <Lock className="h-3.5 w-3.5 text-primary/80" />
-            Private DMs &amp; groups
-          </span>
-        </footer>
       </main>
     </div>
   );
