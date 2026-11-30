@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from "mongoose";
 import { fileSchema, FileSubDocument } from "@/models/file.model";
-import { deleteMultipleFiles } from "@/utils/cloudinary";
+import { getFileStorageKey, storage } from "@/storage";
 
 export interface ReadCursorSubdocument {
   userId: mongoose.Types.ObjectId;
@@ -105,21 +105,23 @@ conversationSchema.pre(
         "attachments.0": { $exists: true },
       }).select("attachments");
 
-      const publicIdsToDelete: string[] = [];
+      const keysToDelete: string[] = [];
 
       messagesWithFiles.forEach((msg: any) => {
         msg.attachments?.forEach((file: any) => {
-          if (file.publicId) publicIdsToDelete.push(file.publicId);
+          const key = getFileStorageKey(file);
+          if (key) keysToDelete.push(key);
         });
       });
 
-      if (this.groupAvatar?.publicId) {
-        publicIdsToDelete.push(this.groupAvatar.publicId);
+      const groupAvatarKey = getFileStorageKey(this.groupAvatar);
+      if (groupAvatarKey) {
+        keysToDelete.push(groupAvatarKey);
       }
 
-      if (publicIdsToDelete.length > 0) {
-        deleteMultipleFiles(publicIdsToDelete).catch((err) =>
-          console.error("Cloudinary Cleanup Error:", err),
+      if (keysToDelete.length > 0) {
+        storage.deleteMany(keysToDelete).catch((err) =>
+          console.error("Storage Cleanup Error:", err),
         );
       }
 

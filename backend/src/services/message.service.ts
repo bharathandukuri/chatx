@@ -2,8 +2,12 @@ import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
 import { FileSubDocument } from "@/models/file.model";
 import { emitToConversation, emitToUser, SocketEvent } from "@/socket";
+import {
+  getFileStorageKey,
+  resolveAttachmentCategory,
+  storage,
+} from "@/storage";
 import { BadRequestError, NotFoundError } from "@/utils/app-error";
-import { deleteMultipleFiles, uploadAllFiles } from "@/utils/cloudinary";
 import { MESSAGE_POPULATE, populateMessage } from "@/utils/message-populate";
 
 export async function assertParticipant(
@@ -64,79 +68,89 @@ export async function sendMessage(params: {
   }
 
   let attachments: FileSubDocument[] | undefined;
+  const savedKeys: string[] = [];
 
-  if (files.length > 0) {
-    attachments = [];
-
-    emitToUser(userId, SocketEvent.CHAT_UPLOAD_PROGRESS, {
-      localId,
-      progress: 60,
-      phase: "processing",
-    });
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-
-      const uploadResult = await uploadAllFiles([file]);
-
-      attachments.push({
-        url: uploadResult[0].secure_url,
-        publicId: uploadResult[0].public_id,
-      } as FileSubDocument);
-
-      const stepProgress = Math.round(50 + ((i + 1) / files.length) * 45);
+  try {
+    if (files.length > 0) {
+      attachments = [];
 
       emitToUser(userId, SocketEvent.CHAT_UPLOAD_PROGRESS, {
         localId,
-        progress: stepProgress,
+        progress: 90,
         phase: "processing",
       });
-    }
-  }
 
-  if (replyTo) {
-    const parent = await Message.findOne({
-      _id: replyTo,
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const category = resolveAttachmentCategory(file.mimetype);
+        const stored = await storage.save(file, category);
+        savedKeys.push(stored.key);
+
+        attachments.push(stored as unknown as FileSubDocument);
+
+        const stepProgress = Math.round(90 + ((i + 1) / files.length) * 9);
+
+        emitToUser(userId, SocketEvent.CHAT_UPLOAD_PROGRESS, {
+          localId,
+          progress: stepProgress,
+          phase: "processing",
+        });
+      }
+    }
+
+    if (replyTo) {
+      const parent = await Message.findOne({
+        _id: replyTo,
+        conversationId: conversation._id,
+      });
+      if (!parent) {
+        throw new NotFoundError(
+          "Reply message not found",
+          "CONVERSATION_NOT_FOUND",
+        );
+      }
+    }
+
+    const message = await Message.create({
+      senderId: userId,
       conversationId: conversation._id,
+      text: text || undefined,
+      replyTo,
+      attachments,
     });
-    if (!parent) {
-      throw new NotFoundError(
-        "Reply message not found",
-        "CONVERSATION_NOT_FOUND",
-      );
+
+    conversation.lastMessage = message._id;
+    await conversation.save();
+
+    const populatedMessage = await populateMessage(message._id);
+
+    if (!populatedMessage) {
+      throw new NotFoundError("Message not found", "CONVERSATION_NOT_FOUND");
     }
-  }
 
-  const message = await Message.create({
-    senderId: userId,
-    conversationId: conversation._id,
-    text: text || undefined,
-    replyTo,
-    attachments,
-  });
+    const messageObj = {
+      ...populatedMessage.toObject(),
+      localId,
+    };
 
-  conversation.lastMessage = message._id;
-  await conversation.save();
-
-  const populatedMessage = await populateMessage(message._id);
-
-  if (!populatedMessage) {
-    throw new NotFoundError("Message not found", "CONVERSATION_NOT_FOUND");
-  }
-
-  const messageObj = {
-    ...populatedMessage.toObject(),
-    localId,
-  };
-
-  for (const participant of conversation.participants) {
-    const pid = participant.toString();
-    if (pid !== userId) {
-      emitToUser(pid, SocketEvent.CHAT_NEW_MESSAGE, messageObj);
+    for (const participant of conversation.participants) {
+      const pid = participant.toString();
+      if (pid !== userId) {
+        emitToUser(pid, SocketEvent.CHAT_NEW_MESSAGE, messageObj);
+      }
     }
-  }
 
-  return messageObj;
+    return messageObj;
+  } catch (err) {
+    if (savedKeys.length > 0) {
+      await storage
+        .deleteMany(savedKeys)
+        .catch((cleanupErr) =>
+          console.error("Failed to rollback saved message attachments:", cleanupErr),
+        );
+    }
+    throw err;
+  }
 }
 
 export async function getMessages(
@@ -302,8 +316,8 @@ export async function deleteMessage(
     );
   }
 
-  const publicIds = message.attachments
-    ?.map((a) => a.publicId)
+  const keys = (message.attachments ?? [])
+    .map((a) => getFileStorageKey(a))
     .filter(Boolean) as string[];
 
   message.isDeleted = true;
@@ -311,8 +325,8 @@ export async function deleteMessage(
   message.attachments = [];
   await message.save();
 
-  if (publicIds.length > 0) {
-    deleteMultipleFiles(publicIds).catch((err) =>
+  if (keys.length > 0) {
+    storage.deleteMany(keys).catch((err) =>
       console.error("Media cleanup failed:", err),
     );
   }

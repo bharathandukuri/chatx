@@ -14,6 +14,12 @@ export {
   type StoredFile,
   type UploadCategory,
 } from "./storage.provider";
+export {
+  prepareAvatarUpdate,
+  commitAvatarUpdate,
+  rollbackAvatarUpdate,
+  type PreparedAvatarUpdate,
+} from "./avatar.helper";
 
 export const storage = new LocalStorageService();
 

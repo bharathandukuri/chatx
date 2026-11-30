@@ -1,13 +1,17 @@
-import { FileSubDocument } from "@/models/file.model";
 import { User } from "@/models/user.model";
 import { Report } from "@/models/report.model";
 import {
   BadRequestError,
   ConflictError,
-  InternalServerError,
   NotFoundError,
 } from "@/utils/app-error";
-import { deleteFile, uploadFile } from "@/utils/cloudinary";
+import {
+  commitAvatarUpdate,
+  getFileStorageKey,
+  prepareAvatarUpdate,
+  rollbackAvatarUpdate,
+  storage,
+} from "@/storage";
 import speakeasy from "speakeasy";
 import qrcode from "qrcode";
 import crypto from "crypto";
@@ -56,62 +60,36 @@ export async function updateProfile(
     privacyAllowUnknown,
   } = data;
 
-  let avatar: FileSubDocument | undefined = undefined;
+  const avatarUpdate = await prepareAvatarUpdate(user.avatar, removeAvatar, file);
 
-  if (removeAvatar === "true") {
-    if (user.avatar?.publicId) {
-      try {
-        await deleteFile(user.avatar.publicId);
-      } catch (err) {
-        console.warn("Failed to delete avatar:", err);
-      }
+  try {
+    if (name) user.name = name;
+    if (avatarUpdate.hasChange) user.avatar = avatarUpdate.nextAvatar;
+    if (bio !== undefined) user.bio = bio;
+    if (dob) user.dob = new Date(dob);
+
+    if (privacyOnlineStatus !== undefined) {
+      user.privacyOnlineStatus = privacyOnlineStatus as any;
     }
-    user.avatar = undefined;
-  } else if (file) {
-    const fileUpload = await uploadFile(file);
-
-    if (!fileUpload) {
-      throw new InternalServerError(
-        "Error uploading file",
-        "FILE_UPLOAD_FAILED",
-      );
+    if (privacyLastSeen !== undefined) {
+      user.privacyLastSeen = privacyLastSeen as any;
     }
-
-    if (user.avatar?.publicId) {
-      try {
-        await deleteFile(user.avatar.publicId);
-      } catch (err) {
-        console.warn("Old avatar deletion failed:", err);
-      }
+    if (privacyReadReceipts !== undefined) {
+      user.privacyReadReceipts =
+        privacyReadReceipts === true || privacyReadReceipts === "true";
+    }
+    if (privacyAllowUnknown !== undefined) {
+      user.privacyAllowUnknown =
+        privacyAllowUnknown === true || privacyAllowUnknown === "true";
     }
 
-    avatar = {
-      url: fileUpload.secure_url,
-      publicId: fileUpload.public_id,
-    } as FileSubDocument;
+    await user.save();
+  } catch (err) {
+    await rollbackAvatarUpdate(avatarUpdate);
+    throw err;
   }
 
-  if (name) user.name = name;
-  if (avatar) user.avatar = avatar;
-  if (bio !== undefined) user.bio = bio;
-  if (dob) user.dob = new Date(dob);
-
-  if (privacyOnlineStatus !== undefined) {
-    user.privacyOnlineStatus = privacyOnlineStatus as any;
-  }
-  if (privacyLastSeen !== undefined) {
-    user.privacyLastSeen = privacyLastSeen as any;
-  }
-  if (privacyReadReceipts !== undefined) {
-    user.privacyReadReceipts =
-      privacyReadReceipts === true || privacyReadReceipts === "true";
-  }
-  if (privacyAllowUnknown !== undefined) {
-    user.privacyAllowUnknown =
-      privacyAllowUnknown === true || privacyAllowUnknown === "true";
-  }
-
-  await user.save();
+  await commitAvatarUpdate(avatarUpdate);
 
   return { user, isProfileComplete: isProfileComplete(user) };
 }
@@ -146,48 +124,22 @@ export async function completeProfile(
     }
   }
 
-  let avatar: FileSubDocument | undefined = undefined;
+  const avatarUpdate = await prepareAvatarUpdate(user.avatar, removeAvatar, file);
 
-  if (removeAvatar === "true") {
-    if (user.avatar?.publicId) {
-      try {
-        await deleteFile(user.avatar.publicId);
-      } catch (err) {
-        console.warn("Failed to delete avatar:", err);
-      }
-    }
-    user.avatar = undefined;
-  } else if (file) {
-    const fileUpload = await uploadFile(file);
+  try {
+    user.name = name.trim();
+    user.username = normalizedUsername;
+    user.dob = new Date(dob);
+    if (bio !== undefined) user.bio = bio;
+    if (avatarUpdate.hasChange) user.avatar = avatarUpdate.nextAvatar;
 
-    if (!fileUpload) {
-      throw new InternalServerError(
-        "Error uploading file",
-        "FILE_UPLOAD_FAILED",
-      );
-    }
-
-    if (user.avatar?.publicId) {
-      try {
-        await deleteFile(user.avatar.publicId);
-      } catch (err) {
-        console.warn("Old avatar deletion failed:", err);
-      }
-    }
-
-    avatar = {
-      url: fileUpload.secure_url,
-      publicId: fileUpload.public_id,
-    } as FileSubDocument;
+    await user.save();
+  } catch (err) {
+    await rollbackAvatarUpdate(avatarUpdate);
+    throw err;
   }
 
-  user.name = name.trim();
-  user.username = normalizedUsername;
-  user.dob = new Date(dob);
-  if (bio !== undefined) user.bio = bio;
-  if (avatar) user.avatar = avatar;
-
-  await user.save();
+  await commitAvatarUpdate(avatarUpdate);
 
   return { user, isProfileComplete: true };
 }
@@ -467,7 +419,13 @@ export async function changeEmail(
 }
 
 export async function deleteAccount(userId: string): Promise<void> {
-  await User.findByIdAndDelete(userId);
+  const deletedUser = await User.findByIdAndDelete(userId);
+  const avatarKey = getFileStorageKey(deletedUser?.avatar);
+  if (avatarKey) {
+    await storage
+      .delete(avatarKey)
+      .catch((err) => console.warn("Failed to delete avatar:", err));
+  }
 }
 
 export async function setup2FA(

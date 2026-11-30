@@ -5,11 +5,15 @@ import { User } from "@/models/user.model";
 import { emitToConversation, SocketEvent } from "@/socket";
 import {
   BadRequestError,
-  InternalServerError,
   NotFoundError,
 } from "@/utils/app-error";
-import { FileSubDocument } from "@/models/file.model";
-import { deleteFile, uploadFile } from "@/utils/cloudinary";
+import {
+  commitAvatarUpdate,
+  getFileStorageKey,
+  prepareAvatarUpdate,
+  rollbackAvatarUpdate,
+  storage,
+} from "@/storage";
 
 const PUBLIC_USER_FIELDS = "name email avatar username isOnline lastSeenAt";
 
@@ -119,8 +123,6 @@ export async function createGroup(
   return { conversation: populatedConversation };
 }
 
-import { deleteMultipleFiles } from "@/utils/cloudinary";
-
 export async function deleteConversation(
   userId: string,
   conversationId: string,
@@ -149,12 +151,13 @@ export async function deleteConversation(
     }
   }
 
-  // 2. Collect all file Public IDs for Cloudinary cleanup
-  const publicIdsToDelete: string[] = [];
+  // 2. Collect all local/stored file keys for cleanup
+  const keysToDelete: string[] = [];
 
   // Add group avatar if it exists
-  if (conversation.groupAvatar?.publicId) {
-    publicIdsToDelete.push(conversation.groupAvatar.publicId);
+  const groupAvatarKey = getFileStorageKey(conversation.groupAvatar);
+  if (groupAvatarKey) {
+    keysToDelete.push(groupAvatarKey);
   }
 
   // Find all messages in this conversation that have attachments
@@ -165,23 +168,20 @@ export async function deleteConversation(
 
   messagesWithFiles.forEach((msg) => {
     msg.attachments?.forEach((file) => {
-      if (file.publicId) publicIdsToDelete.push(file.publicId);
+      const key = getFileStorageKey(file);
+      if (key) keysToDelete.push(key);
     });
   });
 
-  // 3. Perform Deletions
-  // Delete files from Cloudinary in the background
-  if (publicIdsToDelete.length > 0) {
-    deleteMultipleFiles(publicIdsToDelete).catch((err) =>
-      console.error("Cloudinary bulk delete failed:", err),
+  // 3. Delete DB records first, then remove files on disk
+  await Message.deleteMany({ conversationId });
+  await conversation.deleteOne();
+
+  if (keysToDelete.length > 0) {
+    storage.deleteMany(keysToDelete).catch((err) =>
+      console.error("Storage bulk delete failed:", err),
     );
   }
-
-  // Delete all messages from DB
-  await Message.deleteMany({ conversationId });
-
-  // Delete the conversation itself
-  await conversation.deleteOne();
 
   return { success: true, conversationId };
 }
@@ -515,46 +515,24 @@ export async function editConversationDetails(
     );
   }
 
-  let groupAvatar: FileSubDocument | undefined = undefined;
+  const avatarUpdate = await prepareAvatarUpdate(
+    conversation.groupAvatar,
+    removeAvatar,
+    file,
+  );
 
-  if (removeAvatar === "true") {
-    if (conversation.groupAvatar?.publicId) {
-      try {
-        await deleteFile(conversation.groupAvatar.publicId);
-      } catch (err) {
-        console.warn("Failed to delete group avatar:", err);
-      }
-    }
-    conversation.groupAvatar = undefined;
-  } else if (file) {
-    const fileUpload = await uploadFile(file);
+  try {
+    if (name !== undefined) conversation.name = name;
+    if (description !== undefined) conversation.description = description;
+    if (avatarUpdate.hasChange) conversation.groupAvatar = avatarUpdate.nextAvatar;
 
-    if (!fileUpload) {
-      throw new InternalServerError(
-        "Error uploading file",
-        "FILE_UPLOAD_FAILED",
-      );
-    }
-
-    if (conversation.groupAvatar?.publicId) {
-      try {
-        await deleteFile(conversation.groupAvatar.publicId);
-      } catch (err) {
-        console.warn("Old group avatar deletion failed:", err);
-      }
-    }
-
-    groupAvatar = {
-      url: fileUpload.secure_url,
-      publicId: fileUpload.public_id,
-    } as FileSubDocument;
+    await conversation.save();
+  } catch (err) {
+    await rollbackAvatarUpdate(avatarUpdate);
+    throw err;
   }
 
-  if (name !== undefined) conversation.name = name;
-  if (description !== undefined) conversation.description = description;
-  if (groupAvatar !== undefined) conversation.groupAvatar = groupAvatar;
-
-  await conversation.save();
+  await commitAvatarUpdate(avatarUpdate);
 
   const populated = await populateConversation(conversation._id.toString());
   if (populated) {
