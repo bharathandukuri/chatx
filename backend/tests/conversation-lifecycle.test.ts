@@ -44,7 +44,7 @@ import {
   deleteMessage,
   editMessage,
   getMessages,
-} from "@/services/message.service";
+} from "@/services/message";
 import { deleteAccount, getBlockedUsers } from "@/services/user";
 import {
   clearUserPresence,

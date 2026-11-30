@@ -87,7 +87,7 @@ export async function registerChatHandlers(io: SocketIOServer, socket: Socket) {
     async ({ conversationId }: { conversationId: string }) => {
       if (!conversationId) return;
 
-      const { markMessagesRead } = await import("@/services/message.service");
+      const { markMessagesRead } = await import("@/services/message");
       try {
         await markMessagesRead(conversationId, userId);
       } catch (err) {

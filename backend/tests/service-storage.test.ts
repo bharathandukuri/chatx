@@ -6,7 +6,7 @@ import { Message } from "@/models/message.model";
 import { Report } from "@/models/report.model";
 import { User } from "@/models/user.model";
 import { deleteConversation } from "@/services/conversation";
-import { deleteMessage, sendMessage } from "@/services/message.service";
+import { deleteMessage, sendMessage } from "@/services/message";
 import { deleteAccount } from "@/services/user";
 import { storage } from "@/storage";
 

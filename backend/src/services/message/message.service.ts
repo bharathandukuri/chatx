@@ -1,12 +1,8 @@
 import { Conversation } from "@/models/conversation.model";
-import { Message } from "@/models/message.model";
 import { FileSubDocument } from "@/models/file.model";
-import { emitToConversation, emitToUser, SocketEvent } from "@/socket";
-import {
-  getFileStorageKey,
-  resolveAttachmentCategory,
-  storage,
-} from "@/storage";
+import { Message } from "@/models/message.model";
+import { emitToUser, SocketEvent } from "@/socket";
+import { resolveAttachmentCategory, storage } from "@/storage";
 import {
   BadRequestError,
   ForbiddenError,
@@ -14,6 +10,7 @@ import {
 } from "@/utils/app-error";
 import { MESSAGE_POPULATE, populateMessage } from "@/utils/message-populate";
 
+/** Verifies that a user belongs to the target conversation and returns the conversation document. */
 export async function assertParticipant(
   conversationId: string,
   userId: string,
@@ -33,6 +30,8 @@ export async function assertParticipant(
 
   return conversation;
 }
+
+/** Validates block rules and reply targets, uploads attachments with rollback protection, and sends a message. */
 export async function sendMessage(params: {
   conversationId: string;
   userId: string;
@@ -150,7 +149,10 @@ export async function sendMessage(params: {
       await storage
         .deleteMany(savedKeys)
         .catch((cleanupErr) =>
-          console.error("Failed to rollback saved message attachments:", cleanupErr),
+          console.error(
+            "Failed to rollback saved message attachments:",
+            cleanupErr,
+          ),
         );
     }
     throw err;
@@ -168,6 +170,7 @@ function filterVisibleReadBy<T>(
   });
 }
 
+/** Fetches paginated non-deleted messages for a conversation while filtering read receipts per privacy preferences. */
 export async function getMessages(
   conversationId: string,
   userId: string,
@@ -224,6 +227,7 @@ export async function getMessages(
   return { messages: filteredMessages.reverse(), nextCursor };
 }
 
+/** Marks unread messages from other senders in a conversation as read by the user and notifies participants. */
 export async function markMessagesRead(
   conversationId: string,
   userId: string,
@@ -264,139 +268,4 @@ export async function markMessagesRead(
   }
 
   return { modifiedCount: result.modifiedCount };
-}
-
-export async function editMessage(
-  messageId: string,
-  userId: string,
-  text: string,
-): Promise<{ message: any }> {
-  if (!text) {
-    throw new BadRequestError("Message text is required", "VALIDATION_ERROR");
-  }
-
-  const message = await Message.findById(messageId);
-  if (!message) {
-    throw new NotFoundError("Message not found", "MESSAGE_NOT_FOUND");
-  }
-
-  if (message.senderId?.toString() !== userId) {
-    throw new ForbiddenError(
-      "Cannot edit someone else's message",
-      "UNAUTHORIZED",
-    );
-  }
-
-  if (message.isDeleted) {
-    throw new BadRequestError("Cannot edit a deleted message", "BAD_REQUEST");
-  }
-
-  message.text = text;
-  message.isEdited = true;
-  await message.save();
-
-  const populated = await populateMessage(message._id.toString());
-  if (populated) {
-    emitToConversation(
-      message.conversationId.toString(),
-      SocketEvent.CHAT_MESSAGE_EDITED,
-      populated,
-    );
-  }
-
-  return { message: populated };
-}
-
-export async function deleteMessage(
-  messageId: string,
-  userId: string,
-): Promise<{ message: any }> {
-  const message = await Message.findById(messageId);
-  if (!message) {
-    throw new NotFoundError("Message not found", "MESSAGE_NOT_FOUND");
-  }
-
-  if (message.senderId?.toString() !== userId) {
-    throw new ForbiddenError(
-      "Cannot delete someone else's message",
-      "UNAUTHORIZED",
-    );
-  }
-
-  const keys = (message.attachments ?? [])
-    .map((a) => getFileStorageKey(a))
-    .filter(Boolean) as string[];
-
-  message.isDeleted = true;
-  message.text = "";
-  message.attachments = [];
-  await message.save();
-
-  if (keys.length > 0) {
-    storage.deleteMany(keys).catch((err) =>
-      console.error("Media cleanup failed:", err),
-    );
-  }
-
-  const populated = await populateMessage(message._id.toString());
-  if (populated) {
-    emitToConversation(
-      message.conversationId.toString(),
-      SocketEvent.CHAT_MESSAGE_DELETED,
-      populated,
-    );
-  }
-
-  return { message: populated };
-}
-
-export async function reactToMessage(
-  messageId: string,
-  userId: string,
-  emoji: string,
-): Promise<{ message: any }> {
-  if (!emoji) {
-    throw new BadRequestError("Emoji reaction is required", "VALIDATION_ERROR");
-  }
-
-  const message = await Message.findById(messageId);
-  if (!message) {
-    throw new NotFoundError("Message not found", "MESSAGE_NOT_FOUND");
-  }
-
-  await assertParticipant(message.conversationId.toString(), userId);
-
-  if (!message.reactions) message.reactions = [];
-
-  const existingIndex = message.reactions.findIndex(
-    (r) => r.userId?.toString() === userId,
-  );
-
-  if (existingIndex > -1) {
-    const existing = message.reactions[existingIndex];
-    if (existing.emoji === emoji) {
-      message.reactions.splice(existingIndex, 1);
-    } else {
-      message.reactions[existingIndex].emoji = emoji;
-    }
-  } else {
-    message.reactions.push({
-      userId: userId as any,
-      emoji,
-    });
-  }
-
-  message.markModified("reactions");
-  await message.save();
-
-  const populated = await populateMessage(message._id.toString());
-  if (populated) {
-    emitToConversation(
-      message.conversationId.toString(),
-      SocketEvent.CHAT_MESSAGE_REACTED,
-      populated,
-    );
-  }
-
-  return { message: populated };
 }

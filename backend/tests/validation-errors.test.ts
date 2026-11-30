@@ -8,7 +8,7 @@ import app from "@/app";
 import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
 import { Report } from "@/models/report.model";
-import * as messageService from "@/services/message.service";
+import * as messageService from "@/services/message";
 import { User } from "@/models/user.model";
 import { errorHandler } from "@/middlewares/errorHandler";
 import { validate } from "@/middlewares/validate";

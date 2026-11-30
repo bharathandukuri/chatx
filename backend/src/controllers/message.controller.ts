@@ -8,7 +8,7 @@ import {
   markMessagesRead,
   reactToMessage,
   sendMessage,
-} from "@/services/message.service";
+} from "@/services/message";
 
 export const sendMessageToConversationHandler = asyncHandler(async (req, res) => {
   const { conversationId } = (req.validated?.params ?? req.params) as { conversationId: string };
