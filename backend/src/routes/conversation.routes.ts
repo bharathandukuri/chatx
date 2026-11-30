@@ -13,7 +13,7 @@ import {
   editConversationDetailsHandler,
 } from "@/controllers/conversation.controller";
 import { authenticate } from "@/middlewares/authenticate";
-import { upload } from "@/middlewares/upload";
+import { uploadAvatar } from "@/middlewares/upload";
 
 const router = Router();
 
@@ -35,7 +35,7 @@ router.delete(
 router.post("/:conversationId/admins", makeAdminHandler);
 router.patch(
   "/:conversationId",
-  upload.single("groupAvatar"),
+  uploadAvatar("groupAvatar"),
   editConversationDetailsHandler,
 );
 

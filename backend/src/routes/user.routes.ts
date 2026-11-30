@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authenticate } from "@/middlewares/authenticate";
-import { upload } from "@/middlewares/upload";
+import { uploadAvatar } from "@/middlewares/upload";
 import {
   getMeHandler,
   updateProfileHandler,
@@ -27,8 +27,8 @@ userRoutes.use(authenticate);
 userRoutes.get("/", getUsersHandler);
 userRoutes.get("/me", getMeHandler);
 userRoutes.get("/check-username", checkUsernameHandler);
-userRoutes.patch("/profile", upload.single("avatar"), updateProfileHandler);
-userRoutes.patch("/complete-profile", upload.single("avatar"), completeProfileHandler);
+userRoutes.patch("/profile", uploadAvatar("avatar"), updateProfileHandler);
+userRoutes.patch("/complete-profile", uploadAvatar("avatar"), completeProfileHandler);
 userRoutes.get("/search", getUsersHandler);
 
 // Settings routes

@@ -10,14 +10,14 @@ import {
 } from "@/controllers/message.controller";
 
 import { authenticate } from "@/middlewares/authenticate";
-import { upload } from "@/middlewares/upload";
+import { uploadAttachments } from "@/middlewares/upload";
 
 const router = Router();
 
 router.post(
   "/:conversationId",
   authenticate,
-  upload.array("attachments", 10),
+  uploadAttachments("attachments", 10),
   sendMessageToConversationHandler,
 );
 router.get("/:conversationId", authenticate, getMessagesHandler);
