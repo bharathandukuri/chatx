@@ -1,6 +1,5 @@
 import mongoose, { Document, Schema } from "mongoose";
 import { fileSchema, FileSubDocument } from "@/models/file.model";
-import { getFileStorageKey, storage } from "@/storage";
 
 export interface ConversationDocument extends Document {
   participants: mongoose.Types.ObjectId[];
@@ -64,45 +63,4 @@ const conversationSchema = new Schema<ConversationDocument>(
 export const Conversation = mongoose.model<ConversationDocument>(
   "Conversation",
   conversationSchema,
-);
-
-conversationSchema.pre(
-  "deleteOne",
-  { document: true, query: false },
-  async function (this: ConversationDocument) {
-    try {
-      const conversationId = this._id;
-
-      const Message = mongoose.model("Message");
-
-      const messagesWithFiles = await Message.find({
-        conversationId,
-        "attachments.0": { $exists: true },
-      }).select("attachments");
-
-      const keysToDelete: string[] = [];
-
-      messagesWithFiles.forEach((msg: any) => {
-        msg.attachments?.forEach((file: any) => {
-          const key = getFileStorageKey(file);
-          if (key) keysToDelete.push(key);
-        });
-      });
-
-      const groupAvatarKey = getFileStorageKey(this.groupAvatar);
-      if (groupAvatarKey) {
-        keysToDelete.push(groupAvatarKey);
-      }
-
-      if (keysToDelete.length > 0) {
-        storage.deleteMany(keysToDelete).catch((err) =>
-          console.error("Storage Cleanup Error:", err),
-        );
-      }
-
-      await Message.deleteMany({ conversationId });
-    } catch (error: any) {
-      console.error("Error occurred while deleting conversation:", error);
-    }
-  },
 );

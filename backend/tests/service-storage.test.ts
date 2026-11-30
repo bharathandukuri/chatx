@@ -267,17 +267,16 @@ describe("Service storage integration & cleanup", () => {
       participants: ["user-1"],
       admin: ["user-1"],
       groupAvatar: savedGroupAvatar,
-      deleteOne: vi.fn().mockResolvedValue(undefined),
     };
 
     vi.spyOn(Conversation, "findById").mockResolvedValue(mockConversation as never);
+    vi.spyOn(Conversation, "deleteOne").mockResolvedValue({ deletedCount: 1 } as never);
     vi.spyOn(Message, "find").mockReturnValue({
       select: vi.fn().mockResolvedValue([{ attachments: [savedAtt] }]),
     } as never);
     vi.spyOn(Message, "deleteMany").mockResolvedValue({ deletedCount: 1 } as never);
 
     await deleteConversation("user-1", "conv-1");
-    await new Promise((r) => setTimeout(r, 20));
 
     expect(countFilesRecursive(storage.getRootDir())).toBe(0);
   });

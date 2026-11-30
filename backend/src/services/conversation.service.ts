@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
-import { Conversation } from "@/models/conversation.model";
+import { Conversation, ConversationDocument } from "@/models/conversation.model";
+import { FileSubDocument } from "@/models/file.model";
 import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
 import { emitToConversation, SocketEvent } from "@/socket";
@@ -124,6 +125,108 @@ export async function createGroup(
   return { conversation: populatedConversation };
 }
 
+/**
+ * Delete a conversation along with all of its messages and stored files
+ * (group avatar and message attachments).
+ */
+export async function deleteConversationCascade(
+  conversationId: string,
+  existingConversation?: {
+    _id?: unknown;
+    groupAvatar?: FileSubDocument | null;
+  } | null,
+): Promise<void> {
+  const conversation =
+    existingConversation !== undefined
+      ? existingConversation
+      : await Conversation.findById(conversationId).select("groupAvatar");
+
+  const keysToDelete: string[] = [];
+
+  const groupAvatarKey = getFileStorageKey(
+    conversation?.groupAvatar ?? undefined,
+  );
+  if (groupAvatarKey) {
+    keysToDelete.push(groupAvatarKey);
+  }
+
+  const messagesWithFiles = await Message.find({
+    conversationId,
+    "attachments.0": { $exists: true },
+  }).select("attachments");
+
+  for (const msg of messagesWithFiles) {
+    msg.attachments?.forEach((file) => {
+      const key = getFileStorageKey(file);
+      if (key) keysToDelete.push(key);
+    });
+  }
+
+  await Message.deleteMany({ conversationId });
+  await Conversation.deleteOne({ _id: conversationId });
+
+  if (keysToDelete.length > 0) {
+    await storage
+      .deleteMany(keysToDelete)
+      .catch((err) => console.error("Storage bulk delete failed:", err));
+  }
+}
+
+/**
+ * Remove a participant from a group conversation, cascade-deleting the group
+ * if empty or promoting the longest-standing member if no admin remains.
+ */
+export async function removeUserFromGroupConversation(
+  conversation: ConversationDocument,
+  userId: string,
+): Promise<
+  | { deleted: true }
+  | { conversation: Awaited<ReturnType<typeof populateConversation>> }
+> {
+  conversation.participants = conversation.participants.filter(
+    (p) => p.toString() !== userId,
+  );
+
+  if (conversation.admin) {
+    conversation.admin = conversation.admin.filter(
+      (a) => a.toString() !== userId,
+    );
+  }
+
+  if (conversation.archivedBy) {
+    conversation.archivedBy = conversation.archivedBy.filter(
+      (a) => a.toString() !== userId,
+    );
+  }
+
+  const conversationId = conversation._id.toString();
+
+  if (conversation.participants.length === 0) {
+    await deleteConversationCascade(conversationId, conversation);
+    return { deleted: true };
+  }
+
+  if ((conversation.admin?.length ?? 0) === 0) {
+    if (!conversation.admin) {
+      conversation.admin = [];
+    }
+    conversation.admin.push(conversation.participants[0]);
+  }
+
+  await conversation.save();
+
+  const populated = await populateConversation(conversationId);
+  if (populated) {
+    emitToConversation(
+      conversationId,
+      SocketEvent.CONVERSATION_UPDATED,
+      populated,
+    );
+  }
+
+  return { conversation: populated };
+}
+
 export async function deleteConversation(
   userId: string,
   conversationId: string,
@@ -134,7 +237,6 @@ export async function deleteConversation(
     throw new NotFoundError("Conversation not found", "CONVERSATION_NOT_FOUND");
   }
 
-  // 1. Authorization Check
   const isParticipant = conversation.participants.some(
     (p) => p.toString() === userId,
   );
@@ -152,37 +254,7 @@ export async function deleteConversation(
     }
   }
 
-  // 2. Collect all local/stored file keys for cleanup
-  const keysToDelete: string[] = [];
-
-  // Add group avatar if it exists
-  const groupAvatarKey = getFileStorageKey(conversation.groupAvatar);
-  if (groupAvatarKey) {
-    keysToDelete.push(groupAvatarKey);
-  }
-
-  // Find all messages in this conversation that have attachments
-  const messagesWithFiles = await Message.find({
-    conversationId,
-    "attachments.0": { $exists: true }, // Optimized check for non-empty arrays
-  }).select("attachments");
-
-  messagesWithFiles.forEach((msg) => {
-    msg.attachments?.forEach((file) => {
-      const key = getFileStorageKey(file);
-      if (key) keysToDelete.push(key);
-    });
-  });
-
-  // 3. Delete DB records first, then remove files on disk
-  await Message.deleteMany({ conversationId });
-  await conversation.deleteOne();
-
-  if (keysToDelete.length > 0) {
-    storage.deleteMany(keysToDelete).catch((err) =>
-      console.error("Storage bulk delete failed:", err),
-    );
-  }
+  await deleteConversationCascade(conversationId, conversation);
 
   return { success: true, conversationId };
 }
@@ -276,53 +348,17 @@ export async function leaveConversation(
     throw new BadRequestError("Cannot leave direct message", "BAD_REQUEST");
   }
 
-  const pIndex = conversation.participants.findIndex(
+  const isParticipant = conversation.participants.some(
     (p) => p.toString() === userId,
   );
-  if (pIndex === -1) {
+  if (!isParticipant) {
     throw new ForbiddenError(
       "You are not a participant in this conversation",
       "UNAUTHORIZED",
     );
   }
 
-  // Remove user
-  conversation.participants.splice(pIndex, 1);
-
-  // Remove from admin list if they were an admin
-  if (conversation.admin) {
-    conversation.admin = conversation.admin.filter(
-      (a) => a.toString() !== userId,
-    );
-  }
-
-  if (conversation.participants.length === 0) {
-    // Delete if empty
-    await Conversation.findByIdAndDelete(conversationId);
-    return { deleted: true };
-  }
-
-  // If they were the admin and no admins are left, assign a new one
-  if (
-    conversation.admin &&
-    conversation.admin.length === 0 &&
-    conversation.participants.length > 0
-  ) {
-    conversation.admin.push(conversation.participants[0]);
-  }
-
-  await conversation.save();
-
-  const populated = await populateConversation(conversation._id.toString());
-  if (populated) {
-    emitToConversation(
-      conversationId,
-      SocketEvent.CONVERSATION_UPDATED,
-      populated,
-    );
-  }
-
-  return { conversation: populated };
+  return removeUserFromGroupConversation(conversation, userId);
 }
 
 export async function addParticipant(
@@ -413,30 +449,7 @@ export async function removeParticipant(
     throw new BadRequestError("Use leave conversation instead", "BAD_REQUEST");
   }
 
-  // Remove participant
-  conversation.participants = conversation.participants.filter(
-    (p) => p.toString() !== participantId,
-  );
-
-  // Remove from admin if they were an admin
-  if (conversation.admin) {
-    conversation.admin = conversation.admin.filter(
-      (a) => a.toString() !== participantId,
-    );
-  }
-
-  await conversation.save();
-
-  const populated = await populateConversation(conversation._id.toString());
-  if (populated) {
-    emitToConversation(
-      conversationId,
-      SocketEvent.CONVERSATION_UPDATED,
-      populated,
-    );
-  }
-
-  return { conversation: populated };
+  return removeUserFromGroupConversation(conversation, participantId);
 }
 
 export async function makeAdmin(
