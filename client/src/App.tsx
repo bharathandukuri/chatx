@@ -14,6 +14,8 @@ import SettingsSessionsPage from "@/pages/settings/sessions";
 import SettingsAccountPage from "@/pages/settings/account";
 import SettingsAppearancePage from "@/pages/settings/appearance";
 import SettingsPrivacySecurityPage from "@/pages/settings/security";
+import TermsOfService from "@/pages/legal/terms-of-service";
+import PrivacyPolicy from "@/pages/legal/privacy-policy";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
 function LegacyVerifyEmailRedirect() {
@@ -37,6 +39,8 @@ export function App() {
         path="/auth/verify-email-change"
         element={<VerifyEmailChange />}
       />
+      <Route path="/terms" element={<TermsOfService />} />
+      <Route path="/privacy" element={<PrivacyPolicy />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Dashboard />} />
