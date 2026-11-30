@@ -120,10 +120,11 @@ describe("Service storage integration & cleanup", () => {
     );
     expect(fs.existsSync(avatarPath)).toBe(true);
 
-    vi.spyOn(User, "findByIdAndDelete").mockResolvedValue({
+    vi.spyOn(User, "findById").mockResolvedValue({
       _id: "user-1",
       avatar: saved,
     } as never);
+    vi.spyOn(User, "deleteOne").mockResolvedValue({ deletedCount: 1 } as never);
     vi.spyOn(User, "updateMany").mockResolvedValue({ modifiedCount: 0 } as never);
     vi.spyOn(Report, "deleteMany").mockResolvedValue({ deletedCount: 0 } as never);
     vi.spyOn(Conversation, "find").mockResolvedValue([] as never);

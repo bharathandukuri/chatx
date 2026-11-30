@@ -43,6 +43,7 @@ import {
   editMessage,
   getMessages,
 } from "@/services/message.service";
+import { deleteAccount } from "@/services/user.service";
 import {
   clearUserPresence,
   isUserOnline,
@@ -673,5 +674,106 @@ describe("Conversation lifecycle, cascade delete, and account cleanup", () => {
       modifiedCount: 0,
       applied: false,
     });
+  });
+
+  it("deletes User document last and finishes idempotently if deleteAccount fails halfway", async () => {
+    const aliceAvatar = await createTempStoredFile("avatars", "retry-alice.png");
+    const alice = await createVerifiedUser({
+      name: "Alice Retry",
+      email: "alice-retry@example.com",
+      username: "aliceretry",
+      avatar: aliceAvatar as FileSubDocument,
+    });
+    const bob = await createVerifiedUser({
+      name: "Bob Retry",
+      email: "bob-retry@example.com",
+      username: "bobretry",
+    });
+
+    await User.updateOne(
+      { _id: alice._id },
+      {
+        $push: {
+          sessions: {
+            tokenHash: "retry-hash",
+            userAgent: "Test Browser",
+            expiresAt: new Date(Date.now() + 86_400_000),
+          },
+        },
+      },
+    );
+    await User.updateOne(
+      { _id: bob._id },
+      { $push: { blockedUsers: alice._id } },
+    );
+    await Report.create({
+      reporterId: bob._id,
+      reportedUserId: alice._id,
+      reason: "test",
+    });
+    await setUserOnline(alice._id.toString());
+
+    const dmAtt = await createTempStoredFile("images", "retry-dm.png");
+    const dm = await Conversation.create({
+      isGroup: false,
+      participants: [alice._id, bob._id],
+    });
+    await Message.create({
+      conversationId: dm._id,
+      senderId: alice._id,
+      text: "DM message",
+      attachments: [dmAtt],
+    });
+
+    const sharedGroup = await Conversation.create({
+      isGroup: true,
+      name: "Retry Group",
+      participants: [alice._id, bob._id],
+      admin: [alice._id],
+    });
+
+    // Fail halfway during avatar file deletion (after DM & group cleanup)
+    const aliceAvatarKey = getFileStorageKey(aliceAvatar as FileSubDocument)!;
+    const origDelete = storage.delete.bind(storage);
+    let simulatedFailure = true;
+    vi.spyOn(storage, "delete").mockImplementation(async (key: string) => {
+      if (key === aliceAvatarKey && simulatedFailure) {
+        simulatedFailure = false;
+        throw new Error("Transient disk failure");
+      }
+      return origDelete(key);
+    });
+
+    await expect(deleteAccount(alice._id.toString())).rejects.toThrow(
+      "Transient disk failure",
+    );
+
+    // User document MUST still exist so retries can read avatar metadata cleanly
+    const aliceStillPresent = await User.findById(alice._id);
+    expect(aliceStillPresent).not.toBeNull();
+    expect(aliceStillPresent?.sessions.every((s) => s.isRevoked)).toBe(true);
+    expect(fileExistsInStorage(aliceAvatar as FileSubDocument)).toBe(true);
+
+    // Dependent cleanup already ran cleanly without leaving orphans
+    expect(await Conversation.findById(dm._id)).toBeNull();
+    expect(fileExistsInStorage(dmAtt as FileSubDocument)).toBe(false);
+    const updatedGroup = await Conversation.findById(sharedGroup._id);
+    expect(updatedGroup?.participants.map((p) => p.toString())).toEqual([
+      bob._id.toString(),
+    ]);
+    expect(updatedGroup?.admin?.map((a) => a.toString())).toEqual([
+      bob._id.toString(),
+    ]);
+    expect((await User.findById(bob._id))?.blockedUsers).toEqual([]);
+    expect(await Report.countDocuments()).toBe(0);
+    expect(isUserOnline(alice._id.toString())).toBe(false);
+
+    // Re-run deleteAccount: succeeds cleanly and deletes User + avatar last
+    await expect(deleteAccount(alice._id.toString())).resolves.toBeUndefined();
+    expect(await User.findById(alice._id)).toBeNull();
+    expect(fileExistsInStorage(aliceAvatar as FileSubDocument)).toBe(false);
+
+    // Re-running a third time on an already-deleted user is also safe & idempotent
+    await expect(deleteAccount(alice._id.toString())).resolves.toBeUndefined();
   });
 });

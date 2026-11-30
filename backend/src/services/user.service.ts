@@ -496,34 +496,26 @@ export async function changeEmail(
 }
 
 export async function deleteAccount(userId: string): Promise<void> {
-  const deletedUser = await User.findByIdAndDelete(userId);
+  const user = await User.findById(userId);
 
-  const activeSessionIds = (deletedUser?.sessions ?? [])
+  const activeSessionIds = (user?.sessions ?? [])
     .filter((s) => !s.isRevoked && s._id)
     .map((s) => s._id.toString());
 
-  for (const sessionId of activeSessionIds) {
-    emitToUser(userId, "session:revoked", { sessionId });
+  if (user && activeSessionIds.length > 0) {
+    const now = new Date();
+    for (const session of user.sessions) {
+      if (!session.isRevoked) {
+        session.isRevoked = true;
+        session.revokedAt = now;
+      }
+    }
+    await user.save();
+
+    for (const sessionId of activeSessionIds) {
+      emitToUser(userId, "session:revoked", { sessionId });
+    }
   }
-
-  const avatarKey = getFileStorageKey(deletedUser?.avatar);
-  if (avatarKey) {
-    await storage
-      .delete(avatarKey)
-      .catch((err) => console.warn("Failed to delete avatar:", err));
-  }
-
-  clearUserPresence(userId);
-
-  await Promise.all([
-    User.updateMany(
-      { blockedUsers: userId },
-      { $pull: { blockedUsers: userId } },
-    ),
-    Report.deleteMany({
-      $or: [{ reporterId: userId }, { reportedUserId: userId }],
-    }),
-  ]);
 
   const userConversations = await Conversation.find({ participants: userId });
   for (const conversation of userConversations) {
@@ -535,6 +527,27 @@ export async function deleteAccount(userId: string): Promise<void> {
         conversation,
       );
     }
+  }
+
+  await Promise.all([
+    User.updateMany(
+      { blockedUsers: userId },
+      { $pull: { blockedUsers: userId } },
+    ),
+    Report.deleteMany({
+      $or: [{ reporterId: userId }, { reportedUserId: userId }],
+    }),
+  ]);
+
+  clearUserPresence(userId);
+
+  const avatarKey = getFileStorageKey(user?.avatar);
+  if (avatarKey) {
+    await storage.delete(avatarKey);
+  }
+
+  if (user) {
+    await User.deleteOne({ _id: userId });
   }
 }
 
