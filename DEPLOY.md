@@ -1,0 +1,123 @@
+# ChatX Deployment Guide (Single-Origin EC2 + Nginx)
+
+ChatX is designed to deploy on a **single AWS EC2 instance** serving both the React SPA and the Express + Socket.IO backend from **one shared HTTPS origin** behind nginx.
+
+## Why Single-Origin Architecture Matters
+
+- The `refreshToken` cookie is set with `httpOnly: true`, `SameSite=Lax`, `Secure` (in `NODE_ENV=production`), and `path: /api/auth` (scoped strictly to auth endpoints).
+- The `accessToken` is kept strictly **in memory** inside the SPA (never stored in `localStorage` or `document.cookie`), and restored on page load via `POST /api/auth/refresh`.
+- Serving the frontend (`/`), REST API (`/api/`), WebSockets (`/socket.io/`), and local media (`/uploads/`) under the **same origin** eliminates third-party cookie blocking in modern browsers (`SameSite=Lax` works everywhere without `SameSite=None` or cross-site preflight overhead).
+
+## Development Setup (Matches Production)
+
+- In `client/.env`:
+  ```env
+  VITE_BACKEND_URL=/api
+  VITE_PROXY_TARGET=http://localhost:8000
+  ```
+- Vite's dev server proxies `/api`, `/socket.io` (`ws: true`), and `/uploads` to `http://localhost:8000`, mirroring nginx single-origin routing.
+- `backend` mounts all routes under both `${BASE_PATH}` (`/api`) and `/` (for direct health checks/tests). When proxying `/api` to Express, **keep the `/api` prefix intact** so `req.baseUrl` is `/api/auth` and the refresh cookie `Path=/api/auth` matches.
+
+## Production Environment Variables
+
+### `backend/.env`
+
+```env
+PORT=8000
+NODE_ENV=production
+FRONTEND_URL=https://chat.yourdomain.com
+BASE_PATH=/api
+MONGO_URI=mongodb://127.0.0.1:27017/chatx
+JWT_ACCESS_SECRET=<random-64-char-secret>
+JWT_REFRESH_SECRET=<random-64-char-secret>
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
+VERIFICATION_TOKEN_SECRET=<random-64-char-secret>
+VERIFICATION_TOKEN_EXPIRES_IN=1h
+MAX_FILE_SIZE_MB=25
+UPLOAD_DIR=/var/lib/chatx/uploads
+RESEND_API_KEY=<resend-api-key>
+```
+
+### Client Build (`client/.env.production`)
+
+```env
+VITE_BACKEND_URL=/api
+```
+
+## Example Nginx Configuration
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name chat.yourdomain.com;
+
+    # TLS certificates (e.g. Certbot)
+    ssl_certificate     /etc/letsencrypt/live/chat.yourdomain.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/chat.yourdomain.com/privkey.pem;
+
+    client_max_body_size 30m;
+
+    root /var/www/chatx/dist;
+    index index.html;
+
+    # REST API (preserves /api prefix for cookie Path=/api/auth)
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Socket.IO WebSockets
+    location /socket.io/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Uploaded media served by Express upload route
+    location /uploads/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # React SPA fallback
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+## Cross-Origin Assumptions & Notes
+
+- **Trust Proxy**: Express sets `app.set("trust proxy", 1)` so `req.ip` and rate limiters read nginx's `X-Forwarded-For` header cleanly.
+- **If split across different domains in the future**:
+  - `SameSite=Lax` cookies **will not** be sent reliably across distinct registrable origins (e.g., `app.example.com` -> `api.otherdomain.com`); you would need `SameSite=None; Secure` and explicit CORS origins for both REST and Socket.IO.
+  - Because `SameSite=Lax` + `Path=/api/auth` is configured here, **single-origin deployment behind nginx is required in production**.
+  - On localhost dev (`http://localhost:5173` calling `http://localhost:8000`), browsers treat different ports on `localhost` as same-site, so `SameSite=Lax` still works if you run without the proxy, though `VITE_BACKEND_URL=/api` via the Vite proxy is recommended so dev matches production behavior identically.
+
+## Case-Insensitive Identity Migration (Existing Databases)
+
+Before or right after upgrading an existing database:
+
+```bash
+cd backend
+npm run migrate:identity -- --dry-run
+```
+
+If duplicate case-variant emails or usernames are reported, resolve them manually first (the script never auto-merges accounts). Once zero conflicts are reported, run:
+
+```bash
+npx ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity.ts --apply
+```
