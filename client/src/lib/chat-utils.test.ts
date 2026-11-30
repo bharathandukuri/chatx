@@ -82,6 +82,62 @@ test("getConversationPreview handles deleted senderId cleanly", () => {
     getConversationPreview(conv, "user-alice"),
     "Deleted user: Historical note"
   );
+
+  const photoConv: PopulatedConversation = {
+    ...conv,
+    lastMessage: {
+      ...conv.lastMessage!,
+      senderId: alice,
+      text: undefined,
+      attachments: [
+        {
+          url: "/uploads/images/photo.png",
+          key: "images/photo.png",
+          type: "image/png",
+          name: "photo.png",
+          size: 120,
+          createdAt: new Date(),
+        },
+      ],
+    },
+  };
+  assert.equal(getConversationPreview(photoConv, "user-alice"), "You: 📷 Photo");
+  assert.equal(getConversationPreview(photoConv, "user-bob"), "📷 Photo");
+
+  const videoConv: PopulatedConversation = {
+    ...conv,
+    lastMessage: {
+      ...conv.lastMessage!,
+      senderId: bob,
+      text: "",
+      attachments: [
+        {
+          url: "/uploads/videos/clip.mp4",
+          key: "videos/clip.mp4",
+          type: "video/mp4",
+          name: "clip.mp4",
+          size: 400,
+          createdAt: new Date(),
+        },
+      ],
+    },
+  };
+  assert.equal(getConversationPreview(videoConv, "user-alice"), "🎥 Video");
+
+  const deletedConv: PopulatedConversation = {
+    ...conv,
+    lastMessage: {
+      ...conv.lastMessage!,
+      senderId: alice,
+      text: "",
+      isDeleted: true,
+      attachments: [],
+    },
+  };
+  assert.equal(
+    getConversationPreview(deletedConv, "user-alice"),
+    "This message was deleted"
+  );
 });
 
 test("normalizeReadBy and normalizeSocketMessage safely handle nulls across sender, replyTo, reactions, and readBy", () => {

@@ -138,9 +138,7 @@ export async function sendMessage(params: {
 
     for (const participant of conversation.participants) {
       const pid = participant.toString();
-      if (pid !== userId) {
-        emitToUser(pid, SocketEvent.CHAT_NEW_MESSAGE, messageObj);
-      }
+      emitToUser(pid, SocketEvent.CHAT_NEW_MESSAGE, messageObj);
     }
 
     return messageObj;

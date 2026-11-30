@@ -12,7 +12,11 @@ import {
   markMessagesRead,
   sendMessage,
 } from "@/api/methods/messages";
-import { dedupeMessages, mergeOlderMessages } from "@/lib/message-utils";
+import {
+  dedupeMessages,
+  isMessageReadBy,
+  mergeOlderMessages,
+} from "@/lib/message-utils";
 import { socket } from "@/lib/socket";
 import { SocketEvent } from "@/lib/socket-events";
 import { AxiosError } from "axios";
@@ -174,11 +178,27 @@ export const createMessagesSlice: StateCreator<
   },
 
   markConversationRead: (conversationId) => {
-    const currentUserId = get().currentUserId;
-    socket.emit(SocketEvent.CHAT_MARK_READ, { conversationId });
+    const state = get();
+    const currentUserId = state.currentUserId;
+    const conv = state.conversations.find((c) => c._id === conversationId);
+    const slice = state.messages[conversationId];
+    const hasUnreadInSlice = Boolean(
+      currentUserId &&
+        slice?.messages.some(
+          (m) =>
+            !m.isDeleted &&
+            m.senderId?._id !== currentUserId &&
+            !isMessageReadBy(m as PopulatedMessage, currentUserId)
+        )
+    );
+
+    if ((conv?.unreadCount ?? 0) === 0 && !hasUnreadInSlice) {
+      return;
+    }
+
     markMessagesRead(conversationId).catch(console.error);
-    set((state) => ({
-      conversations: state.conversations.map((c) =>
+    set((s) => ({
+      conversations: s.conversations.map((c) =>
         c._id === conversationId ? { ...c, unreadCount: 0 } : c
       ),
     }));
@@ -189,21 +209,34 @@ export const createMessagesSlice: StateCreator<
 
   applyMessagesRead: (conversationId, readerId) => {
     set((state) => {
+      const isSelfReader =
+        Boolean(state.currentUserId) && readerId === state.currentUserId;
       const slice = state.messages[conversationId];
-      if (!slice) return state;
+      if (!slice && !isSelfReader) return state;
 
       return {
-        messages: {
-          ...state.messages,
-          [conversationId]: {
-            ...slice,
-            messages: slice.messages.map((msg) => {
-              if (msg.senderId?._id && msg.senderId._id === readerId) return msg;
-              if (msg.readBy.includes(readerId)) return msg;
-              return { ...msg, readBy: [...msg.readBy, readerId] };
-            }),
-          },
-        },
+        conversations: isSelfReader
+          ? state.conversations.map((c) =>
+              c._id === conversationId && c.unreadCount !== 0
+                ? { ...c, unreadCount: 0 }
+                : c
+            )
+          : state.conversations,
+        messages: slice
+          ? {
+              ...state.messages,
+              [conversationId]: {
+                ...slice,
+                messages: slice.messages.map((msg) => {
+                  if (msg.senderId?._id && msg.senderId._id === readerId) {
+                    return msg;
+                  }
+                  if (msg.readBy.includes(readerId)) return msg;
+                  return { ...msg, readBy: [...msg.readBy, readerId] };
+                }),
+              },
+            }
+          : state.messages,
       };
     });
   },
@@ -439,7 +472,11 @@ export const createMessagesSlice: StateCreator<
       const alreadyExists = existingMessages.some(
         (m) =>
           m._id === message._id ||
-          ("localId" in m && m.localId === message.localId)
+          Boolean(
+            message.localId &&
+              "localId" in m &&
+              m.localId === message.localId
+          )
       );
       const updatedMessages = alreadyExists
         ? existingMessages
@@ -464,69 +501,110 @@ export const createMessagesSlice: StateCreator<
 
       return {
         conversations: updatedConversations,
-        messages: {
-          ...state.messages,
-          [conversationId]: slice
-            ? { ...slice, messages: updatedMessages }
-            : createInitialSlice(set, get, conversationId, [message], null),
-        },
+        messages: slice
+          ? {
+              ...state.messages,
+              [conversationId]: { ...slice, messages: updatedMessages },
+            }
+          : state.messages,
       };
     });
 
-    if (isActive) {
+    if (isActive && !isSentByMe) {
       get().markConversationRead(conversationId);
     }
   },
 
   onMessageEdited: (message) => {
-    const conversationId = message.conversationId;
+    const conversationId = String(message.conversationId);
     set((state) => {
       const slice = state.messages[conversationId];
-      if (!slice) return {};
+      const hasLastMessageMatch = state.conversations.some(
+        (c) => c._id === conversationId && c.lastMessage?._id === message._id
+      );
+      if (!slice && !hasLastMessageMatch) return {};
+
       return {
-        messages: {
-          ...state.messages,
-          [conversationId]: {
-            ...slice,
-            messages: slice.messages.map((m) =>
-              m._id === message._id
-                ? { ...m, text: message.text, isEdited: true }
-                : m
-            ),
-          },
-        },
+        conversations: hasLastMessageMatch
+          ? state.conversations.map((c) =>
+              c._id === conversationId && c.lastMessage?._id === message._id
+                ? {
+                    ...c,
+                    lastMessage: {
+                      ...c.lastMessage,
+                      text: message.text,
+                      isEdited: true,
+                    },
+                  }
+                : c
+            )
+          : state.conversations,
+        messages: slice
+          ? {
+              ...state.messages,
+              [conversationId]: {
+                ...slice,
+                messages: slice.messages.map((m) =>
+                  m._id === message._id
+                    ? { ...m, text: message.text, isEdited: true }
+                    : m
+                ),
+              },
+            }
+          : state.messages,
       };
     });
   },
 
   onMessageDeleted: (message) => {
-    const conversationId = message.conversationId;
+    const conversationId = String(message.conversationId);
     set((state) => {
       const slice = state.messages[conversationId];
-      if (!slice) return {};
+      const hasLastMessageMatch = state.conversations.some(
+        (c) => c._id === conversationId && c.lastMessage?._id === message._id
+      );
+      if (!slice && !hasLastMessageMatch) return {};
+
       return {
-        messages: {
-          ...state.messages,
-          [conversationId]: {
-            ...slice,
-            messages: slice.messages.map((m) =>
-              m._id === message._id
+        conversations: hasLastMessageMatch
+          ? state.conversations.map((c) =>
+              c._id === conversationId && c.lastMessage?._id === message._id
                 ? {
-                    ...m,
-                    isDeleted: true,
-                    text: "",
-                    attachments: [],
+                    ...c,
+                    lastMessage: {
+                      ...c.lastMessage,
+                      isDeleted: true,
+                      text: "",
+                      attachments: [],
+                    },
                   }
-                : m
-            ),
-          },
-        },
+                : c
+            )
+          : state.conversations,
+        messages: slice
+          ? {
+              ...state.messages,
+              [conversationId]: {
+                ...slice,
+                messages: slice.messages.map((m) =>
+                  m._id === message._id
+                    ? {
+                        ...m,
+                        isDeleted: true,
+                        text: "",
+                        attachments: [],
+                      }
+                    : m
+                ),
+              },
+            }
+          : state.messages,
       };
     });
   },
 
   onMessageReacted: (message) => {
-    const conversationId = message.conversationId;
+    const conversationId = String(message.conversationId);
     set((state) => {
       const slice = state.messages[conversationId];
       if (!slice) return {};

@@ -1,4 +1,5 @@
 import type { PopulatedMessage } from '@/types/chat';
+import { getAttachmentPreviewLabel } from '@/lib/chat-utils';
 import { cn } from '@/lib/utils';
 
 type MessageReplyCardProps = {
@@ -22,7 +23,9 @@ export function MessageReplyCard({ reply, isOwn, onScrollToReply }: MessageReply
         {reply.senderId?.name ?? 'Deleted user'}
       </span>
       <p className="line-clamp-2 opacity-85 leading-normal">
-        {reply.text || (reply.attachments?.length ? '📎 Attachment' : 'Message')}
+        {reply.isDeleted
+          ? 'This message was deleted'
+          : reply.text?.trim() || getAttachmentPreviewLabel(reply.attachments) || 'Message'}
       </p>
     </div>
   );

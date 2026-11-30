@@ -215,7 +215,10 @@ export function ChatInput({
       setDraft("");
       onClearEdit();
       try {
-        await editMessage(editingMessage._id, text);
+        const res = await editMessage(editingMessage._id, text);
+        if (res?.data?.message) {
+          useChatStore.getState().onMessageEdited(res.data.message);
+        }
         toast.success("Message edited");
       } catch {
         toast.error("Failed to edit message");

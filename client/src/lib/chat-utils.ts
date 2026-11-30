@@ -95,20 +95,47 @@ export function getConversationTitle(
   return others.map((user) => getUserDisplayName(user)).join(", ");
 }
 
+export function getAttachmentPreviewLabel(
+  attachments?: FileDetails[] | null
+): string {
+  if (!attachments || attachments.length === 0) return "";
+  const first = attachments[0];
+  if (isImageAttachment(first?.type, first?.url)) return "📷 Photo";
+  if (
+    first?.type?.startsWith("video/") ||
+    /\.(mp4|webm|mov|avi|mkv)$/i.test(first?.url ?? "")
+  ) {
+    return "🎥 Video";
+  }
+  if (
+    first?.type?.startsWith("audio/") ||
+    /\.(mp3|wav|ogg|m4a|aac)$/i.test(first?.url ?? "")
+  ) {
+    return "🎵 Audio";
+  }
+  return "📎 Attachment";
+}
+
 export function getConversationPreview(
   conversation: PopulatedConversation,
   currentUserId?: string
 ) {
   const lastMessage = conversation.lastMessage;
-  if (!lastMessage?.text) return "No messages yet";
+  if (!lastMessage) return "No messages yet";
+  if (lastMessage.isDeleted) return "This message was deleted";
+
+  const content =
+    lastMessage.text?.trim() ||
+    getAttachmentPreviewLabel(lastMessage.attachments);
+  if (!content) return "No messages yet";
 
   if (!lastMessage.senderId) {
-    return `${DELETED_USER_NAME}: ${lastMessage.text}`;
+    return `${DELETED_USER_NAME}: ${content}`;
   }
 
   const isOwn = lastMessage.senderId._id === currentUserId;
   const prefix = isOwn ? "You: " : "";
-  return `${prefix}${lastMessage.text}`;
+  return `${prefix}${content}`;
 }
 
 export function normalizeSocketMessage(raw: PopulatedMessage): PopulatedMessage {

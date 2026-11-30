@@ -78,16 +78,19 @@ export function MessageBubble({
       if (response?.data?.message) {
         useChatStore.getState().onMessageReacted(response.data.message);
       }
-    } catch (err) {
+    } catch {
       toast.error("Failed to update reaction");
     }
   };
 
   const handleDelete = async () => {
     try {
-      await deleteMessage(message._id);
+      const response = await deleteMessage(message._id);
+      if (response?.data?.message) {
+        useChatStore.getState().onMessageDeleted(response.data.message);
+      }
       toast.success("Message deleted successfully");
-    } catch (err) {
+    } catch {
       toast.error("Failed to delete message");
     }
   };

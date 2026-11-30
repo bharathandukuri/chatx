@@ -31,6 +31,7 @@ import {
   deleteConversation,
   removeParticipant,
 } from "@/services/conversation";
+import { deleteMessage, editMessage, sendMessage } from "@/services/message";
 import { clearUserPresence } from "@/services/presence.service";
 import { initSocket, SocketEvent } from "@/socket";
 import { generateAccessToken, generateRefreshToken } from "@/utils/jwt";
@@ -390,5 +391,70 @@ describe("Socket realtime authorization and validation", () => {
       { conversationId: groupId },
     );
     expect(deletedTypingAck.ok).toBe(false);
+  });
+
+  it("delivers chat:new_message, chat:message_edited, and chat:message_deleted across all sender and peer tabs", async () => {
+    const alice = await createUserWithToken({
+      name: "Alice",
+      email: "alice-multi@example.com",
+      username: "alicemulti",
+    });
+    const bob = await createUserWithToken({
+      name: "Bob",
+      email: "bob-multi@example.com",
+      username: "bobmulti",
+    });
+
+    const dm = await Conversation.create({
+      participants: [alice.user._id, bob.user._id],
+      isGroup: false,
+    });
+    const dmId = dm._id.toString();
+
+    const [aliceTab1, aliceTab2, bobTab] = await Promise.all([
+      connectClient(alice.accessToken),
+      connectClient(alice.accessToken),
+      connectClient(bob.accessToken),
+    ]);
+
+    await new Promise((r) => setTimeout(r, 80));
+
+    const tab1Messages: Array<{ _id: string; localId?: string; text?: string }> = [];
+    const tab2Messages: Array<{ _id: string; localId?: string; text?: string }> = [];
+    const bobMessages: Array<{ _id: string; localId?: string; text?: string }> = [];
+    const tab2Edits: Array<{ _id: string; text?: string; isEdited?: boolean }> = [];
+    const bobDeletes: Array<{ _id: string; isDeleted?: boolean; text?: string }> = [];
+
+    aliceTab1.on(SocketEvent.CHAT_NEW_MESSAGE, (msg) => tab1Messages.push(msg));
+    aliceTab2.on(SocketEvent.CHAT_NEW_MESSAGE, (msg) => tab2Messages.push(msg));
+    bobTab.on(SocketEvent.CHAT_NEW_MESSAGE, (msg) => bobMessages.push(msg));
+    aliceTab2.on(SocketEvent.CHAT_MESSAGE_EDITED, (msg) => tab2Edits.push(msg));
+    bobTab.on(SocketEvent.CHAT_MESSAGE_DELETED, (msg) => bobDeletes.push(msg));
+
+    const sent = await sendMessage({
+      conversationId: dmId,
+      userId: alice.user._id.toString(),
+      text: "Hello multi-tab",
+      localId: "loc-multi-1",
+    });
+
+    await new Promise((r) => setTimeout(r, 80));
+    expect(tab1Messages).toHaveLength(1);
+    expect(tab2Messages).toHaveLength(1);
+    expect(bobMessages).toHaveLength(1);
+    expect(tab2Messages[0]._id).toBe(sent._id.toString());
+    expect(tab2Messages[0].localId).toBe("loc-multi-1");
+
+    await editMessage(sent._id.toString(), alice.user._id.toString(), "Edited multi-tab");
+    await new Promise((r) => setTimeout(r, 80));
+    expect(tab2Edits).toHaveLength(1);
+    expect(tab2Edits[0].text).toBe("Edited multi-tab");
+    expect(tab2Edits[0].isEdited).toBe(true);
+
+    await deleteMessage(sent._id.toString(), alice.user._id.toString());
+    await new Promise((r) => setTimeout(r, 80));
+    expect(bobDeletes).toHaveLength(1);
+    expect(bobDeletes[0].isDeleted).toBe(true);
+    expect(bobDeletes[0].text).toBe("");
   });
 });
