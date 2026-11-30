@@ -131,6 +131,67 @@ export async function analyzeIdentityMigration(
   };
 }
 
+export interface MigrationRunResult {
+  plan: MigrationPlan;
+  applied: boolean;
+  abortedDueToConflicts: boolean;
+}
+
+export async function executeIdentityMigration(options: {
+  apply: boolean;
+}): Promise<MigrationRunResult> {
+  const docs = (await User.collection
+    .find({}, { projection: { _id: 1, email: 1, pendingEmail: 1, username: 1 } })
+    .toArray()) as IdentityMigrationDoc[];
+
+  const existingIndexes = await User.collection
+    .indexes()
+    .catch(() => [] as Array<Record<string, unknown>>);
+
+  const plan = await analyzeIdentityMigration(docs, existingIndexes as never);
+  const hasConflicts =
+    plan.duplicateEmails.length > 0 || plan.duplicateUsernames.length > 0;
+
+  if (!options.apply) {
+    return { plan, applied: false, abortedDueToConflicts: hasConflicts };
+  }
+
+  if (hasConflicts) {
+    return { plan, applied: false, abortedDueToConflicts: true };
+  }
+
+  for (const op of plan.safeEmailNormalizations) {
+    await User.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(op.id) },
+      { $set: { email: op.to } },
+    );
+  }
+  for (const op of plan.safePendingEmailNormalizations) {
+    await User.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(op.id) },
+      { $set: { pendingEmail: op.to } },
+    );
+  }
+  for (const op of plan.safeUsernameTrims) {
+    await User.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(op.id) },
+      { $set: { username: op.to } },
+    );
+  }
+
+  if (plan.legacyUsernameIndexNeedsRebuild) {
+    const legacyIdx = (
+      existingIndexes as Array<{ name?: string; key?: Record<string, unknown> }>
+    ).find((idx) => idx.key && idx.key.username === 1);
+    if (legacyIdx?.name) {
+      await User.collection.dropIndex(legacyIdx.name);
+    }
+    await User.syncIndexes();
+  }
+
+  return { plan, applied: true, abortedDueToConflicts: false };
+}
+
 async function runCli(): Promise<void> {
   const hasApply = process.argv.includes("--apply");
   const hasDryRun = process.argv.includes("--dry-run");
@@ -150,15 +211,8 @@ async function runCli(): Promise<void> {
   await mongoose.connect(mongoUri);
 
   try {
-    const docs = (await User.collection
-      .find({}, { projection: { _id: 1, email: 1, pendingEmail: 1, username: 1 } })
-      .toArray()) as IdentityMigrationDoc[];
-
-    const existingIndexes = await User.collection
-      .indexes()
-      .catch(() => [] as Array<Record<string, unknown>>);
-
-    const plan = await analyzeIdentityMigration(docs, existingIndexes as never);
+    const result = await executeIdentityMigration({ apply: !isDryRun });
+    const { plan } = result;
 
     console.log("=== Case-Insensitive Identity Migration Report ===");
     console.log(`Mode: ${isDryRun ? "DRY RUN (read-only)" : "APPLY"}`);
@@ -199,47 +253,17 @@ async function runCli(): Promise<void> {
       return;
     }
 
-    for (const op of plan.safeEmailNormalizations) {
-      await User.collection.updateOne(
-        { _id: new mongoose.Types.ObjectId(op.id) },
-        { $set: { email: op.to } },
-      );
-    }
-    for (const op of plan.safePendingEmailNormalizations) {
-      await User.collection.updateOne(
-        { _id: new mongoose.Types.ObjectId(op.id) },
-        { $set: { pendingEmail: op.to } },
-      );
-    }
-    for (const op of plan.safeUsernameTrims) {
-      await User.collection.updateOne(
-        { _id: new mongoose.Types.ObjectId(op.id) },
-        { $set: { username: op.to } },
-      );
-    }
-
-    if (
-      plan.duplicateEmails.length > 0 ||
-      plan.duplicateUsernames.length > 0
-    ) {
+    if (result.abortedDueToConflicts) {
       console.error(
-        "Manual resolution required for duplicate case-variant records listed above. Indexes were NOT rebuilt to avoid data loss or failure.",
+        "Refusing to apply migration while case-variant duplicate records exist. Resolve conflicts manually first; no documents or indexes were modified.",
       );
       process.exitCode = 1;
       return;
     }
 
     if (plan.legacyUsernameIndexNeedsRebuild) {
-      const legacyIdx = (existingIndexes as Array<{ name?: string; key?: Record<string, unknown> }>).find(
-        (idx) => idx.key && idx.key.username === 1,
-      );
-      if (legacyIdx?.name) {
-        await User.collection.dropIndex(legacyIdx.name);
-      }
-      await User.syncIndexes();
       console.log("Synchronized case-insensitive username index cleanly.");
     }
-
     console.log("Migration applied successfully.");
   } finally {
     await mongoose.disconnect();

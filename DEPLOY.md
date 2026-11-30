@@ -109,15 +109,23 @@ server {
 
 ## Case-Insensitive Identity Migration (Existing Databases)
 
-Before or right after upgrading an existing database:
+Before modifying any documents or rebuilding the `username` unique collation index, create a full MongoDB backup:
+
+```bash
+mongodump --uri="$MONGO_URI" --out="/var/backups/chatx-pre-identity-migration-$(date +%Y%m%d%H%M%S)"
+```
+
+Next, run the dry-run report (default read-only mode):
 
 ```bash
 cd backend
 npm run migrate:identity -- --dry-run
 ```
 
-If duplicate case-variant emails or usernames are reported, resolve them manually first (the script never auto-merges accounts). Once zero conflicts are reported, run:
+If any duplicate case-variant emails or usernames are reported, `--apply` refuses to run and exits non-zero without touching any records or indexes; resolve those duplicate accounts manually first. Once zero conflicts are reported, apply the migration and rebuild the case-insensitive `username` index:
 
 ```bash
 npx ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity.ts --apply
 ```
+
+**Rollback note**: To restore the pre-migration emails, usernames, and legacy indexes after running `--apply`, restore from the `mongodump` archive with `mongorestore --uri="$MONGO_URI" --drop <backup-dir>`.

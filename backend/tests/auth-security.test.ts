@@ -18,7 +18,10 @@ import { User } from "@/models/user.model";
 import * as socketModule from "@/socket";
 import * as emailUtils from "@/utils/email";
 import { hashToken } from "@/utils/hash";
-import { analyzeIdentityMigration } from "../scripts/migrate-case-insensitive-identity";
+import {
+  analyzeIdentityMigration,
+  executeIdentityMigration,
+} from "../scripts/migrate-case-insensitive-identity";
 
 const TEST_MONGO_URI = "mongodb://127.0.0.1:27017/chatx-test";
 
@@ -281,6 +284,63 @@ describe("Auth & session security integration", () => {
     expect(plan.duplicateUsernames).toHaveLength(1);
     expect(plan.safeEmailNormalizations).toHaveLength(1);
     expect(plan.safeUsernameTrims).toHaveLength(1);
+  });
+
+  it("refuses identity migration --apply on conflicts and rebuilds legacy username index when clean", async () => {
+    // Drop collation index and create legacy non-collation username_1 index
+    const indexes = await User.collection.indexes();
+    const existingUsernameIdx = indexes.find((idx) => idx.key?.username === 1);
+    if (existingUsernameIdx?.name) {
+      await User.collection.dropIndex(existingUsernameIdx.name);
+    }
+    await User.collection.createIndex(
+      { username: 1 },
+      { name: "username_1", unique: true, sparse: true },
+    );
+
+    // Insert case-variant conflicting usernames directly via native driver
+    const id1 = new mongoose.Types.ObjectId();
+    const id2 = new mongoose.Types.ObjectId();
+    await User.collection.insertMany([
+      {
+        _id: id1,
+        name: "One",
+        email: "Upper@Example.com",
+        password: "hash",
+        username: "ConflictUser",
+      },
+      {
+        _id: id2,
+        name: "Two",
+        email: "second@example.com",
+        password: "hash",
+        username: "conflictuser",
+      },
+    ]);
+
+    const aborted = await executeIdentityMigration({ apply: true });
+    expect(aborted.abortedDueToConflicts).toBe(true);
+    expect(aborted.applied).toBe(false);
+    // Refusal prevented even safe email normalization on conflicting batch
+    const untouched = await User.collection.findOne({ _id: id1 });
+    expect(untouched?.email).toBe("Upper@Example.com");
+
+    // Resolve conflict, verify dry run leaves legacy index, then --apply rebuilds collation index
+    await User.collection.deleteOne({ _id: id2 });
+    const dryRun = await executeIdentityMigration({ apply: false });
+    expect(dryRun.applied).toBe(false);
+    expect(dryRun.plan.legacyUsernameIndexNeedsRebuild).toBe(true);
+
+    const applied = await executeIdentityMigration({ apply: true });
+    expect(applied.abortedDueToConflicts).toBe(false);
+    expect(applied.applied).toBe(true);
+
+    const normalizedDoc = await User.collection.findOne({ _id: id1 });
+    expect(normalizedDoc?.email).toBe("upper@example.com");
+
+    const updatedIndexes = await User.collection.indexes();
+    const rebuiltIdx = updatedIndexes.find((idx) => idx.key?.username === 1);
+    expect(rebuiltIdx?.collation).toMatchObject({ locale: "en", strength: 2 });
   });
 
   it("rolls back created user if verification email delivery fails during registration", async () => {
