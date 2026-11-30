@@ -1,23 +1,23 @@
-import { type ReactNode } from "react"
-import { useFieldContext } from "@/components/form/hooks"
+import { type ReactNode } from "react";
+import { useFieldContext } from "@/components/form/hooks";
 import {
   Field,
   FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from "@/components/ui/field"
+} from "@/components/ui/field";
 
 export type FormControlProps = {
-  label: string
-  description?: string
-}
+  label: string;
+  description?: string;
+};
 
 export type FormBaseProps = FormControlProps & {
-  children?: ReactNode
-  horizantal?: boolean
-  controlFirst?: boolean
-}
+  children?: ReactNode;
+  horizantal?: boolean;
+  controlFirst?: boolean;
+};
 
 function FormBase({
   label,
@@ -26,20 +26,21 @@ function FormBase({
   horizantal,
   controlFirst,
 }: FormBaseProps) {
-  const field = useFieldContext()
+  const field = useFieldContext();
 
-  const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid
+  const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  const errorId = `${field.name}-error`;
 
   const labelElement = (
     <>
       <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
       {description && <FieldDescription>{description}</FieldDescription>}
     </>
-  )
+  );
 
   const errorElement = isInvalid && (
-    <FieldError errors={field.state.meta.errors}></FieldError>
-  )
+    <FieldError id={errorId} errors={field.state.meta.errors} />
+  );
 
   return (
     <Field
@@ -62,6 +63,6 @@ function FormBase({
         </>
       )}
     </Field>
-  )
+  );
 }
-export default FormBase
+export default FormBase;
