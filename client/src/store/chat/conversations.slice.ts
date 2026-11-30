@@ -5,6 +5,7 @@ import {
   createOrGetDm,
   getMyConversations,
 } from "@/api/methods/conversation";
+import { usePresenceStore } from "@/store/presence";
 import { AxiosError } from "axios";
 import { toast } from "sonner";
 
@@ -15,6 +16,7 @@ export interface ConversationsSlice {
   fetchConversations: () => Promise<void>;
   createConversation: (name: string, participantIds: string[]) => Promise<void>;
   startDm: (participantId: string) => Promise<void>;
+  onConversationCreated: (conversation: PopulatedConversation) => void;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
   setConversationArchived: (conversationId: string, archived: boolean) => void;
   removeConversationLocally: (conversationId: string) => void;
@@ -92,12 +94,35 @@ export const createConversationsSlice: StateCreator<
     }
   },
 
-  onConversationUpdated: (conversation) => {
+  onConversationCreated: (conversation) => {
     set((state) => ({
-      conversations: state.conversations.map((c) =>
-        c._id === conversation._id ? { ...c, ...conversation } : c
-      ),
+      conversations: [
+        conversation,
+        ...state.conversations.filter((c) => c._id !== conversation._id),
+      ],
     }));
+  },
+
+  onConversationUpdated: (conversation) => {
+    const currentUserId = get().currentUserId;
+    if (
+      currentUserId &&
+      !conversation.participants?.some((p) => p?._id === currentUserId)
+    ) {
+      get().removeConversationLocally(conversation._id);
+      return;
+    }
+
+    set((state) => {
+      const exists = state.conversations.some((c) => c._id === conversation._id);
+      return {
+        conversations: exists
+          ? state.conversations.map((c) =>
+              c._id === conversation._id ? { ...c, ...conversation } : c
+            )
+          : [conversation, ...state.conversations],
+      };
+    });
   },
 
   setConversationArchived: (conversationId, archived) => {
@@ -119,15 +144,21 @@ export const createConversationsSlice: StateCreator<
   },
 
   removeConversationLocally: (conversationId) => {
-    set((state) => ({
-      conversations: state.conversations.filter(
-        (c) => c._id !== conversationId
-      ),
-      activeConversationId:
-        state.activeConversationId === conversationId
-          ? null
-          : state.activeConversationId,
-    }));
+    set((state) => {
+      const nextMessages = { ...state.messages };
+      delete nextMessages[conversationId];
+      return {
+        conversations: state.conversations.filter(
+          (c) => c._id !== conversationId
+        ),
+        messages: nextMessages,
+        activeConversationId:
+          state.activeConversationId === conversationId
+            ? null
+            : state.activeConversationId,
+      };
+    });
+    usePresenceStore.getState().clearConversationTyping(conversationId);
   },
 
   toggleMuteConversation: (conversationId) => {

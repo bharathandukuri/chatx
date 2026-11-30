@@ -3,6 +3,12 @@ import { Conversation } from "@/models/conversation.model";
 import { FileSubDocument } from "@/models/file.model";
 import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
+import {
+  emitToUser,
+  joinUsersToConversationRoom,
+  SocketEvent,
+  vacateConversationRoom,
+} from "@/socket";
 import { storage, getFileStorageKey } from "@/storage";
 import {
   BadRequestError,
@@ -49,6 +55,7 @@ export async function createOrGetDm(userId: string, participantId: string) {
     $expr: { $eq: [{ $size: "$participants" }, 2] },
   });
 
+  let isNew = false;
   if (!conversation) {
     // Check if otherUser blocks unknown users from messaging
     // Only users who already have some existing connection/history with me can DM the current user.
@@ -66,11 +73,20 @@ export async function createOrGetDm(userId: string, participantId: string) {
       participants: [userId, otherUser._id],
       isGroup: false,
     });
+    isNew = true;
   }
 
-  const populatedConversation = await populateConversation(
-    conversation._id.toString(),
-  );
+  const conversationId = conversation._id.toString();
+  const populatedConversation = await populateConversation(conversationId);
+
+  const participantIds = [userId, otherUser._id.toString()];
+  joinUsersToConversationRoom(participantIds, conversationId);
+
+  if (isNew && populatedConversation) {
+    for (const pid of participantIds) {
+      emitToUser(pid, SocketEvent.CONVERSATION_CREATED, populatedConversation);
+    }
+  }
 
   return { conversation: populatedConversation };
 }
@@ -84,12 +100,19 @@ export async function deleteConversationCascade(
   existingConversation?: {
     _id?: unknown;
     groupAvatar?: FileSubDocument | null;
+    participants?: unknown[];
   } | null,
 ): Promise<void> {
   const conversation =
     existingConversation !== undefined
       ? existingConversation
-      : await Conversation.findById(conversationId).select("groupAvatar");
+      : await Conversation.findById(conversationId).select(
+          "groupAvatar participants",
+        );
+
+  const participantIds = (conversation?.participants ?? [])
+    .map((p) => (p == null ? "" : String(p)))
+    .filter(Boolean);
 
   const keysToDelete: string[] = [];
 
@@ -114,6 +137,11 @@ export async function deleteConversationCascade(
 
   await Message.deleteMany({ conversationId });
   await Conversation.deleteOne({ _id: conversationId });
+
+  vacateConversationRoom(conversationId);
+  for (const pid of participantIds) {
+    emitToUser(pid, SocketEvent.CONVERSATION_REMOVED, { conversationId });
+  }
 
   if (keysToDelete.length > 0) {
     await storage

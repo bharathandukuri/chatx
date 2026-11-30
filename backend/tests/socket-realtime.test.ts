@@ -24,6 +24,13 @@ import app from "@/app";
 import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
+import {
+  addParticipant,
+  createGroup,
+  createOrGetDm,
+  deleteConversation,
+  removeParticipant,
+} from "@/services/conversation";
 import { clearUserPresence } from "@/services/presence.service";
 import { initSocket, SocketEvent } from "@/socket";
 import { generateAccessToken, generateRefreshToken } from "@/utils/jwt";
@@ -255,5 +262,133 @@ describe("Socket realtime authorization and validation", () => {
       userId: alice.user._id.toString(),
       isTyping: false,
     });
+  });
+
+  it("syncs socket rooms and emits lifecycle events on DM create, group create, add/remove member, and delete", async () => {
+    const alice = await createUserWithToken({
+      name: "Alice",
+      email: "alice-room@example.com",
+      username: "aliceroom",
+    });
+    const bob = await createUserWithToken({
+      name: "Bob",
+      email: "bob-room@example.com",
+      username: "bobroom",
+    });
+    const carol = await createUserWithToken({
+      name: "Carol",
+      email: "carol-room@example.com",
+      username: "carolroom",
+    });
+
+    const [aliceClient, bobClient, carolClient] = await Promise.all([
+      connectClient(alice.accessToken),
+      connectClient(bob.accessToken),
+      connectClient(carol.accessToken),
+    ]);
+
+    const bobCreated: Array<{ _id: string; isGroup: boolean }> = [];
+    const carolCreated: Array<{ _id: string; isGroup: boolean }> = [];
+    const aliceUpdated: Array<{ _id: string; participants: unknown[] }> = [];
+    const carolRemoved: Array<{ conversationId: string }> = [];
+    const aliceRemoved: Array<{ conversationId: string }> = [];
+    const bobRemoved: Array<{ conversationId: string }> = [];
+    const carolTypingReceived: unknown[] = [];
+
+    bobClient.on(SocketEvent.CONVERSATION_CREATED, (conv) => {
+      bobCreated.push(conv);
+    });
+    carolClient.on(SocketEvent.CONVERSATION_CREATED, (conv) => {
+      carolCreated.push(conv);
+    });
+    aliceClient.on(SocketEvent.CONVERSATION_UPDATED, (conv) => {
+      aliceUpdated.push(conv);
+    });
+    carolClient.on(SocketEvent.CONVERSATION_REMOVED, (payload) => {
+      carolRemoved.push(payload);
+    });
+    aliceClient.on(SocketEvent.CONVERSATION_REMOVED, (payload) => {
+      aliceRemoved.push(payload);
+    });
+    bobClient.on(SocketEvent.CONVERSATION_REMOVED, (payload) => {
+      bobRemoved.push(payload);
+    });
+    carolClient.on(SocketEvent.CHAT_TYPING, (payload) => {
+      carolTypingReceived.push(payload);
+    });
+
+    // 1. New DM joins both sockets and emits CONVERSATION_CREATED
+    const { conversation: dm } = await createOrGetDm(
+      alice.user._id.toString(),
+      bob.user._id.toString(),
+    );
+    await new Promise((r) => setTimeout(r, 80));
+    expect(bobCreated.some((c) => c._id === dm!._id.toString())).toBe(true);
+
+    // 2. Group creation joins Alice + Bob immediately (Alice can type right away)
+    const { conversation: group } = await createGroup(alice.user._id.toString(), {
+      name: "Project Sync",
+      participants: [bob.user._id.toString()],
+    });
+    const groupId = group!._id.toString();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(bobCreated.some((c) => c._id === groupId)).toBe(true);
+
+    // 3. Adding Carol while online joins her room immediately and delivers conversation:created
+    await addParticipant(
+      groupId,
+      alice.user._id.toString(),
+      carol.user._id.toString(),
+    );
+    await new Promise((r) => setTimeout(r, 80));
+    expect(carolCreated.some((c) => c._id === groupId)).toBe(true);
+    expect(aliceUpdated.some((c) => c._id === groupId)).toBe(true);
+
+    // Carol immediately receives typing inside the new group without reconnecting
+    const carolTypingAck = await emitWithAck(
+      aliceClient,
+      SocketEvent.CHAT_TYPING_START,
+      { conversationId: groupId },
+    );
+    expect(carolTypingAck.ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(carolTypingReceived).toHaveLength(1);
+
+    // 4. Removing Carol kicks her out of the room and stops typing delivery immediately
+    await removeParticipant(
+      groupId,
+      alice.user._id.toString(),
+      carol.user._id.toString(),
+    );
+    await new Promise((r) => setTimeout(r, 80));
+    expect(carolRemoved).toEqual([{ conversationId: groupId }]);
+
+    // Carol's subsequent typing attempt in the removed group fails cleanly
+    const removedCarolTypingAck = await emitWithAck(
+      carolClient,
+      SocketEvent.CHAT_TYPING_START,
+      { conversationId: groupId },
+    );
+    expect(removedCarolTypingAck.ok).toBe(false);
+
+    // Further typing from Alice never reaches removed Carol
+    await emitWithAck(aliceClient, SocketEvent.CHAT_TYPING_START, {
+      conversationId: groupId,
+    });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(carolTypingReceived).toHaveLength(1);
+
+    // 5. Deleting the group notifies remaining members and vacates the room
+    await deleteConversation(alice.user._id.toString(), groupId);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(aliceRemoved).toEqual([{ conversationId: groupId }]);
+    expect(bobRemoved).toEqual([{ conversationId: groupId }]);
+
+    const deletedTypingAck = await emitWithAck(
+      aliceClient,
+      SocketEvent.CHAT_TYPING_START,
+      { conversationId: groupId },
+    );
+    expect(deletedTypingAck.ok).toBe(false);
   });
 });

@@ -58,6 +58,25 @@ function clearTypingEntry(
     });
 }
 
+/** Clears active typing timers for one user (or all users) in a conversation and notifies peers. */
+export function clearUserTypingForConversation(
+  io: SocketIOServer,
+  conversationId: string,
+  userId?: string,
+) {
+  const byUser = typingByConversation.get(conversationId);
+  if (!byUser) return;
+
+  const targetUserIds = userId ? [userId] : Array.from(byUser.keys());
+  for (const uid of targetUserIds) {
+    const bySocket = byUser.get(uid);
+    if (!bySocket) continue;
+    for (const socketId of Array.from(bySocket.keys())) {
+      clearTypingEntry(io, conversationId, uid, socketId);
+    }
+  }
+}
+
 /** Registers authenticated and Zod-validated chat room, typing, and read handlers for a socket. */
 export async function registerChatHandlers(io: SocketIOServer, socket: Socket) {
   const userId = socket.data.userId as string;

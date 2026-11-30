@@ -18,6 +18,7 @@ type PresenceStore = {
   ) => void;
   isOnline: (userId: string) => boolean;
   isTypingIn: (conversationId: string, userId: string) => boolean;
+  clearConversationTyping: (conversationId: string) => void;
   reset: () => void;
 };
 
@@ -73,6 +74,15 @@ export const usePresenceStore = create<PresenceStore>((set, get) => ({
 
   isTypingIn: (conversationId, userId) =>
     !!get().typingByConversation[conversationId]?.[userId],
+
+  clearConversationTyping: (conversationId) => {
+    set((state) => {
+      if (!(conversationId in state.typingByConversation)) return state;
+      const next = { ...state.typingByConversation };
+      delete next[conversationId];
+      return { typingByConversation: next };
+    });
+  },
 
   reset: () => {
     set({

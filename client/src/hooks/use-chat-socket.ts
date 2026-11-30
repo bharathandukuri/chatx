@@ -116,8 +116,18 @@ export function useChatSocket() {
       useChatStore.getState().onMessageReacted(normalizeSocketMessage(raw));
     };
 
+    const onConversationCreated = (raw: PopulatedConversation) => {
+      useChatStore.getState().onConversationCreated(raw);
+    };
+
     const onConversationUpdated = (raw: PopulatedConversation) => {
       useChatStore.getState().onConversationUpdated(raw);
+    };
+
+    const onConversationRemoved = ({ conversationId }: { conversationId: string }) => {
+      if (conversationId) {
+        useChatStore.getState().removeConversationLocally(conversationId);
+      }
     };
 
     socket.on(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
@@ -130,7 +140,9 @@ export function useChatSocket() {
     socket.on(SocketEvent.CHAT_MESSAGE_EDITED, onMessageEdited);
     socket.on(SocketEvent.CHAT_MESSAGE_DELETED, onMessageDeleted);
     socket.on(SocketEvent.CHAT_MESSAGE_REACTED, onMessageReacted);
+    socket.on(SocketEvent.CONVERSATION_CREATED, onConversationCreated);
     socket.on(SocketEvent.CONVERSATION_UPDATED, onConversationUpdated);
+    socket.on(SocketEvent.CONVERSATION_REMOVED, onConversationRemoved);
 
     return () => {
       socket.off(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
@@ -143,7 +155,9 @@ export function useChatSocket() {
       socket.off(SocketEvent.CHAT_MESSAGE_EDITED, onMessageEdited);
       socket.off(SocketEvent.CHAT_MESSAGE_DELETED, onMessageDeleted);
       socket.off(SocketEvent.CHAT_MESSAGE_REACTED, onMessageReacted);
+      socket.off(SocketEvent.CONVERSATION_CREATED, onConversationCreated);
       socket.off(SocketEvent.CONVERSATION_UPDATED, onConversationUpdated);
+      socket.off(SocketEvent.CONVERSATION_REMOVED, onConversationRemoved);
     };
   }, [socket]);
 }

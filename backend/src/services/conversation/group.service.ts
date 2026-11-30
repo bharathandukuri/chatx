@@ -1,7 +1,13 @@
 import mongoose from "mongoose";
 import { Conversation, ConversationDocument } from "@/models/conversation.model";
 import { User } from "@/models/user.model";
-import { emitToConversation, SocketEvent } from "@/socket";
+import {
+  emitToConversation,
+  emitToUser,
+  joinUsersToConversationRoom,
+  leaveUsersFromConversationRoom,
+  SocketEvent,
+} from "@/socket";
 import {
   commitAvatarUpdate,
   prepareAvatarUpdate,
@@ -72,9 +78,21 @@ export async function createGroup(
     isGroup: true,
   });
 
-  const populatedConversation = await populateConversation(
-    conversation._id.toString(),
-  );
+  const conversationId = conversation._id.toString();
+  const populatedConversation = await populateConversation(conversationId);
+
+  const memberIds = [userId, ...orderedUsers.map((u) => u._id.toString())];
+  joinUsersToConversationRoom(memberIds, conversationId);
+
+  if (populatedConversation) {
+    for (const memberId of memberIds) {
+      emitToUser(
+        memberId,
+        SocketEvent.CONVERSATION_CREATED,
+        populatedConversation,
+      );
+    }
+  }
 
   return { conversation: populatedConversation };
 }
@@ -90,6 +108,10 @@ export async function removeUserFromGroupConversation(
   | { deleted: true }
   | { conversation: Awaited<ReturnType<typeof populateConversation>> }
 > {
+  const wasParticipant = conversation.participants.some(
+    (p) => p && p.toString() === userId,
+  );
+
   conversation.participants = conversation.participants.filter(
     (p) => p && p.toString() !== userId,
   );
@@ -107,6 +129,11 @@ export async function removeUserFromGroupConversation(
   }
 
   const conversationId = conversation._id.toString();
+
+  if (wasParticipant) {
+    leaveUsersFromConversationRoom([userId], conversationId);
+    emitToUser(userId, SocketEvent.CONVERSATION_REMOVED, { conversationId });
+  }
 
   if (conversation.participants.length === 0) {
     await deleteConversationCascade(conversationId, conversation);
@@ -193,14 +220,29 @@ export async function addParticipant(
     }
   }
 
-  // Add participant if not already present
-  if (!conversation.participants.some((p) => p.toString() === participantId)) {
+  const wasAlreadyParticipant = conversation.participants.some(
+    (p) => p.toString() === participantId,
+  );
+
+  if (!wasAlreadyParticipant) {
     conversation.participants.push(new mongoose.Types.ObjectId(participantId));
+    await conversation.save();
   }
 
-  await conversation.save();
+  joinUsersToConversationRoom([participantId], conversationId);
 
-  return populateAndEmitGroupUpdate(conversationId);
+  const populated = await populateConversation(conversationId);
+  if (populated && !wasAlreadyParticipant) {
+    emitToUser(participantId, SocketEvent.CONVERSATION_CREATED, populated);
+    emitToConversation(
+      conversationId,
+      SocketEvent.CONVERSATION_UPDATED,
+      populated,
+      participantId,
+    );
+  }
+
+  return { conversation: populated };
 }
 
 /** Removes a participant from a group conversation (admin-only). */
