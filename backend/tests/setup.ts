@@ -11,3 +11,22 @@ process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret";
 process.env.RESEND_API_KEY ??= "re_test_123456789";
 process.env.VERIFICATION_TOKEN_SECRET ??= "test-verification-secret";
 process.env.UPLOAD_DIR ??= path.join(os.tmpdir(), "chatx-vitest-uploads");
+
+export function assertTestDatabaseUri(mongoUri: string): string {
+  let dbName = "";
+  try {
+    dbName = new URL(mongoUri).pathname.replace(/^\/+/, "");
+  } catch {
+    throw new Error(`Invalid MONGO_URI for test run: "${mongoUri}"`);
+  }
+
+  if (!dbName || !dbName.endsWith("-test")) {
+    throw new Error(
+      `Refusing to run test suite against non-test MongoDB database "${dbName || "(empty)"}". Database name must end with "-test".`,
+    );
+  }
+
+  return dbName;
+}
+
+assertTestDatabaseUri(process.env.MONGO_URI);

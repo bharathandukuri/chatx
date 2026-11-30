@@ -22,8 +22,9 @@ import {
   analyzeIdentityMigration,
   executeIdentityMigration,
 } from "../scripts/migrate-case-insensitive-identity";
+import { assertTestDatabaseUri } from "./setup";
 
-const TEST_MONGO_URI = "mongodb://127.0.0.1:27017/chatx-test";
+const TEST_MONGO_URI = process.env.MONGO_URI ?? "mongodb://127.0.0.1:27017/chatx-test";
 
 function extractCookieValue(setCookieHeaders: string[] | string | undefined, name: string): string | null {
   if (!setCookieHeaders) return null;
@@ -63,11 +64,14 @@ async function createVerifiedUser(params: {
 
 describe("Auth & session security integration", () => {
   beforeAll(async () => {
+    assertTestDatabaseUri(TEST_MONGO_URI);
     if (mongoose.connection.readyState === 0) {
       await mongoose.connect(TEST_MONGO_URI);
     }
-    if (mongoose.connection.name !== "chatx-test") {
-      throw new Error(`Refusing to run destructive test cleanup on DB "${mongoose.connection.name}"`);
+    if (!mongoose.connection.name.endsWith("-test")) {
+      throw new Error(
+        `Refusing to run destructive test cleanup on non-test DB "${mongoose.connection.name}"`,
+      );
     }
     await User.syncIndexes();
   });
@@ -644,5 +648,17 @@ describe("Auth & session security integration", () => {
       .set("Content-Type", "application/json")
       .send(JSON.stringify({ email: "a@b.com", password: oversized }));
     expect(res.status).toBe(413);
+  });
+
+  it("refuses test execution when database name does not end with -test", () => {
+    expect(() =>
+      assertTestDatabaseUri("mongodb://127.0.0.1:27017/chatx"),
+    ).toThrow(/-test/);
+    expect(() =>
+      assertTestDatabaseUri("mongodb://127.0.0.1:27017/production"),
+    ).toThrow(/-test/);
+    expect(assertTestDatabaseUri("mongodb://127.0.0.1:27017/chatx-test")).toBe(
+      "chatx-test",
+    );
   });
 });
