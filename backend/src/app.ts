@@ -1,6 +1,7 @@
-import express from "express";
+import express, { Router } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 import { env } from "./config/env.config";
 import { errorHandler } from "./middlewares/errorHandler";
 import { requestInfo } from "./middlewares/requestInfo";
@@ -12,27 +13,36 @@ import conversationRoutes from "./routes/conversation.routes";
 import uploadRoutes from "./routes/upload.routes";
 
 const app = express();
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.set("trust proxy", 1);
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 app.use(cookieParser());
 app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
 
 app.use(requestInfo);
 
-app.get("/health", (req, res) => {
+const apiRouter = Router();
+apiRouter.get("/health", (req, res) => {
   res.status(200).json({ status: "ok", requestInfo: req.requestInfo });
 });
+apiRouter.use("/auth", authRoutes);
+apiRouter.use("/user", userRoutes);
+apiRouter.use("/conversation", conversationRoutes);
+apiRouter.use("/messages", messageRoutes);
+apiRouter.use("/session", sessionRoutes);
+apiRouter.use("/uploads", uploadRoutes);
 
-app.use("/auth", authRoutes);
-app.use("/user", userRoutes);
-
-app.use("/conversation", conversationRoutes);
-app.use("/messages", messageRoutes);
-
-app.use("/session", sessionRoutes);
-
-app.use("/uploads", uploadRoutes);
+const normalizedBasePath = env.BASE_PATH.replace(/\/+$/, "");
+if (normalizedBasePath && normalizedBasePath !== "/") {
+  app.use(normalizedBasePath, apiRouter);
+}
+app.use(apiRouter);
 
 app.use(errorHandler);
 

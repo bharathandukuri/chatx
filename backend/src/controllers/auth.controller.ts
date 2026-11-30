@@ -1,7 +1,7 @@
-import {env} from "@/config/env.config";
-import {HTTP_STATUS} from "@/config/http.config";
-import {asyncHandler} from "@/middlewares/asyncHandler";
-import {successResponse} from "@/utils/api-response";
+import { HTTP_STATUS } from "@/config/http.config";
+import { asyncHandler } from "@/middlewares/asyncHandler";
+import { successResponse } from "@/utils/api-response";
+import { clearRefreshCookie, setRefreshCookie } from "@/utils/cookies";
 import {
     forgotPassword,
     loginUser,
@@ -15,7 +15,6 @@ import {
     verifyEmailChange,
     verifyMfaLogin,
 } from "@/services/auth.service";
-import {BadRequestError} from "@/utils/app-error";
 
 export const registerHandler = asyncHandler(async (req, res) => {
     const {name, email, password} = req.validated?.body ?? req.body;
@@ -66,12 +65,7 @@ export const loginHandler = asyncHandler(async (req, res) => {
         });
     }
 
-    res.cookie("refreshToken", result.refreshToken!, {
-        httpOnly: true,
-        path: "/",
-        sameSite: env.NODE_ENV === "production" ? "strict" : "lax",
-        secure: env.NODE_ENV === "production",
-    });
+    setRefreshCookie(req, res, result.refreshToken!);
 
     return successResponse(res, HTTP_STATUS.OK, "Login successful", {
         accessToken: result.accessToken,
@@ -83,12 +77,7 @@ export const logoutHandler = asyncHandler(async (req, res) => {
     const refreshToken = req.cookies.refreshToken;
     await logoutUser(refreshToken);
 
-    res.clearCookie("refreshToken", {
-        httpOnly: true,
-        path: "/",
-        sameSite: env.NODE_ENV === "production" ? "strict" : "lax",
-        secure: env.NODE_ENV === "production",
-    });
+    clearRefreshCookie(req, res);
 
     return successResponse(res, HTTP_STATUS.OK, "Logged out successfully");
 });
@@ -118,12 +107,9 @@ export const refreshHandler = asyncHandler(async (req, res) => {
 
     const result = await refreshTokens(refreshToken);
 
-    res.cookie("refreshToken", result.newRefreshToken, {
-        httpOnly: true,
-        path: "/",
-        sameSite: env.NODE_ENV === "production" ? "strict" : "lax",
-        secure: env.NODE_ENV === "production",
-    });
+    if (result.newRefreshToken) {
+        setRefreshCookie(req, res, result.newRefreshToken);
+    }
 
     return successResponse(res, HTTP_STATUS.OK, "Tokens refreshed successfully", {
         accessToken: result.newAccessToken,
@@ -147,12 +133,7 @@ export const verifyMfaLoginHandler = asyncHandler(async (req, res) => {
     const {mfaToken, code, method} = req.validated?.body ?? req.body;
     const result = await verifyMfaLogin({mfaToken, code, method}, req.requestInfo);
 
-    res.cookie("refreshToken", result.refreshToken, {
-        httpOnly: true,
-        path: "/",
-        sameSite: env.NODE_ENV === "production" ? "strict" : "lax",
-        secure: env.NODE_ENV === "production",
-    });
+    setRefreshCookie(req, res, result.refreshToken);
 
     return successResponse(res, HTTP_STATUS.OK, "Login successful", {
         accessToken: result.accessToken,
