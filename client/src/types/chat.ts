@@ -26,6 +26,7 @@ export interface ChatStore {
   setCurrentUserId: (id: string | null) => void;
 
   setActiveConversation: (id: string | null) => void;
+  refreshActiveConversation: (conversationId: string) => Promise<void>;
   fetchConversations: () => Promise<void>;
 
   sendNewMessage: (

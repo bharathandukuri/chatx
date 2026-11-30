@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { socket } from "@/lib/socket";
 import useAuth from "@/context/auth.context";
@@ -17,6 +17,10 @@ type SocketProviderProps = {
 export function SocketProvider({ children }: SocketProviderProps) {
   const { isAuthenticated, accessTokenPayload, clearAuth } = useAuth();
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
   const sessionId = accessTokenPayload?.sid;
 
   useEffect(() => {
@@ -33,7 +37,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socket.disconnect();
         clearAuth();
         logoutFn().catch(() => {});
-        navigate("/auth/login", { replace: true });
+        navigateRef.current("/auth/login", { replace: true });
       }
     };
 
@@ -43,7 +47,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
       socket.off("session:revoked", handleSessionRevoked);
       socket.disconnect();
     };
-  }, [isAuthenticated, sessionId, clearAuth, navigate]);
+  }, [isAuthenticated, sessionId, clearAuth]);
 
   return (
     <SocketContext.Provider value={{ socket }}>

@@ -130,6 +130,29 @@ export function useChatSocket() {
       }
     };
 
+    let hadDisconnect = false;
+
+    const onDisconnect = () => {
+      hadDisconnect = true;
+    };
+
+    const onConnectError = () => {
+      hadDisconnect = true;
+    };
+
+    const onConnect = () => {
+      if (!hadDisconnect) return;
+      hadDisconnect = false;
+      const store = useChatStore.getState();
+      void store.fetchConversations();
+      if (store.activeConversationId) {
+        void store.refreshActiveConversation(store.activeConversationId);
+      }
+    };
+
+    socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onConnectError);
+    socket.on("connect", onConnect);
     socket.on(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
     socket.on(SocketEvent.CHAT_TYPING, onTyping);
     socket.on(SocketEvent.CHAT_MESSAGES_READ, onMessagesRead);
@@ -145,6 +168,9 @@ export function useChatSocket() {
     socket.on(SocketEvent.CONVERSATION_REMOVED, onConversationRemoved);
 
     return () => {
+      socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onConnectError);
+      socket.off("connect", onConnect);
       socket.off(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
       socket.off(SocketEvent.CHAT_TYPING, onTyping);
       socket.off(SocketEvent.CHAT_MESSAGES_READ, onMessagesRead);

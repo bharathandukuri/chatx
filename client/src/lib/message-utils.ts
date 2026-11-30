@@ -33,6 +33,19 @@ export function mergeOlderMessages(
   return dedupeMessages([...older, ...current]);
 }
 
+export function mergeRefreshedMessages(
+  existing: ChatMessage[],
+  freshRecent: PopulatedMessage[]
+): ChatMessage[] {
+  const freshById = new Map(freshRecent.map((m) => [m._id, m]));
+  const existingIds = new Set(existing.map((m) => m._id));
+
+  const updatedExisting = existing.map((m) => freshById.get(m._id) ?? m);
+  const missedMessages = freshRecent.filter((m) => !existingIds.has(m._id));
+
+  return dedupeMessages([...updatedExisting, ...missedMessages]);
+}
+
 export function isMessageReadBy(
   message: PopulatedMessage,
   userId: string

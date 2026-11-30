@@ -16,6 +16,7 @@ import {
   dedupeMessages,
   isMessageReadBy,
   mergeOlderMessages,
+  mergeRefreshedMessages,
 } from "@/lib/message-utils";
 import { socket } from "@/lib/socket";
 import { SocketEvent } from "@/lib/socket-events";
@@ -29,6 +30,7 @@ export interface MessagesSlice {
 
   setCurrentUserId: (id: string | null) => void;
   setActiveConversation: (conversationId: string | null) => Promise<void>;
+  refreshActiveConversation: (conversationId: string) => Promise<void>;
   markConversationRead: (conversationId: string) => void;
   applyMessagesRead: (conversationId: string, readerId: string) => void;
   sendNewMessage: (
@@ -174,6 +176,49 @@ export const createMessagesSlice: StateCreator<
         toast.error(err.response?.data.message ?? err.message);
       }
       console.error(err);
+    }
+  },
+
+  refreshActiveConversation: async (conversationId) => {
+    try {
+      const res = await getMessages(conversationId);
+      const freshMessages = res.data?.messages ?? [];
+      const nextCursor = res.data?.nextCursor ?? null;
+
+      set((state) => {
+        const current = state.messages[conversationId];
+        if (!current) {
+          return {
+            messages: {
+              ...state.messages,
+              [conversationId]: createInitialSlice(
+                set,
+                get,
+                conversationId,
+                freshMessages,
+                nextCursor
+              ),
+            },
+          };
+        }
+
+        return {
+          messages: {
+            ...state.messages,
+            [conversationId]: {
+              ...current,
+              messages: mergeRefreshedMessages(current.messages, freshMessages),
+              isLoaded: true,
+            },
+          },
+        };
+      });
+
+      if (get().activeConversationId === conversationId) {
+        get().markConversationRead(conversationId);
+      }
+    } catch (err) {
+      console.error("Failed to refresh conversation after reconnect:", err);
     }
   },
 
