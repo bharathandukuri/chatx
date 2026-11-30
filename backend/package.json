@@ -9,7 +9,8 @@
         "build": "tsc && tsc-alias",
         "test": "vitest run",
         "test:watch": "vitest",
-        "migrate:identity": "ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity.ts"
+        "migrate:identity": "ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity.ts",
+        "migrate:read-cursors": "ts-node --files -r tsconfig-paths/register scripts/migrate-unset-read-cursors.ts"
     },
     "keywords": [],
     "author": "",

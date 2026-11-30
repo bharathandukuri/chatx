@@ -2,12 +2,6 @@ import type { FileDetails } from '@/types/file-details';
 import type { PublicUser } from '@/types/user';
 import type { PopulatedMessage } from '@/types/message';
 
-export interface ReadCursor {
-  userId: string;
-  lastReadMessageId: string;
-  lastReadAt: string;
-}
-
 /** Raw conversation shape (IDs not populated) */
 export interface Conversation {
   _id: string;
@@ -18,7 +12,6 @@ export interface Conversation {
   groupAvatar?: FileDetails;
   admin?: string[];
   lastMessage?: string;
-  readCursors?: ReadCursor[];
   archivedBy?: string[];
   unreadCount?: number;
   createdAt: Date;

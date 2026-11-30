@@ -2,12 +2,6 @@ import mongoose, { Document, Schema } from "mongoose";
 import { fileSchema, FileSubDocument } from "@/models/file.model";
 import { getFileStorageKey, storage } from "@/storage";
 
-export interface ReadCursorSubdocument {
-  userId: mongoose.Types.ObjectId;
-  lastReadMessageId: mongoose.Types.ObjectId;
-  lastReadAt: Date;
-}
-
 export interface ConversationDocument extends Document {
   participants: mongoose.Types.ObjectId[];
   isGroup: boolean;
@@ -16,7 +10,6 @@ export interface ConversationDocument extends Document {
   groupAvatar?: FileSubDocument;
   admin?: mongoose.Types.ObjectId[];
   lastMessage?: mongoose.Types.ObjectId;
-  readCursors?: ReadCursorSubdocument[];
   archivedBy?: mongoose.Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
@@ -64,24 +57,6 @@ const conversationSchema = new Schema<ConversationDocument>(
       type: Schema.Types.ObjectId,
       ref: "Message",
     },
-    readCursors: [
-      {
-        userId: {
-          type: Schema.Types.ObjectId,
-          ref: "User",
-          required: true,
-        },
-        lastReadMessageId: {
-          type: Schema.Types.ObjectId,
-          ref: "Message",
-          required: true,
-        },
-        lastReadAt: {
-          type: Date,
-          default: Date.now,
-        },
-      },
-    ],
   },
   { timestamps: true },
 );
