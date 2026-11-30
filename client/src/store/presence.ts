@@ -18,6 +18,7 @@ type PresenceStore = {
   ) => void;
   isOnline: (userId: string) => boolean;
   isTypingIn: (conversationId: string, userId: string) => boolean;
+  reset: () => void;
 };
 
 export const usePresenceStore = create<PresenceStore>((set, get) => ({
@@ -72,4 +73,12 @@ export const usePresenceStore = create<PresenceStore>((set, get) => ({
 
   isTypingIn: (conversationId, userId) =>
     !!get().typingByConversation[conversationId]?.[userId],
+
+  reset: () => {
+    set({
+      onlineUserIds: new Set(),
+      lastSeenByUser: {},
+      typingByConversation: {},
+    });
+  },
 }));

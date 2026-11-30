@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   loginFn,
   registerFn,
+  logoutAllFn,
   logoutFn,
   refreshFn,
   verifyEmailFn,
@@ -54,6 +55,12 @@ export const useRegister = () => {
 export const useLogout = () => {
   return useMutation<LogoutFnReturnType, AxiosError<LogoutFnReturnType>, void>({
     mutationFn: logoutFn,
+  })
+}
+
+export const useLogoutAll = () => {
+  return useMutation<LogoutFnReturnType, AxiosError<LogoutFnReturnType>, void>({
+    mutationFn: logoutAllFn,
   })
 }
 

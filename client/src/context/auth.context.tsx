@@ -6,147 +6,186 @@ import {
   useMemo,
   useState,
   type ReactNode,
-} from "react"
-import { useCookies } from "react-cookie"
-import { decodeJWT } from "@/utils/jwt"
-import { logoutFn, refreshFn } from "@/api/methods/auth"
-
-export const ACCESS_TOKEN_COOKIE = "accessToken"
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { logoutAllFn, logoutFn } from "@/api/methods/auth";
+import {
+  clearAccessToken,
+  decodeAccessToken,
+  getAccessToken,
+  isAccessTokenExpired,
+  onSessionLost,
+  refreshAccessToken,
+  setAccessToken,
+  subscribeAccessToken,
+} from "@/lib/auth-token";
+import { socket } from "@/lib/socket";
+import { useChatStore } from "@/store/chat";
+import { usePresenceStore } from "@/store/presence";
 
 export type AccessTokenPayload = {
-  sub: string
-  sid: string
-  exp: number
-  iat: number
-}
+  sub: string;
+  sid: string;
+  exp: number;
+  iat: number;
+};
 
 type AuthContextType = {
-  accessToken: string | null
-  accessTokenPayload: AccessTokenPayload | null
-  setAuth: (token: string) => void
-  clearAuth: () => void
-  isAuthenticated: boolean
-  authLoading: boolean
-  refreshAuth: () => Promise<boolean>
-  logout: () => Promise<void>
-}
+  accessToken: string | null;
+  accessTokenPayload: AccessTokenPayload | null;
+  setAuth: (token: string) => void;
+  clearAuth: () => void;
+  isAuthenticated: boolean;
+  authLoading: boolean;
+  refreshAuth: () => Promise<boolean>;
+  logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
+};
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 type AuthProviderProps = {
-  children: ReactNode
-}
+  children: ReactNode;
+};
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [cookies, setCookie, removeCookie] = useCookies([ACCESS_TOKEN_COOKIE])
+  const queryClient = useQueryClient();
+  const [accessToken, setAccessTokenState] = useState<string | null>(() => {
+    const initial = getAccessToken();
+    return initial && !isAccessTokenExpired(initial) ? initial : null;
+  });
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const accessToken: string | null = cookies[ACCESS_TOKEN_COOKIE] ?? null
-  const [authLoading, setAuthLoading] = useState(true)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const accessTokenPayload: AccessTokenPayload | null = useMemo(
+    () => decodeAccessToken(accessToken) as AccessTokenPayload | null,
+    [accessToken]
+  );
 
-  const accessTokenPayload: AccessTokenPayload | null = useMemo(() => {
-    if (!accessToken) return null
+  const isAuthenticated = Boolean(accessToken && accessTokenPayload);
 
-    try {
-      return decodeJWT(accessToken) as AccessTokenPayload
-    } catch (error) {
-      console.error("Failed to decode stored access token:", error)
-      return null
+  const resetSessionStores = useCallback(() => {
+    socket.disconnect();
+    useChatStore.getState().reset();
+    usePresenceStore.getState().reset();
+    queryClient.clear();
+  }, [queryClient]);
+
+  const setAuth = useCallback((token: string) => {
+    const decoded = decodeAccessToken(token);
+    if (!decoded || decoded.exp * 1000 <= Date.now()) {
+      clearAccessToken();
+      setAccessTokenState(null);
+      setAuthLoading(false);
+      return;
     }
-  }, [accessToken])
 
-  const setAuth = useCallback(
-    (token: string) => {
-      try {
-        const decoded = decodeJWT(token) as AccessTokenPayload
-
-        const expires = new Date()
-        expires.setDate(expires.getDate() + 7)
-
-        setCookie(ACCESS_TOKEN_COOKIE, token, {
-          path: "/",
-          expires,
-          sameSite: "lax",
-          secure: import.meta.env.PROD,
-        })
-
-        setIsAuthenticated(decoded.exp * 1000 > Date.now())
-      } catch (error) {
-        console.error("Failed to decode access token:", error)
-        setIsAuthenticated(false)
-      }
-    },
-    [setCookie]
-  )
+    setAccessToken(token);
+    setAccessTokenState(token);
+    setAuthLoading(false);
+  }, []);
 
   const clearAuth = useCallback(() => {
-    removeCookie(ACCESS_TOKEN_COOKIE, {
-      path: "/",
-    })
-
-    setIsAuthenticated(false)
-  }, [removeCookie])
+    clearAccessToken();
+    setAccessTokenState(null);
+    resetSessionStores();
+    setAuthLoading(false);
+  }, [resetSessionStores]);
 
   const refreshAuth = useCallback(async (): Promise<boolean> => {
     try {
-      const response = await refreshFn()
-
-      const newToken = response.data?.accessToken
-
-      if (!newToken) {
-        throw new Error("No access token returned")
+      const freshToken = await refreshAccessToken();
+      const decoded = decodeAccessToken(freshToken);
+      if (!decoded || decoded.exp * 1000 <= Date.now()) {
+        clearAuth();
+        return false;
       }
-
-      setAuth(newToken)
-
-      return true
-    } catch (error) {
-      console.error("Failed to refresh auth:", error)
-
-      clearAuth()
-
-      return false
+      setAccessTokenState(freshToken);
+      return true;
+    } catch {
+      clearAccessToken();
+      setAccessTokenState(null);
+      return false;
     } finally {
-      setAuthLoading(false)
+      setAuthLoading(false);
     }
-  }, [setAuth, clearAuth])
+  }, [clearAuth]);
 
   useEffect(() => {
+    const unsubscribeToken = subscribeAccessToken((nextToken) => {
+      if (nextToken && !isAccessTokenExpired(nextToken)) {
+        setAccessTokenState(nextToken);
+      } else {
+        setAccessTokenState(null);
+      }
+    });
+    const unsubscribeLost = onSessionLost(() => {
+      setAccessTokenState(null);
+      resetSessionStores();
+      setAuthLoading(false);
+    });
+
+    return () => {
+      unsubscribeToken();
+      unsubscribeLost();
+    };
+  }, [resetSessionStores]);
+
+  useEffect(() => {
+    let active = true;
+
     const initAuth = async () => {
-      if (!accessToken) {
-        await refreshAuth()
-        return
+      const current = getAccessToken();
+      if (current && !isAccessTokenExpired(current)) {
+        if (active) {
+          setAccessTokenState(current);
+          setAuthLoading(false);
+        }
+        return;
       }
 
       try {
-        const decoded = decodeJWT(accessToken) as AccessTokenPayload
-
-        if (decoded.exp * 1000 <= Date.now()) {
-          await refreshAuth()
-        } else {
-          setIsAuthenticated(true)
-          setAuthLoading(false)
+        const freshToken = await refreshAccessToken();
+        if (active) {
+          setAccessTokenState(freshToken);
         }
-      } catch (error) {
-        console.error("Invalid stored token:", error)
-
-        clearAuth()
-        setAuthLoading(false)
+      } catch {
+        clearAccessToken();
+        if (active) {
+          setAccessTokenState(null);
+        }
+      } finally {
+        if (active) {
+          setAuthLoading(false);
+        }
       }
-    }
+    };
 
-    initAuth()
-  }, [accessToken, refreshAuth, clearAuth])
+    void initAuth();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const logout = useCallback(async () => {
     try {
-      await logoutFn()
+      await logoutFn();
     } catch (error) {
-      console.error("Logout failed:", error)
+      console.error("Logout failed:", error);
     } finally {
-      clearAuth()
+      clearAuth();
     }
-  }, [clearAuth])
+  }, [clearAuth]);
+
+  const logoutAll = useCallback(async () => {
+    try {
+      await logoutAllFn();
+    } catch (error) {
+      console.error("Logout all failed:", error);
+    } finally {
+      clearAuth();
+    }
+  }, [clearAuth]);
 
   const value = useMemo<AuthContextType>(
     () => ({
@@ -158,6 +197,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       authLoading,
       refreshAuth,
       logout,
+      logoutAll,
     }),
     [
       accessToken,
@@ -168,18 +208,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
       authLoading,
       refreshAuth,
       logout,
+      logoutAll,
     ]
-  )
+  );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export default function useAuth() {
-  const ctx = useContext(AuthContext)
+  const ctx = useContext(AuthContext);
 
   if (!ctx) {
-    throw new Error("useAuth must be used within AuthProvider")
+    throw new Error("useAuth must be used within an AuthProvider");
   }
 
-  return ctx
+  return ctx;
 }

@@ -103,6 +103,8 @@ export function LoginForm({
                 children={(field) => (
                   <field.Input
                     label="Email"
+                    type="email"
+                    autoComplete="email"
                     icon={Mail}
                     placeholder="you@example.com"
                   />
@@ -115,6 +117,7 @@ export function LoginForm({
                     <field.Input
                       label="Password"
                       type="password"
+                      autoComplete="current-password"
                       placeholder="••••••••"
                       icon={LockKeyhole}
                     />

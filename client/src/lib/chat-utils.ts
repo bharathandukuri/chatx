@@ -4,7 +4,20 @@ import type { User } from "@/types/user";
 import type { FileDetails } from "@/types/file-details";
 import { format, isToday, isYesterday } from "date-fns";
 
-const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/+$/, "");
+const RAW_BACKEND_URL = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/+$/, "");
+
+function resolveAssetOrigin(rawUrl: string): string {
+  if (!rawUrl || rawUrl.startsWith("/")) {
+    return "";
+  }
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return "";
+  }
+}
+
+const BACKEND_ORIGIN = resolveAssetOrigin(RAW_BACKEND_URL);
 
 export function getFileUrl(url?: string | null): string | undefined {
   if (!url) return undefined;
@@ -12,7 +25,7 @@ export function getFileUrl(url?: string | null): string | undefined {
     return url;
   }
   const normalizedPath = url.startsWith("/") ? url : `/${url}`;
-  return BACKEND_URL ? `${BACKEND_URL}${normalizedPath}` : normalizedPath;
+  return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}${normalizedPath}` : normalizedPath;
 }
 
 export function getAvatarUrl(avatar?: FileDetails) {

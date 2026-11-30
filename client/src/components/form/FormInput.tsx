@@ -15,12 +15,14 @@ type FormInputProps = FormControlProps & {
   icon?: LucideIcon
   placeholder?: string
   type?: FormInputType
+  autoComplete?: string
 }
 
 function FormInput({
   icon: Icon,
   placeholder,
   type = "text",
+  autoComplete,
   ...props
 }: FormInputProps) {
   const field = useFieldContext<string | number>()
@@ -43,6 +45,7 @@ function FormInput({
           id={field.name}
           name={field.name}
           type={show ? "text" : type}
+          autoComplete={autoComplete}
           value={field.state.value ?? ""}
           disabled={form.state.isSubmitting}
           onChange={(e) => {

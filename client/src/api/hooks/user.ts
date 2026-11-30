@@ -26,12 +26,16 @@ import {
   type SearchUsersResponse,
   type TwoFAStatusResponse,
 } from "@/api/methods/user";
+import useAuth from "@/context/auth.context";
 import type { AxiosError } from "axios";
 
 export const useGetMe = () => {
+  const { isAuthenticated } = useAuth();
   return useQuery<GetMeReturnType, AxiosError<GetMeReturnType>>({
     queryKey: ["me"],
     queryFn: getMeFn,
+    enabled: isAuthenticated,
+    retry: 1,
   });
 };
 

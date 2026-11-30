@@ -1,13 +1,32 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { MessageSquare } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import useAuth from "@/context/auth.context";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { MfaVerification } from "@/components/auth/MfaVerification";
 
+function getSafeRedirectTarget(state: unknown): string {
+  const from =
+    state && typeof state === "object" && "from" in state
+      ? (state as { from?: unknown }).from
+      : undefined;
+
+  if (
+    typeof from === "string" &&
+    from.startsWith("/") &&
+    !from.startsWith("//") &&
+    !from.startsWith("/auth")
+  ) {
+    return from;
+  }
+
+  return "/";
+}
+
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { setAuth } = useAuth();
 
   const [mfaToken, setMfaToken] = useState<string | null>(null);
@@ -20,7 +39,7 @@ export default function LoginPage() {
 
   const handleSuccessLogin = (accessToken: string) => {
     setAuth(accessToken);
-    navigate("/");
+    navigate(getSafeRedirectTarget(location.state), { replace: true });
   };
 
   const handleCancelMfa = () => {

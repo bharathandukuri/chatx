@@ -33,6 +33,11 @@ export const logoutFn = async () => {
   return res.data;
 };
 
+export const logoutAllFn = async () => {
+  const res = await api.post<LogoutFnReturnType>("/auth/logout-all");
+  return res.data;
+};
+
 export type RefreshFnReturnType = ApiResponse<{ accessToken: string }>;
 export const refreshFn = async () => {
   const res = await api.post<RefreshFnReturnType>(

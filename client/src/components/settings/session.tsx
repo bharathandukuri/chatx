@@ -54,9 +54,12 @@ function SessionsTab() {
     revokeSession.mutate(sessionId, {
       onSuccess: () => {
         if (isCurrentSession) {
-          clearAuth();
-          logoutFn().catch(() => {});
-          navigate("/auth/login", { replace: true });
+          logoutFn()
+            .catch(() => {})
+            .finally(() => {
+              clearAuth();
+              navigate("/auth/login", { replace: true });
+            });
         } else {
           toast.success("Session revoked");
         }

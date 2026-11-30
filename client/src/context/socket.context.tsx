@@ -15,17 +15,21 @@ type SocketProviderProps = {
 };
 
 export function SocketProvider({ children }: SocketProviderProps) {
-  const { accessToken, accessTokenPayload, clearAuth } = useAuth();
+  const { isAuthenticated, accessTokenPayload, clearAuth } = useAuth();
   const navigate = useNavigate();
+  const sessionId = accessTokenPayload?.sid;
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!isAuthenticated || !sessionId) return;
 
-    socket.auth = { token: accessToken };
     socket.connect();
 
-    const handleSessionRevoked = ({ sessionId }: { sessionId: string }) => {
-      if (sessionId === accessTokenPayload?.sid) {
+    const handleSessionRevoked = ({
+      sessionId: revokedId,
+    }: {
+      sessionId: string;
+    }) => {
+      if (revokedId === sessionId) {
         socket.disconnect();
         clearAuth();
         logoutFn().catch(() => {});
@@ -39,7 +43,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
       socket.off("session:revoked", handleSessionRevoked);
       socket.disconnect();
     };
-  }, [accessToken, accessTokenPayload?.sid, clearAuth, navigate]);
+  }, [isAuthenticated, sessionId, clearAuth, navigate]);
 
   return (
     <SocketContext.Provider value={{ socket }}>
@@ -48,6 +52,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useSocket() {
   const ctx = useContext(SocketContext);
   if (!ctx) throw new Error("useSocket must be used within SocketProvider");

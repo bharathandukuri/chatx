@@ -9,6 +9,7 @@ import { ChatsPanel } from "@/pages/dashboard/chats-panel";
 import { NewDmDialog } from "@/pages/dashboard/new-dm-dialog";
 import { NewGroupDialog } from "@/pages/dashboard/new-group-dialog";
 import { useChatStore } from "@/store/chat";
+import useAuth from "@/context/auth.context";
 import type { PublicUser } from "@/types/chat";
 import { useNavigate } from "react-router-dom";
 
@@ -17,6 +18,7 @@ export default function DashboardPage() {
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [newDmOpen, setNewDmOpen] = useState(false);
   const { data: meData } = useGetMe();
+  const { logout } = useAuth();
 
   useChatSocket();
 
@@ -58,8 +60,9 @@ export default function DashboardPage() {
     navigate("/settings");
   }
 
-  function handleLogout() {
-    navigate("/");
+  async function handleLogout() {
+    await logout();
+    navigate("/auth/login", { replace: true });
   }
 
   return (
@@ -70,6 +73,7 @@ export default function DashboardPage() {
         setFilter={setFilter}
         currentUser={currentUser}
         onSettingsClick={handleSettingsClick}
+        onLogout={handleLogout}
       />
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
