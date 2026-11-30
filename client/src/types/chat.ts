@@ -46,6 +46,7 @@ export interface ChatStore {
   onMessageDeleted: (message: PopulatedMessage) => void;
   onMessageReacted: (message: PopulatedMessage) => void;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
+  setConversationArchived: (conversationId: string, archived: boolean) => void;
   removeConversationLocally: (conversationId: string) => void;
   toggleMuteConversation: (conversationId: string) => void;
 }

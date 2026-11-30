@@ -216,50 +216,51 @@ export async function getMyConversations(userId: string) {
   return { conversations: conversationsWithUnread };
 }
 
-export async function archiveConversation(
+async function setConversationArchivedStatus(
   conversationId: string,
   userId: string,
-) {
-  const conversation = await Conversation.findByIdAndUpdate(
-    conversationId,
-    { $addToSet: { archivedBy: userId } },
-    { new: true },
-  )
-    .populate("participants", PUBLIC_USER_FIELDS)
-    .populate("admin", PUBLIC_USER_FIELDS)
-    .populate({
-      path: "lastMessage",
-      populate: { path: "senderId", select: PUBLIC_USER_FIELDS },
-    });
+  archived: boolean,
+): Promise<{ archived: boolean; conversationId: string }> {
+  const conversation = await Conversation.findById(conversationId).select(
+    "participants",
+  );
 
   if (!conversation) {
     throw new NotFoundError("Conversation not found", "CONVERSATION_NOT_FOUND");
   }
 
-  return { conversation };
+  const isParticipant = conversation.participants.some(
+    (p) => p.toString() === userId,
+  );
+  if (!isParticipant) {
+    throw new ForbiddenError(
+      "You are not a participant in this conversation",
+      "UNAUTHORIZED",
+    );
+  }
+
+  await Conversation.updateOne(
+    { _id: conversationId },
+    archived
+      ? { $addToSet: { archivedBy: userId } }
+      : { $pull: { archivedBy: userId } },
+  );
+
+  return { archived, conversationId };
+}
+
+export async function archiveConversation(
+  conversationId: string,
+  userId: string,
+) {
+  return setConversationArchivedStatus(conversationId, userId, true);
 }
 
 export async function unarchiveConversation(
   conversationId: string,
   userId: string,
 ) {
-  const conversation = await Conversation.findByIdAndUpdate(
-    conversationId,
-    { $pull: { archivedBy: userId } },
-    { new: true },
-  )
-    .populate("participants", PUBLIC_USER_FIELDS)
-    .populate("admin", PUBLIC_USER_FIELDS)
-    .populate({
-      path: "lastMessage",
-      populate: { path: "senderId", select: PUBLIC_USER_FIELDS },
-    });
-
-  if (!conversation) {
-    throw new NotFoundError("Conversation not found", "CONVERSATION_NOT_FOUND");
-  }
-
-  return { conversation };
+  return setConversationArchivedStatus(conversationId, userId, false);
 }
 
 export async function leaveConversation(

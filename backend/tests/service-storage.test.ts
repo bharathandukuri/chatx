@@ -33,10 +33,12 @@ describe("Service storage integration & cleanup", () => {
     }
   });
 
-  it("sendMessage deletes saved attachments when a subsequent failure occurs", async () => {
+  it("sendMessage validates replyTo with MESSAGE_NOT_FOUND before saving attachments and rolls back on DB failure", async () => {
     storage.ensureDirectories();
-    const tempFile = path.join(storage.getTempDir(), "att-1.png");
-    fs.writeFileSync(tempFile, PNG_BYTES);
+    const tempFile1 = path.join(storage.getTempDir(), "att-1.png");
+    const tempFile2 = path.join(storage.getTempDir(), "att-2.png");
+    fs.writeFileSync(tempFile1, PNG_BYTES);
+    fs.writeFileSync(tempFile2, PNG_BYTES);
 
     vi.spyOn(Conversation, "findById").mockResolvedValue({
       _id: "conv-1",
@@ -53,7 +55,7 @@ describe("Service storage integration & cleanup", () => {
         replyTo: "missing-parent",
         files: [
           {
-            path: tempFile,
+            path: tempFile1,
             filename: "att-1.png",
             originalname: "photo.png",
             mimetype: "image/png",
@@ -61,9 +63,38 @@ describe("Service storage integration & cleanup", () => {
           } as Express.Multer.File,
         ],
       }),
-    ).rejects.toThrow("Reply message not found");
+    ).rejects.toMatchObject({
+      message: "Reply message not found",
+      errorCode: "MESSAGE_NOT_FOUND",
+    });
 
-    expect(countFilesRecursive(storage.getRootDir())).toBe(0);
+    expect(
+      countFilesRecursive(path.join(storage.getRootDir(), "images")),
+    ).toBe(0);
+
+    vi.spyOn(Message, "create").mockRejectedValue(new Error("DB write failed"));
+    const saveSpy = vi.spyOn(storage, "save");
+
+    await expect(
+      sendMessage({
+        conversationId: "conv-1",
+        userId: "user-1",
+        files: [
+          {
+            path: tempFile2,
+            filename: "att-2.png",
+            originalname: "photo2.png",
+            mimetype: "image/png",
+            size: PNG_BYTES.length,
+          } as Express.Multer.File,
+        ],
+      }),
+    ).rejects.toThrow("DB write failed");
+
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(
+      countFilesRecursive(path.join(storage.getRootDir(), "images")),
+    ).toBe(0);
   });
 
   it("deleteAccount removes the user's local avatar file", async () => {

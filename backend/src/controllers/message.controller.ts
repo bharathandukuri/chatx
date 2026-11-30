@@ -31,7 +31,9 @@ export const sendMessageToConversationHandler = asyncHandler(async (req, res) =>
     localId: body.localId,
   });
 
-  return successResponse(res, HTTP_STATUS.OK, "Message sent successfully", populatedMessage);
+  return successResponse(res, HTTP_STATUS.OK, "Message sent successfully", {
+    message: populatedMessage,
+  });
 });
 
 export const getMessagesHandler = asyncHandler(async (req, res) => {

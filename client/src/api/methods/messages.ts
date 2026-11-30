@@ -10,7 +10,7 @@ export interface SendMessagePayload {
   localId?: string;
 }
 
-export type SendMessageResponse = ApiResponse<PopulatedMessage>;
+export type SendMessageResponse = ApiResponse<{ message: PopulatedMessage }>;
 
 export async function sendMessage(
   conversationId: string,

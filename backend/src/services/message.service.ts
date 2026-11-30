@@ -75,6 +75,19 @@ export async function sendMessage(params: {
   const savedKeys: string[] = [];
 
   try {
+    if (replyTo) {
+      const parent = await Message.findOne({
+        _id: replyTo,
+        conversationId: conversation._id,
+      });
+      if (!parent) {
+        throw new NotFoundError(
+          "Reply message not found",
+          "MESSAGE_NOT_FOUND",
+        );
+      }
+    }
+
     if (files.length > 0) {
       attachments = [];
 
@@ -102,19 +115,6 @@ export async function sendMessage(params: {
       }
     }
 
-    if (replyTo) {
-      const parent = await Message.findOne({
-        _id: replyTo,
-        conversationId: conversation._id,
-      });
-      if (!parent) {
-        throw new NotFoundError(
-          "Reply message not found",
-          "CONVERSATION_NOT_FOUND",
-        );
-      }
-    }
-
     const message = await Message.create({
       senderId: userId,
       conversationId: conversation._id,
@@ -129,7 +129,7 @@ export async function sendMessage(params: {
     const populatedMessage = await populateMessage(message._id);
 
     if (!populatedMessage) {
-      throw new NotFoundError("Message not found", "CONVERSATION_NOT_FOUND");
+      throw new NotFoundError("Message not found", "MESSAGE_NOT_FOUND");
     }
 
     const messageObj = {

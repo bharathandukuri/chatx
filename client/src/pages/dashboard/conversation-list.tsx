@@ -201,7 +201,9 @@ function ConversationItem({
       );
 
   const markConversationRead = useChatStore((s) => s.markConversationRead);
-  const onConversationUpdated = useChatStore((s) => s.onConversationUpdated);
+  const setConversationArchived = useChatStore(
+    (s) => s.setConversationArchived
+  );
   const removeConversationLocally = useChatStore((s) => s.removeConversationLocally);
 
   const isTyping = usePresenceStore((s) => {
@@ -223,18 +225,20 @@ function ConversationItem({
     try {
       if (isArchived) {
         const res = await unarchiveConversation(conversation._id);
-        if (res.data?.conversation) {
-          onConversationUpdated(res.data.conversation);
-          toast.success("Conversation unarchived");
-        }
+        setConversationArchived(
+          res.data?.conversationId ?? conversation._id,
+          res.data?.archived ?? false
+        );
+        toast.success("Conversation unarchived");
       } else {
         const res = await archiveConversation(conversation._id);
-        if (res.data?.conversation) {
-          onConversationUpdated(res.data.conversation);
-          toast.success("Conversation archived");
-        }
+        setConversationArchived(
+          res.data?.conversationId ?? conversation._id,
+          res.data?.archived ?? true
+        );
+        toast.success("Conversation archived");
       }
-    } catch (err) {
+    } catch {
       toast.error("Failed to update archive status");
     }
   };

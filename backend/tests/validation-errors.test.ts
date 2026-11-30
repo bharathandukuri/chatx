@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import app from "@/app";
 import { Conversation } from "@/models/conversation.model";
+import { Message } from "@/models/message.model";
 import { Report } from "@/models/report.model";
+import * as messageService from "@/services/message.service";
 import { User } from "@/models/user.model";
 import { errorHandler } from "@/middlewares/errorHandler";
 import { validate } from "@/middlewares/validate";
@@ -257,5 +259,89 @@ describe("Authenticated route validation, reportUser, and search query safety", 
         { name: { $regex: "al\\.\\*\\(ice\\)", $options: "i" } },
       ],
     });
+  });
+
+  it("enforces archive/unarchive participant auth and returns slim payload", async () => {
+    const { token, userId } = mockAuthenticatedUser();
+    const convId = new mongoose.Types.ObjectId().toHexString();
+    const otherId = new mongoose.Types.ObjectId();
+
+    // Not found -> 404
+    vi.spyOn(Conversation, "findById").mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue(null),
+    } as never);
+    const notFoundRes = await request(app)
+      .post(`/conversation/${convId}/archive`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(notFoundRes.status).toBe(404);
+
+    // Non-participant -> 403
+    vi.spyOn(Conversation, "findById").mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue({
+        _id: convId,
+        participants: [otherId],
+      }),
+    } as never);
+    const forbiddenRes = await request(app)
+      .post(`/conversation/${convId}/archive`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(forbiddenRes.status).toBe(403);
+
+    // Participant -> 200 with slim payload
+    vi.spyOn(Conversation, "findById").mockReturnValueOnce({
+      select: vi.fn().mockResolvedValue({
+        _id: convId,
+        participants: [new mongoose.Types.ObjectId(userId), otherId],
+      }),
+    } as never);
+    const updateSpy = vi
+      .spyOn(Conversation, "updateOne")
+      .mockResolvedValue({ modifiedCount: 1 } as never);
+
+    const okRes = await request(app)
+      .post(`/conversation/${convId}/unarchive`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.data).toEqual({
+      archived: false,
+      conversationId: convId,
+    });
+    expect(okRes.body.data.conversation).toBeUndefined();
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns unified { message } envelope on POST /messages/:conversationId and 403 for non-participants", async () => {
+    const { token, userId } = mockAuthenticatedUser();
+    const convId = new mongoose.Types.ObjectId().toHexString();
+    const msgId = new mongoose.Types.ObjectId().toHexString();
+
+    vi.spyOn(Conversation, "findById").mockResolvedValueOnce({
+      _id: convId,
+      participants: [new mongoose.Types.ObjectId()],
+    } as never);
+    const nonParticipantRes = await request(app)
+      .post(`/messages/${convId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "hello" });
+    expect(nonParticipantRes.status).toBe(403);
+
+    const fakePopulated = {
+      _id: msgId,
+      conversationId: convId,
+      text: "hello",
+      senderId: { _id: userId, name: "Tester" },
+      readBy: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    vi.spyOn(messageService, "sendMessage").mockResolvedValueOnce(fakePopulated as never);
+    vi.spyOn(Message, "findById").mockReturnValueOnce(null as never);
+
+    const sendRes = await request(app)
+      .post(`/messages/${convId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "hello" });
+    expect(sendRes.status).toBe(200);
+    expect(sendRes.body.data).toEqual({ message: fakePopulated });
   });
 });

@@ -314,7 +314,7 @@ export const createMessagesSlice: StateCreator<
         }
       );
 
-      const realMessage = res.data;
+      const realMessage = res.data?.message;
       if (!realMessage) return;
 
       set((state) => {

@@ -16,6 +16,7 @@ export interface ConversationsSlice {
   createConversation: (name: string, participantIds: string[]) => Promise<void>;
   startDm: (participantId: string) => Promise<void>;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
+  setConversationArchived: (conversationId: string, archived: boolean) => void;
   removeConversationLocally: (conversationId: string) => void;
   toggleMuteConversation: (conversationId: string) => void;
 }
@@ -96,6 +97,24 @@ export const createConversationsSlice: StateCreator<
       conversations: state.conversations.map((c) =>
         c._id === conversation._id ? { ...c, ...conversation } : c
       ),
+    }));
+  },
+
+  setConversationArchived: (conversationId, archived) => {
+    const userId = get().currentUserId;
+    if (!userId) return;
+
+    set((state) => ({
+      conversations: state.conversations.map((c) => {
+        if (c._id !== conversationId) return c;
+        const current = c.archivedBy ?? [];
+        const nextArchivedBy = archived
+          ? current.includes(userId)
+            ? current
+            : [...current, userId]
+          : current.filter((id) => id !== userId);
+        return { ...c, archivedBy: nextArchivedBy };
+      }),
     }));
   },
 
