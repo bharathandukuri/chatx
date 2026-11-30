@@ -36,6 +36,7 @@ import {
   addParticipant,
   deleteConversation,
   deleteConversationCascade,
+  getMyConversations,
   leaveConversation,
 } from "@/services/conversation.service";
 import {
@@ -43,7 +44,7 @@ import {
   editMessage,
   getMessages,
 } from "@/services/message.service";
-import { deleteAccount } from "@/services/user.service";
+import { deleteAccount, getBlockedUsers } from "@/services/user.service";
 import {
   clearUserPresence,
   isUserOnline,
@@ -775,5 +776,71 @@ describe("Conversation lifecycle, cascade delete, and account cleanup", () => {
 
     // Re-running a third time on an already-deleted user is also safe & idempotent
     await expect(deleteAccount(alice._id.toString())).resolves.toBeUndefined();
+  });
+
+  it("handles orphaned/null populated user references safely in blockedUsers, readBy, participants, and admins", async () => {
+    const missingUserId = new mongoose.Types.ObjectId();
+    const bob = await createVerifiedUser({
+      name: "Bob NullSafe",
+      email: "bob-nullsafe@example.com",
+      username: "bobnullsafe",
+    });
+
+    await User.collection.updateOne(
+      { _id: bob._id },
+      { $set: { blockedUsers: [missingUserId] } },
+    );
+
+    const { blockedUsers } = await getBlockedUsers(bob._id.toString());
+    expect(blockedUsers).toEqual([]);
+
+    const group = await Conversation.create({
+      isGroup: true,
+      name: "NullRef Group",
+      participants: [bob._id, missingUserId],
+      admin: [missingUserId, bob._id],
+    });
+    const parentMsg = await Message.create({
+      conversationId: group._id,
+      senderId: missingUserId,
+      text: "From missing user",
+      readBy: [missingUserId, bob._id],
+      reactions: [{ userId: missingUserId, emoji: "🔥" }],
+    });
+    const replyMsg = await Message.create({
+      conversationId: group._id,
+      senderId: bob._id,
+      text: "Reply to missing",
+      replyTo: parentMsg._id,
+      readBy: [missingUserId],
+    });
+    await Conversation.updateOne(
+      { _id: group._id },
+      { lastMessage: parentMsg._id },
+    );
+
+    const { conversations } = await getMyConversations(bob._id.toString());
+    expect(conversations).toHaveLength(1);
+    expect(
+      conversations[0].participants.map((p: any) => p._id.toString()),
+    ).toEqual([bob._id.toString()]);
+    expect(conversations[0].admin.map((a: any) => a._id.toString())).toEqual([
+      bob._id.toString(),
+    ]);
+    expect(conversations[0].lastMessage.senderId).toBeNull();
+
+    const { messages } = await getMessages(
+      group._id.toString(),
+      bob._id.toString(),
+    );
+    expect(messages).toHaveLength(2);
+    expect(messages[0].senderId).toBeNull();
+    expect(messages[0].reactions[0].userId).toBeNull();
+    expect(messages[0].readBy.map((id: any) => id.toString())).toEqual([
+      missingUserId.toString(),
+      bob._id.toString(),
+    ]);
+    expect(messages[1]._id.toString()).toBe(replyMsg._id.toString());
+    expect(messages[1].replyTo.senderId).toBeNull();
   });
 });

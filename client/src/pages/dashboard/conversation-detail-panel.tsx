@@ -12,7 +12,11 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/store/chat";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
-import { getAvatarUrl } from "@/lib/chat-utils";
+import {
+  getAvatarUrl,
+  getOtherParticipant,
+  getUserDisplayName,
+} from "@/lib/chat-utils";
 import { toast } from "sonner";
 
 import DetailPanelHeader from "./components/detail-panel/DetailPanelHeader";
@@ -57,19 +61,23 @@ export function ConversationDetailPanel({
   );
 
   const isGroup = conversation.isGroup;
-  const otherUser = conversation.participants.find(
-    (p) => p._id !== currentUser._id
+  const otherUser = getOtherParticipant(
+    conversation.participants,
+    currentUser._id
+  );
+  const validAdmins = (conversation.admin ?? []).filter(
+    (a): a is PublicUser => Boolean(a)
   );
 
   const isCurrentUserAdmin = isGroup
-    ? conversation.admin?.some((a) => a._id === currentUser._id)
+    ? validAdmins.some((a) => a._id === currentUser._id)
     : false;
 
   const isOnlyAdmin =
     isGroup &&
     isCurrentUserAdmin &&
-    conversation.admin?.length === 1 &&
-    conversation.admin[0]._id === currentUser._id;
+    validAdmins.length === 1 &&
+    validAdmins[0]._id === currentUser._id;
 
   const { data: blockedUsersData, isLoading: checkingBlock } =
     useGetBlockedUsers();
@@ -190,7 +198,11 @@ export function ConversationDetailPanel({
             avatarPreview={avatarPreview}
             groupAvatarUrl={getAvatarUrl(conversation.groupAvatar) || null}
             removeAvatar={removeAvatar}
-            name={editName || conversation.name || ""}
+            name={
+              isGroup
+                ? editName || conversation.name || "Group"
+                : getUserDisplayName(otherUser)
+            }
             isEditingDetails={isEditingDetails}
             onFileChange={handleFileChange}
             onRemoveAvatar={handleRemoveAvatar}
@@ -269,14 +281,18 @@ export function ConversationDetailPanel({
           ) : (
             <div className="w-full space-y-1">
               <h2 className="max-w-55 truncate text-xl font-bold tracking-tight">
-                {otherUser?.name}
+                {getUserDisplayName(otherUser)}
               </h2>
-              <p className="text-xs text-muted-foreground">
-                @{otherUser?.username || "username"}
-              </p>
-              <p className="truncate pt-1 text-xs text-muted-foreground opacity-80">
-                {otherUser?.email}
-              </p>
+              {otherUser?.username && (
+                <p className="text-xs text-muted-foreground">
+                  @{otherUser.username}
+                </p>
+              )}
+              {otherUser?.email && (
+                <p className="truncate pt-1 text-xs text-muted-foreground opacity-80">
+                  {otherUser.email}
+                </p>
+              )}
             </div>
           )}
         </div>

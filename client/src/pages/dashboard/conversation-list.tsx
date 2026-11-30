@@ -8,6 +8,7 @@ import {
   getConversationPreview,
   getConversationTitle,
   getInitials,
+  getOtherParticipant,
 } from "@/lib/chat-utils";
 import { useChatStore } from "@/store/chat";
 import type { ConversationFilter, PopulatedConversation } from "@/types/chat";
@@ -184,9 +185,7 @@ function ConversationItem({
   onSelect,
   isArchived = false,
 }: ConversationItemProps) {
-  const otherUser = conversation.participants.find(
-    (p) => p._id !== currentUserId
-  );
+  const otherUser = getOtherParticipant(conversation.participants, currentUserId);
   const showOnline = usePresenceStore((s) =>
     !conversation.isGroup && !!otherUser && s.onlineUserIds.has(otherUser._id)
   );
@@ -196,9 +195,7 @@ function ConversationItem({
   const time = formatConversationTime(conversation.lastMessage?.createdAt);
   const avatarUrl = conversation.isGroup
     ? getAvatarUrl(conversation.groupAvatar)
-    : getAvatarUrl(
-        conversation.participants.find((p) => p._id !== currentUserId)?.avatar
-      );
+    : getAvatarUrl(otherUser?.avatar);
 
   const markConversationRead = useChatStore((s) => s.markConversationRead);
   const setConversationArchived = useChatStore(

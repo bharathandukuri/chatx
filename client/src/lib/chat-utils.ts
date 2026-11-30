@@ -1,9 +1,42 @@
-import { getUploadUrl } from "@/lib/api-base";
+import { getUploadUrl } from "./api-base.ts";
 import type { PopulatedConversation, PopulatedMessage } from "@/types/chat";
-import type { PublicUser } from "@/types/user";
-import type { User } from "@/types/user";
+import type { PublicUser, User } from "@/types/user";
 import type { FileDetails } from "@/types/file-details";
 import { format, isToday, isYesterday } from "date-fns";
+
+export const DELETED_USER_NAME = "Deleted user";
+
+export function getUserDisplayName(
+  user?: Pick<PublicUser, "name"> | null
+): string {
+  const trimmed = user?.name?.trim();
+  return trimmed || DELETED_USER_NAME;
+}
+
+export function getOtherParticipant(
+  participants?: (PublicUser | null)[] | null,
+  currentUserId?: string
+): PublicUser | undefined {
+  return (participants ?? []).find(
+    (participant): participant is PublicUser =>
+      Boolean(participant) && participant!._id !== currentUserId
+  );
+}
+
+export function normalizeReadBy(rawReadBy?: unknown[]): string[] {
+  if (!Array.isArray(rawReadBy)) return [];
+  const result: string[] = [];
+  for (const item of rawReadBy) {
+    if (item == null) continue;
+    if (typeof item === "string") {
+      if (item) result.push(item);
+    } else if (typeof item === "object" && "_id" in item) {
+      const id = (item as { _id?: unknown })._id;
+      if (id != null && String(id)) result.push(String(id));
+    }
+  }
+  return result;
+}
 
 export function getFileUrl(url?: string | null): string | undefined {
   return getUploadUrl(url);
@@ -46,15 +79,20 @@ export function getConversationTitle(
     return conversation.name;
   }
 
-  const others = conversation.participants.filter(
-    (participant) => participant._id !== currentUserId
+  const participants = conversation.participants ?? [];
+  const others = participants.filter(
+    (participant): participant is PublicUser =>
+      Boolean(participant) && participant!._id !== currentUserId
   );
 
   if (others.length === 0) {
+    if (!conversation.isGroup && participants.some((p) => p === null)) {
+      return DELETED_USER_NAME;
+    }
     return "You";
   }
 
-  return others.map((user) => user.name).join(", ");
+  return others.map((user) => getUserDisplayName(user)).join(", ");
 }
 
 export function getConversationPreview(
@@ -65,9 +103,7 @@ export function getConversationPreview(
   if (!lastMessage?.text) return "No messages yet";
 
   if (!lastMessage.senderId) {
-    return conversation.isGroup
-      ? `Deleted user: ${lastMessage.text}`
-      : lastMessage.text;
+    return `${DELETED_USER_NAME}: ${lastMessage.text}`;
   }
 
   const isOwn = lastMessage.senderId._id === currentUserId;
@@ -81,18 +117,25 @@ export function normalizeSocketMessage(raw: PopulatedMessage): PopulatedMessage 
     conversationId: String(raw.conversationId),
     createdAt: new Date(raw.createdAt),
     updatedAt: new Date(raw.updatedAt),
-    readBy: (raw.readBy ?? []).map((id) => String(id)),
+    readBy: normalizeReadBy(raw.readBy),
     senderId:
       typeof raw.senderId === "object" && raw.senderId !== null
         ? (raw.senderId as PublicUser)
         : (raw.senderId ?? null),
+    reactions: (raw.reactions ?? []).map((reaction) => ({
+      ...reaction,
+      userId:
+        typeof reaction?.userId === "object" && reaction.userId !== null
+          ? (reaction.userId as PublicUser)
+          : null,
+    })),
     replyTo: raw.replyTo
       ? {
           ...raw.replyTo,
           conversationId: String(
             raw.replyTo.conversationId ?? raw.conversationId
           ),
-          readBy: (raw.replyTo.readBy ?? []).map((id) => String(id)),
+          readBy: normalizeReadBy(raw.replyTo.readBy),
           createdAt: new Date(raw.replyTo.createdAt),
           updatedAt: new Date(raw.replyTo.updatedAt),
           senderId:

@@ -7,6 +7,7 @@ import {
   getAvatarUrl,
   getConversationTitle,
   getInitials,
+  getOtherParticipant,
 } from '@/lib/chat-utils';
 import type { PopulatedConversation, PublicUser } from '@/types/chat';
 
@@ -22,7 +23,7 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
   const currentUserId = currentUser._id;
   const isDm = !conversation.isGroup;
 
-  const otherUser = conversation.participants.find((p) => p._id !== currentUserId);
+  const otherUser = getOtherParticipant(conversation.participants, currentUserId);
   const otherUserId = otherUser?._id;
 
   const isOnline = usePresenceStore((s) =>
@@ -41,7 +42,8 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
     ? getAvatarUrl(conversation.groupAvatar)
     : getAvatarUrl(otherUser?.avatar);
 
-  let statusLine = `${conversation.participants.length} members`;
+  const activeParticipantCount = (conversation.participants ?? []).filter(Boolean).length;
+  let statusLine = isDm ? 'Deleted user' : `${activeParticipantCount} members`;
   if (isDm && otherUserId) {
     if (isOtherTyping) {
       statusLine = 'typing...';

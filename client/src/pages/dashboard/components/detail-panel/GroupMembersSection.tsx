@@ -9,15 +9,15 @@ import {
   removeParticipant,
   makeAdmin,
 } from "@/api/methods/conversation";
-import { getAvatarUrl, getInitials } from "@/lib/chat-utils";
+import { DELETED_USER_NAME, getAvatarUrl, getInitials, getUserDisplayName } from "@/lib/chat-utils";
 import { toast } from "sonner";
 import { AxiosError } from "axios";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
 
 type GroupMembersSectionProps = {
   conversationId: string;
-  participants: PublicUser[];
-  adminList?: PublicUser[];
+  participants: (PublicUser | null)[];
+  adminList?: (PublicUser | null)[];
   currentUser: PublicUser;
   isCurrentUserAdmin: boolean;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
@@ -48,7 +48,11 @@ export function GroupMembersSection({
       searchUsers({ search: trimmed, limit: 10 })
         .then((res) => {
           if (cancelled) return;
-          const existingIds = new Set(participants.map((p) => p._id));
+          const existingIds = new Set(
+            participants
+              .filter((p): p is PublicUser => Boolean(p))
+              .map((p) => p._id)
+          );
           setSearchResults(
             (res.data?.users || []).filter((u) => !existingIds.has(u._id))
           );
@@ -206,8 +210,31 @@ export function GroupMembersSection({
       )}
 
       <div className="space-y-2">
-        {participants.map((member) => {
-          const isMemberAdmin = adminList.some((a) => a._id === member._id);
+        {participants.map((member, idx) => {
+          if (!member) {
+            return (
+              <div
+                key={`deleted-member-${idx}`}
+                className="flex items-center justify-between rounded-xl p-2"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">
+                    {getInitials(undefined)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-muted-foreground">
+                      {DELETED_USER_NAME}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          const displayName = getUserDisplayName(member);
+          const isMemberAdmin = adminList.some(
+            (a) => Boolean(a) && a!._id === member._id
+          );
           const isSelf = member._id === currentUser._id;
           return (
             <div
@@ -219,7 +246,7 @@ export function GroupMembersSection({
                   {getAvatarUrl(member.avatar) ? (
                     <img
                       src={getAvatarUrl(member.avatar)}
-                      alt={member.name}
+                      alt={displayName}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -228,16 +255,18 @@ export function GroupMembersSection({
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold">
-                    {member.name}{" "}
+                    {displayName}{" "}
                     {isSelf && (
                       <span className="text-[10px] font-normal text-muted-foreground">
                         (You)
                       </span>
                     )}
                   </p>
-                  <p className="truncate text-[10px] text-muted-foreground">
-                    @{member.username}
-                  </p>
+                  {member.username && (
+                    <p className="truncate text-[10px] text-muted-foreground">
+                      @{member.username}
+                    </p>
+                  )}
                 </div>
               </div>
 

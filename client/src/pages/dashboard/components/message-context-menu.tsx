@@ -17,7 +17,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { getAvatarUrl, getInitials } from '@/lib/chat-utils';
+import { getAvatarUrl, getInitials, getUserDisplayName } from '@/lib/chat-utils';
 import type { PopulatedMessage, MessageWithStatus, PublicUser } from '@/types/chat';
 import useAuth from '@/context/auth.context';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ type MessageContextMenuContentProps = {
   isOwn: boolean;
   isDm: boolean;
   status: string;
-  participants?: PublicUser[];
+  participants?: (PublicUser | null)[];
   onReply?: (msg: PopulatedMessage) => void;
   onReact: (emoji: string) => void;
   onEdit?: () => void;
@@ -47,11 +47,33 @@ export function MessageContextMenuContent({
   const [searchQuery, setSearchQuery] = useState('');
   const [isViewsOpen, setIsViewsOpen] = useState(false);
 
-  const seenUsers = useMemo(() => {
-    if (!message.readBy || !participants) return [];
-    return participants.filter((p) =>
-      message.readBy.some((uid) => String(uid) === String(p._id))
-    );
+  const seenEntries = useMemo(() => {
+    if (!message.readBy) return [];
+    const seen = new Set<string>();
+    const entries: Array<{ key: string; user: PublicUser | null }> = [];
+    const participantList = participants ?? [];
+
+    message.readBy.forEach((uid, idx) => {
+      if (uid == null) {
+        entries.push({ key: `deleted-${idx}`, user: null });
+        return;
+      }
+
+      const rawObj =
+        typeof uid === 'object' && '_id' in uid ? (uid as PublicUser) : null;
+      const uidStr = rawObj ? String(rawObj._id) : String(uid);
+      if (!uidStr || seen.has(uidStr)) return;
+      seen.add(uidStr);
+
+      const matchedParticipant =
+        participantList.find(
+          (p): p is PublicUser => Boolean(p) && String(p!._id) === uidStr
+        ) ?? (rawObj && 'name' in rawObj ? rawObj : null);
+
+      entries.push({ key: uidStr, user: matchedParticipant });
+    });
+
+    return entries;
   }, [message.readBy, participants]);
 
   // Check if current user has already selected a specific reaction
@@ -269,25 +291,28 @@ export function MessageContextMenuContent({
           </DialogHeader>
 
           <div className="max-h-60 overflow-y-auto space-y-3 py-2">
-            {seenUsers.length === 0 ? (
+            {seenEntries.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">No views yet</p>
             ) : (
-              seenUsers.map((user) => (
-                <div key={user._id} className="flex items-center gap-3">
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src={getAvatarUrl(user.avatar)} />
-                    <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                      {getInitials(user.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{user.name}</p>
-                    {user.username && (
-                      <p className="text-xs text-muted-foreground truncate">@{user.username}</p>
-                    )}
+              seenEntries.map(({ key, user }) => {
+                const displayName = getUserDisplayName(user);
+                return (
+                  <div key={key} className="flex items-center gap-3">
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={getAvatarUrl(user?.avatar)} />
+                      <AvatarFallback className="text-xs bg-primary/10 text-primary">
+                        {getInitials(user?.name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{displayName}</p>
+                      {user?.username && (
+                        <p className="text-xs text-muted-foreground truncate">@{user.username}</p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </DialogContent>

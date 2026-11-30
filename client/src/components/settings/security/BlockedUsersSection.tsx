@@ -4,12 +4,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { AxiosError } from "axios";
 import { Ban } from "lucide-react";
 import { toast } from "sonner";
-import { getAvatarUrl } from "@/lib/chat-utils";
+import { getAvatarUrl, getInitials, getUserDisplayName } from "@/lib/chat-utils";
 
 export function BlockedUsersSection() {
   const { data: blockedUsersData, isLoading: blockedUsersLoading } =
     useGetBlockedUsers();
-  const blockedUsers = blockedUsersData?.data?.blockedUsers || [];
+  const blockedUsers = (blockedUsersData?.data?.blockedUsers || []).filter(Boolean);
   const unblockMutation = useUnblockUser();
 
   const handleUnblockUser = async (userId: string) => {
@@ -45,32 +45,36 @@ export function BlockedUsersSection() {
             </p>
           </div>
         ) : (
-          blockedUsers.map((user) => (
-            <div
-              key={user._id}
-              className="flex items-center justify-between gap-4 p-4"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-muted">
-                  {getAvatarUrl(user.avatar) ? (
-                    <img
-                      src={getAvatarUrl(user.avatar)}
-                      alt={user.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-xs font-bold text-muted-foreground uppercase">
-                      {user.name.slice(0, 2)}
-                    </span>
-                  )}
+          blockedUsers.map((user) => {
+            const displayName = getUserDisplayName(user);
+            return (
+              <div
+                key={user._id}
+                className="flex items-center justify-between gap-4 p-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-muted">
+                    {getAvatarUrl(user.avatar) ? (
+                      <img
+                        src={getAvatarUrl(user.avatar)}
+                        alt={displayName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-xs font-bold text-muted-foreground uppercase">
+                        {getInitials(user.name)}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">{displayName}</p>
+                    {user.username && (
+                      <p className="text-xs text-muted-foreground">
+                        @{user.username}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-medium">{user.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    @{user.username || "username"}
-                  </p>
-                </div>
-              </div>
               <Button
                 variant="outline"
                 size="sm"
@@ -80,7 +84,8 @@ export function BlockedUsersSection() {
                 Unblock
               </Button>
             </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

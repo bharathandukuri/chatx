@@ -1,5 +1,5 @@
 import type { PublicUser } from '@/types/chat';
-import { getAvatarUrl, getInitials } from '@/lib/chat-utils';
+import { getAvatarUrl, getInitials, getUserDisplayName } from '@/lib/chat-utils';
 
 type TypingIndicatorProps = {
   typingUsers: PublicUser[];
@@ -11,7 +11,7 @@ export function TypingIndicator({ typingUsers, isGroup }: TypingIndicatorProps) 
   return (
     <>
       {typingUsers.map((user) => {
-        const displayName = user?.name ?? "Deleted user";
+        const displayName = getUserDisplayName(user);
         const avatarUrl = getAvatarUrl(user?.avatar);
         return (
         <div

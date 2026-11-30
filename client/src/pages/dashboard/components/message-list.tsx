@@ -17,7 +17,7 @@ type MessageListProps = {
   onEdit: (msg: PopulatedMessage) => void;
   scrollRef: React.RefObject<HTMLDivElement>;
   bottomRef: React.RefObject<HTMLDivElement>;
-  participants: PublicUser[];
+  participants: (PublicUser | null)[];
 };
 
 export function MessageList({
@@ -40,8 +40,10 @@ export function MessageList({
 
   const typingUsers = Object.keys(typingRecord)
     .filter((uid) => uid !== currentUser._id && typingRecord[uid])
-    .map((uid) => participants.find((p) => p._id === uid))
-    .filter(Boolean) as PublicUser[];
+    .map((uid) =>
+      participants.find((p): p is PublicUser => Boolean(p) && p!._id === uid)
+    )
+    .filter((u): u is PublicUser => Boolean(u));
 
   const messages = messageSlice?.messages ?? [];
 

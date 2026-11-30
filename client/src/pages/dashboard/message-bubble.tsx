@@ -5,7 +5,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
-import { getAvatarUrl, getInitials } from "@/lib/chat-utils";
+import { getAvatarUrl, getInitials, getUserDisplayName } from "@/lib/chat-utils";
 import { isMessageReadBy } from "@/lib/message-utils";
 import type { MessageWithStatus, PopulatedMessage, PublicUser } from "@/types/chat";
 import { MessageAttachments } from "./message-attachments";
@@ -24,7 +24,7 @@ type MessageBubbleProps = {
   otherUserId?: string;
   onReply?: (message: PopulatedMessage) => void;
   onEdit?: (message: PopulatedMessage) => void;
-  participants?: PublicUser[];
+  participants?: (PublicUser | null)[];
 };
 
 export function MessageBubble({
@@ -40,7 +40,7 @@ export function MessageBubble({
   const status = "status" in message ? message.status : "sent";
   const progress = "progress" in message ? message.progress : undefined;
   const sender = message.senderId;
-  const senderName = sender?.name ?? "Deleted user";
+  const senderName = getUserDisplayName(sender);
   const avatarUrl = getAvatarUrl(sender?.avatar);
 
   const isSeen =
@@ -61,9 +61,9 @@ export function MessageBubble({
         map[r.emoji] = { count: 0, users: [] };
       }
       map[r.emoji].count++;
-      const userName = typeof r.userId === 'object' && r.userId !== null
-        ? r.userId.name
-        : 'Deleted user';
+      const userName = getUserDisplayName(
+        typeof r.userId === 'object' ? r.userId : null
+      );
       map[r.emoji].users.push(userName);
     }
     return Object.entries(map).map(([emoji, details]) => ({

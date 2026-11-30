@@ -360,7 +360,9 @@ export async function getBlockedUsers(
     "name email avatar username",
   );
 
-  return { blockedUsers: populatedUser?.blockedUsers || [] };
+  return {
+    blockedUsers: (populatedUser?.blockedUsers || []).filter(Boolean),
+  };
 }
 
 export async function changePassword(

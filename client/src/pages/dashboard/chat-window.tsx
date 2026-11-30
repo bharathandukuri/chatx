@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useChatStore } from "@/store/chat";
 import { EmptyChat } from "@/pages/dashboard/components/empty-chat";
+import { getOtherParticipant } from "@/lib/chat-utils";
 import { ChatHeader } from "@/pages/dashboard/components/chat-header";
 import { MessageList } from "@/pages/dashboard/components/message-list";
 import { ChatInput } from "./chat-input";
@@ -56,8 +57,9 @@ export function ChatWindow({
 
   const isDm = !conversation.isGroup;
 
-  const otherUser = conversation.participants.find(
-    (p) => p._id !== currentUser._id
+  const otherUser = getOtherParticipant(
+    conversation.participants,
+    currentUser._id
   );
 
   const otherUserId = otherUser?._id;

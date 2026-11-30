@@ -18,9 +18,9 @@ export interface Conversation {
   updatedAt: Date;
 }
 
-/** Populated conversation with user objects resolved */
+/** Populated conversation with user objects resolved (null entries possible for deleted accounts) */
 export interface PopulatedConversation extends Omit<Conversation, 'participants' | 'admin' | 'lastMessage'> {
-  participants: PublicUser[];
-  admin?: PublicUser[];
+  participants: (PublicUser | null)[];
+  admin?: (PublicUser | null)[];
   lastMessage?: PopulatedMessage;
 }

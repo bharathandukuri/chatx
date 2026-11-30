@@ -157,6 +157,17 @@ export async function sendMessage(params: {
   }
 }
 
+function filterVisibleReadBy<T>(
+  readByList: T[] | undefined,
+  readReceiptsMap: Map<string, boolean>,
+): T[] {
+  return (readByList || []).filter((rId: any) => {
+    const rIdStr = rId?._id?.toString() || rId?.toString();
+    if (!rIdStr) return false;
+    return readReceiptsMap.get(rIdStr) !== false;
+  });
+}
+
 export async function getMessages(
   conversationId: string,
   userId: string,
@@ -200,19 +211,11 @@ export async function getMessages(
   const filteredMessages = messages.map((m) => {
     const msgObj = m.toObject();
 
-    msgObj.readBy = (msgObj.readBy || []).filter((rId: any) => {
-      const rIdStr = rId?._id?.toString() || rId?.toString();
-      const readerHasReceipts = readReceiptsMap.get(rIdStr) !== false;
-      return readerHasReceipts;
-    });
+    msgObj.readBy = filterVisibleReadBy(msgObj.readBy, readReceiptsMap);
 
-    if (msgObj.replyTo) {
+    if (msgObj.replyTo && typeof msgObj.replyTo === "object") {
       const replyObj = msgObj.replyTo as any;
-      replyObj.readBy = (replyObj.readBy || []).filter((rId: any) => {
-        const rIdStr = rId?._id?.toString() || rId?.toString();
-        const readerHasReceipts = readReceiptsMap.get(rIdStr) !== false;
-        return readerHasReceipts;
-      });
+      replyObj.readBy = filterVisibleReadBy(replyObj.readBy, readReceiptsMap);
     }
 
     return msgObj;

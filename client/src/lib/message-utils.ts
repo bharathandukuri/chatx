@@ -37,5 +37,15 @@ export function isMessageReadBy(
   message: PopulatedMessage,
   userId: string
 ): boolean {
-  return message.readBy?.some((id) => String(id) === userId) ?? false;
+  if (!userId) return false;
+  return (
+    message.readBy?.some((id) => {
+      if (id == null) return false;
+      const idStr =
+        typeof id === "object" && "_id" in id
+          ? String((id as { _id: unknown })._id)
+          : String(id);
+      return idStr === userId;
+    }) ?? false
+  );
 }

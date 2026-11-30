@@ -184,18 +184,18 @@ export async function removeUserFromGroupConversation(
   | { conversation: Awaited<ReturnType<typeof populateConversation>> }
 > {
   conversation.participants = conversation.participants.filter(
-    (p) => p.toString() !== userId,
+    (p) => p && p.toString() !== userId,
   );
 
   if (conversation.admin) {
     conversation.admin = conversation.admin.filter(
-      (a) => a.toString() !== userId,
+      (a) => a && a.toString() !== userId,
     );
   }
 
   if (conversation.archivedBy) {
     conversation.archivedBy = conversation.archivedBy.filter(
-      (a) => a.toString() !== userId,
+      (a) => a && a.toString() !== userId,
     );
   }
 
