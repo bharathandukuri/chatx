@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "@/lib/api-base";
 import {
   getAccessToken,
   notifySessionLost,
@@ -11,10 +12,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
-const API_BASE_URL = (import.meta.env.VITE_BACKEND_URL || "/api").replace(
-  /\/+$/,
-  ""
-);
+const API_BASE_URL = getApiBaseUrl();
 
 const api = axios.create({
   baseURL: API_BASE_URL,
