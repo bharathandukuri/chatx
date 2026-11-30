@@ -95,6 +95,20 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return sendResponse(res, HTTP_STATUS.CONFLICT, code, message);
   }
 
+  if (
+    err &&
+    typeof err === "object" &&
+    "type" in err &&
+    (err as { type?: string }).type === "entity.too.large"
+  ) {
+    return sendResponse(
+      res,
+      HTTP_STATUS.PAYLOAD_TOO_LARGE,
+      RESPONSE_CODE.VALIDATION_ERROR,
+      "Request payload too large",
+    );
+  }
+
   if (err instanceof SyntaxError && "body" in err) {
     return sendResponse(
       res,

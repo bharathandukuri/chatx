@@ -432,7 +432,7 @@ export async function refreshTokens(
         "sessions.$.token": newHash,
       },
     },
-    { new: true },
+    { returnDocument: "after" },
   );
 
   if (rotatedUser) {
@@ -473,7 +473,7 @@ export async function refreshTokens(
             "sessions.$.token": newHash,
           },
         },
-        { new: true },
+        { returnDocument: "after" },
       );
 
       if (migrated) {
