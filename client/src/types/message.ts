@@ -17,7 +17,7 @@ export interface Message {
 }
 
 export interface MessageReaction {
-  userId: PublicUser;
+  userId: PublicUser | null;
   emoji: string;
 }
 
@@ -26,7 +26,7 @@ export interface PopulatedMessage extends Omit<
   "senderId" | "replyTo"
 > {
   _id: string;
-  senderId: PublicUser;
+  senderId: PublicUser | null;
   replyTo?: PopulatedMessage;
   localId: string;
 }

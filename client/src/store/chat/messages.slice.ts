@@ -198,7 +198,7 @@ export const createMessagesSlice: StateCreator<
           [conversationId]: {
             ...slice,
             messages: slice.messages.map((msg) => {
-              if (msg.senderId._id === readerId) return msg;
+              if (msg.senderId?._id && msg.senderId._id === readerId) return msg;
               if (msg.readBy.includes(readerId)) return msg;
               return { ...msg, readBy: [...msg.readBy, readerId] };
             }),
@@ -429,7 +429,9 @@ export const createMessagesSlice: StateCreator<
     }
 
     const isActive = get().activeConversationId === conversationId;
-    const isSentByMe = message.senderId._id === get().currentUserId;
+    const isSentByMe = Boolean(
+      message.senderId?._id && message.senderId._id === get().currentUserId
+    );
 
     set((state) => {
       const slice = state.messages[conversationId];

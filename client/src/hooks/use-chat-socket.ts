@@ -30,7 +30,7 @@ export function useChatSocket() {
         typeof window !== "undefined" &&
         "Notification" in window &&
         Notification.permission === "granted" &&
-        msg.senderId._id !== useChatStore.getState().currentUserId
+        msg.senderId?._id !== useChatStore.getState().currentUserId
       ) {
         const desktopNotifSetting = localStorage.getItem("desktop-notifications") !== "false";
         if (desktopNotifSetting) {
@@ -43,7 +43,9 @@ export function useChatSocket() {
 
             if (!isMuted) {
               const showPreviews = localStorage.getItem("message-previews") !== "false";
-              const title = showPreviews ? msg.senderId.name : "New Message";
+              const title = showPreviews
+                ? (msg.senderId?.name ?? "Deleted user")
+                : "New Message";
               const body = showPreviews
                 ? (msg.text || (msg.attachments?.length ? "📎 Attachment" : "Message"))
                 : "You received a new message";

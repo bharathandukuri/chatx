@@ -19,7 +19,7 @@ export function MessageReplyCard({ reply, isOwn, onScrollToReply }: MessageReply
       )}
     >
       <span className={cn('font-semibold text-[11px] mb-0.5', isOwn ? 'text-primary-foreground/90' : 'text-primary')}>
-        {reply.senderId?.name ?? 'Unknown'}
+        {reply.senderId?.name ?? 'Deleted user'}
       </span>
       <p className="line-clamp-2 opacity-85 leading-normal">
         {reply.text || (reply.attachments?.length ? '📎 Attachment' : 'Message')}

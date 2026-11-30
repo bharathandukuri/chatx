@@ -83,7 +83,13 @@ export function getConversationPreview(
   const lastMessage = conversation.lastMessage;
   if (!lastMessage?.text) return "No messages yet";
 
-  const isOwn = lastMessage.senderId?._id === currentUserId;
+  if (!lastMessage.senderId) {
+    return conversation.isGroup
+      ? `Deleted user: ${lastMessage.text}`
+      : lastMessage.text;
+  }
+
+  const isOwn = lastMessage.senderId._id === currentUserId;
   const prefix = isOwn ? "You: " : "";
   return `${prefix}${lastMessage.text}`;
 }
@@ -98,7 +104,7 @@ export function normalizeSocketMessage(raw: PopulatedMessage): PopulatedMessage 
     senderId:
       typeof raw.senderId === "object" && raw.senderId !== null
         ? (raw.senderId as PublicUser)
-        : raw.senderId,
+        : (raw.senderId ?? null),
     replyTo: raw.replyTo
       ? {
           ...raw.replyTo,
@@ -112,7 +118,7 @@ export function normalizeSocketMessage(raw: PopulatedMessage): PopulatedMessage 
             typeof raw.replyTo.senderId === "object" &&
             raw.replyTo.senderId !== null
               ? (raw.replyTo.senderId as PublicUser)
-              : raw.replyTo.senderId,
+              : (raw.replyTo.senderId ?? null),
         }
       : undefined,
   };

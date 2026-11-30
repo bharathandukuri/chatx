@@ -99,7 +99,9 @@ export function MessageList({
           <MessageBubble
             key={message.localId || message._id}
             message={message}
-            isOwn={message.senderId._id === currentUser._id}
+            isOwn={Boolean(
+              message.senderId?._id && message.senderId._id === currentUser._id
+            )}
             showSender={isGroup}
             isDm={isDm}
             otherUserId={otherUserId}

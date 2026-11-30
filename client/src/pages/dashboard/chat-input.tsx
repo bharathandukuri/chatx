@@ -367,7 +367,7 @@ export function ChatInput({
           <div className="flex animate-in items-center gap-3 rounded-l-none rounded-r-xl border border-l-4 border-y-border/50 border-r-border/50 border-l-primary bg-muted/60 px-3 py-2.5 text-sm duration-150 slide-in-from-bottom-2 dark:bg-muted/30">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold tracking-wider text-primary uppercase">
-                Replying to {replyingTo.senderId.name}
+                Replying to {replyingTo.senderId?.name ?? "Deleted user"}
               </p>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {replyingTo.text ||

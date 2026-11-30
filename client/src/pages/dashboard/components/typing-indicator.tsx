@@ -11,7 +11,8 @@ export function TypingIndicator({ typingUsers, isGroup }: TypingIndicatorProps) 
   return (
     <>
       {typingUsers.map((user) => {
-        const avatarUrl = getAvatarUrl(user.avatar);
+        const displayName = user?.name ?? "Deleted user";
+        const avatarUrl = getAvatarUrl(user?.avatar);
         return (
         <div
           key={`typing-${user._id}`}
@@ -20,15 +21,15 @@ export function TypingIndicator({ typingUsers, isGroup }: TypingIndicatorProps) 
           {isGroup && (
             <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 ring-1 ring-primary/10 mb-1">
               {avatarUrl ? (
-                <img src={avatarUrl} alt={user.name} className="h-full w-full object-cover" />
+                <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
               ) : (
-                <span className="text-[10px] font-bold text-primary">{getInitials(user.name)}</span>
+                <span className="text-[10px] font-bold text-primary">{getInitials(user?.name)}</span>
               )}
             </div>
           )}
           <div className="flex flex-col">
             {isGroup && (
-              <span className="text-[11px] font-medium text-primary/80 px-1 mb-0.5">{user.name}</span>
+              <span className="text-[11px] font-medium text-primary/80 px-1 mb-0.5">{displayName}</span>
             )}
             <div className="rounded-2xl rounded-tl-none bg-card/65 px-4 py-3 text-card-foreground shadow-xs border border-border/40">
               <div className="flex items-center gap-1.5 py-1 px-0.5">

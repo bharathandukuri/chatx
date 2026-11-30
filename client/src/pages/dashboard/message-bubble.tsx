@@ -40,6 +40,7 @@ export function MessageBubble({
   const status = "status" in message ? message.status : "sent";
   const progress = "progress" in message ? message.progress : undefined;
   const sender = message.senderId;
+  const senderName = sender?.name ?? "Deleted user";
   const avatarUrl = getAvatarUrl(sender?.avatar);
 
   const isSeen =
@@ -62,7 +63,7 @@ export function MessageBubble({
       map[r.emoji].count++;
       const userName = typeof r.userId === 'object' && r.userId !== null
         ? r.userId.name
-        : 'Someone';
+        : 'Deleted user';
       map[r.emoji].users.push(userName);
     }
     return Object.entries(map).map(([emoji, details]) => ({
@@ -120,7 +121,7 @@ export function MessageBubble({
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
-                  alt={sender?.name ?? "User"}
+                  alt={senderName}
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -137,7 +138,7 @@ export function MessageBubble({
           >
             {showSender && !isOwn && (
               <span className="px-1 text-xs font-medium text-muted-foreground">
-                {sender?.name}
+                {senderName}
               </span>
             )}
 
