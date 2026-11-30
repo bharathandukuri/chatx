@@ -10,7 +10,7 @@ type PresenceStore = {
     lastSeenByUser: Record<string, string>;
   }) => void;
   setUserOnline: (userId: string) => void;
-  setUserOffline: (userId: string, lastSeenAt: string) => void;
+  setUserOffline: (userId: string, lastSeenAt?: string | null) => void;
   setTyping: (
     conversationId: string,
     userId: string,
@@ -48,7 +48,9 @@ export const usePresenceStore = create<PresenceStore>((set, get) => ({
       next.delete(userId);
       return {
         onlineUserIds: next,
-        lastSeenByUser: { ...state.lastSeenByUser, [userId]: lastSeenAt },
+        lastSeenByUser: lastSeenAt
+          ? { ...state.lastSeenByUser, [userId]: lastSeenAt }
+          : state.lastSeenByUser,
       };
     });
   },

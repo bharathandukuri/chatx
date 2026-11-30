@@ -99,7 +99,7 @@ export function useChatSocket() {
       lastSeenAt,
     }: {
       userId: string;
-      lastSeenAt: string;
+      lastSeenAt?: string | null;
     }) => {
       usePresenceStore.getState().setUserOffline(userId, lastSeenAt);
     };

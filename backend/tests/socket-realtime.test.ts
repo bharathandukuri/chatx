@@ -32,7 +32,13 @@ import {
   removeParticipant,
 } from "@/services/conversation";
 import { deleteMessage, editMessage, sendMessage } from "@/services/message";
-import { clearUserPresence } from "@/services/presence.service";
+import {
+  clearAllPresenceTimers,
+  clearUserPresence,
+  DEFAULT_OFFLINE_GRACE_MS,
+  resetAllPresence,
+  setPresenceOfflineGraceMs,
+} from "@/services/presence.service";
 import { initSocket, SocketEvent } from "@/socket";
 import { generateAccessToken, generateRefreshToken } from "@/utils/jwt";
 import { hashToken } from "@/utils/hash";
@@ -129,6 +135,8 @@ describe("Socket realtime authorization and validation", () => {
   });
 
   afterEach(async () => {
+    clearAllPresenceTimers();
+    setPresenceOfflineGraceMs(DEFAULT_OFFLINE_GRACE_MS);
     while (openClients.length > 0) {
       const client = openClients.pop();
       if (client && client.connected) {
@@ -136,6 +144,7 @@ describe("Socket realtime authorization and validation", () => {
       }
     }
     await new Promise((r) => setTimeout(r, 80));
+    clearAllPresenceTimers();
     const users = await User.find({}).select("_id");
     for (const u of users) {
       clearUserPresence(u._id.toString());
@@ -456,5 +465,157 @@ describe("Socket realtime authorization and validation", () => {
     expect(bobDeletes).toHaveLength(1);
     expect(bobDeletes[0].isDeleted).toBe(true);
     expect(bobDeletes[0].text).toBe("");
+  });
+
+  it("resets stale presence, debounces multi-tab offline without flicker, and filters blocked/non-shared/privacy peers", async () => {
+    setPresenceOfflineGraceMs(150);
+
+    const alice = await createUserWithToken({
+      name: "Alice",
+      email: "alice-pres@example.com",
+      username: "alicepres",
+    });
+    const bob = await createUserWithToken({
+      name: "Bob",
+      email: "bob-pres@example.com",
+      username: "bobpres",
+    });
+    const blockedPeer = await createUserWithToken({
+      name: "Blocked",
+      email: "blocked-pres@example.com",
+      username: "blockedpres",
+    });
+    const stranger = await createUserWithToken({
+      name: "Stranger",
+      email: "stranger-pres@example.com",
+      username: "strangerpres",
+    });
+    const hiddenLastSeen = await createUserWithToken({
+      name: "HiddenLastSeen",
+      email: "hidden-ls@example.com",
+      username: "hiddenls",
+      privacyOnlineStatus: "everyone",
+      privacyLastSeen: "nobody",
+    });
+
+    // Simulate stale phantom online status after server crash
+    await User.updateOne({ _id: alice.user._id }, { isOnline: true });
+    await resetAllPresence();
+    expect((await User.findById(alice.user._id))?.isOnline).toBe(false);
+
+    // Block in both directions across shared conversations:
+    // Alice shares a DM with Bob, a DM with blockedPeer (Alice blocked them),
+    // and a DM with hiddenLastSeen. Stranger shares nothing with Alice.
+    await User.updateOne(
+      { _id: alice.user._id },
+      { $addToSet: { blockedUsers: blockedPeer.user._id } },
+    );
+    await Conversation.create([
+      { participants: [alice.user._id, bob.user._id], isGroup: false },
+      { participants: [alice.user._id, blockedPeer.user._id], isGroup: false },
+      {
+        participants: [alice.user._id, hiddenLastSeen.user._id],
+        isGroup: false,
+      },
+    ]);
+
+    const bobClient = await connectClient(bob.accessToken);
+    const blockedClient = await connectClient(blockedPeer.accessToken);
+    const strangerClient = await connectClient(stranger.accessToken);
+
+    const bobOnline: string[] = [];
+    const bobOffline: Array<{ userId: string; lastSeenAt?: string | null }> = [];
+    const blockedEvents: unknown[] = [];
+    const strangerEvents: unknown[] = [];
+
+    bobClient.on(SocketEvent.PRESENCE_ONLINE, ({ userId }) => {
+      if (userId !== bob.user._id.toString()) bobOnline.push(userId);
+    });
+    bobClient.on(SocketEvent.PRESENCE_OFFLINE, (p) => {
+      if (p.userId !== bob.user._id.toString()) bobOffline.push(p);
+    });
+    blockedClient.on(SocketEvent.PRESENCE_ONLINE, (p) => {
+      if (p.userId === alice.user._id.toString()) blockedEvents.push(p);
+    });
+    blockedClient.on(SocketEvent.PRESENCE_OFFLINE, (p) => {
+      if (p.userId === alice.user._id.toString()) blockedEvents.push(p);
+    });
+    strangerClient.on(SocketEvent.PRESENCE_ONLINE, (p) => {
+      if (p.userId !== stranger.user._id.toString()) strangerEvents.push(p);
+    });
+    strangerClient.on(SocketEvent.PRESENCE_OFFLINE, (p) => {
+      if (p.userId !== stranger.user._id.toString()) strangerEvents.push(p);
+    });
+
+    // Alice connects Tab 1 -> Bob receives 1 online event; blockedPeer & stranger receive 0
+    const aliceTab1 = await connectClient(alice.accessToken);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(bobOnline).toEqual([alice.user._id.toString()]);
+    expect(blockedEvents).toHaveLength(0);
+    expect(strangerEvents).toHaveLength(0);
+
+    // Check blockedClient reconnect PRESENCE_SYNC never leaks Alice
+    const syncPayload = await new Promise<{
+      onlineUserIds: string[];
+      lastSeenByUser: Record<string, string>;
+    }>((resolve) => {
+      const blockedTab2 = createClient(baseUrl, {
+        auth: { token: blockedPeer.accessToken },
+        transports: ["websocket"],
+        forceNew: true,
+        reconnection: false,
+      });
+      openClients.push(blockedTab2);
+      blockedTab2.once(SocketEvent.PRESENCE_SYNC, (payload) => resolve(payload));
+    });
+    expect(syncPayload.onlineUserIds).not.toContain(alice.user._id.toString());
+
+    // Alice connects Tab 2 -> Bob does not receive duplicate presence:online
+    const aliceTab2 = await connectClient(alice.accessToken);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(bobOnline).toEqual([alice.user._id.toString()]);
+
+    // Disconnecting Tab 2 while Tab 1 stays up keeps Alice online even past grace period
+    aliceTab2.disconnect();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(bobOffline).toHaveLength(0);
+    expect((await User.findById(alice.user._id))?.isOnline).toBe(true);
+
+    // Disconnecting Tab 1 and reconnecting within grace window avoids offline flicker
+    aliceTab1.disconnect();
+    await new Promise((r) => setTimeout(r, 50));
+    const aliceTab3 = await connectClient(alice.accessToken);
+    await new Promise((r) => setTimeout(r, 180));
+    expect(bobOffline).toHaveLength(0);
+    expect(bobOnline).toEqual([alice.user._id.toString()]);
+    expect((await User.findById(alice.user._id))?.isOnline).toBe(true);
+
+    // Staying disconnected past grace window transitions Alice offline & notifies Bob only
+    aliceTab3.disconnect();
+    await new Promise((r) => setTimeout(r, 220));
+    expect(bobOffline).toHaveLength(1);
+    expect(bobOffline[0].userId).toBe(alice.user._id.toString());
+    expect(typeof bobOffline[0].lastSeenAt).toBe("string");
+    expect((await User.findById(alice.user._id))?.isOnline).toBe(false);
+    expect(blockedEvents).toHaveLength(0);
+    expect(strangerEvents).toHaveLength(0);
+
+    // User with privacyOnlineStatus: everyone & privacyLastSeen: nobody still emits offline with null lastSeenAt
+    const aliceWatchClient = await connectClient(alice.accessToken);
+    const aliceWatchOffline: Array<{ userId: string; lastSeenAt?: string | null }> =
+      [];
+    aliceWatchClient.on(SocketEvent.PRESENCE_OFFLINE, (p) => {
+      if (p.userId === hiddenLastSeen.user._id.toString()) {
+        aliceWatchOffline.push(p);
+      }
+    });
+
+    const hiddenClient = await connectClient(hiddenLastSeen.accessToken);
+    await new Promise((r) => setTimeout(r, 60));
+    hiddenClient.disconnect();
+    await new Promise((r) => setTimeout(r, 220));
+    expect(aliceWatchOffline).toEqual([
+      { userId: hiddenLastSeen.user._id.toString(), lastSeenAt: null },
+    ]);
   });
 });
