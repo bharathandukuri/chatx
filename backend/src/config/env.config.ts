@@ -29,4 +29,6 @@ export const env = {
 
   MAX_FILE_SIZE_MB: getEnv("MAX_FILE_SIZE_MB", "25"),
   UPLOAD_DIR: getEnv("UPLOAD_DIR", "./uploads"),
+  RATE_LIMIT_ENABLED:
+    getEnv("RATE_LIMIT_ENABLED", "false").toLowerCase() === "true",
 } as const;

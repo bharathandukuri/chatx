@@ -19,8 +19,8 @@ function createAuthRateLimiter({
     standardHeaders: "draft-7",
     legacyHeaders: false,
     skip: () =>
-      env.NODE_ENV === "test" &&
-      process.env.ENABLE_TEST_RATE_LIMIT !== "true",
+      (process.env.RATE_LIMIT_ENABLED ?? String(env.RATE_LIMIT_ENABLED)).toLowerCase() !==
+      "true",
     handler: (_req, _res, next) => {
       next(new TooManyRequestsError(message, ERROR_CODES.TOO_MANY_REQUESTS));
     },

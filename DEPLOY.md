@@ -36,6 +36,7 @@ VERIFICATION_TOKEN_SECRET=<random-64-char-secret>
 VERIFICATION_TOKEN_EXPIRES_IN=1h
 MAX_FILE_SIZE_MB=25
 UPLOAD_DIR=/var/lib/chatx/uploads
+RATE_LIMIT_ENABLED=false
 RESEND_API_KEY=<resend-api-key>
 ```
 
@@ -129,3 +130,8 @@ npx ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity
 ```
 
 **Rollback note**: To restore the pre-migration emails, usernames, and legacy indexes after running `--apply`, restore from the `mongodump` archive with `mongorestore --uri="$MONGO_URI" --drop <backup-dir>`.
+
+## Before Public Launch
+
+- **Enable Redis-backed rate limiting**: Auth routes already include `express-rate-limit` middleware gated behind `RATE_LIMIT_ENABLED=false`. Before opening ChatX to public traffic, provision Redis, wire a Redis store for `express-rate-limit` (keeping nginx proxy headers trusted via `trust proxy`), and set `RATE_LIMIT_ENABLED=true`.
+- **Rotate any credentials shared in chat or dev machines** before configuring production secrets in `backend/.env`.

@@ -81,7 +81,7 @@ describe("Auth & session security integration", () => {
   });
 
   afterEach(() => {
-    delete process.env.ENABLE_TEST_RATE_LIMIT;
+    delete process.env.RATE_LIMIT_ENABLED;
     vi.restoreAllMocks();
   });
 
@@ -623,8 +623,17 @@ describe("Auth & session security integration", () => {
     expect(meAfterLogoutAll.status).toBe(401);
   });
 
-  it("rate limits excessive auth requests when enabled", async () => {
-    process.env.ENABLE_TEST_RATE_LIMIT = "true";
+  it("keeps rate limiters disabled by default and enforces 429 when RATE_LIMIT_ENABLED=true", async () => {
+    // Default (RATE_LIMIT_ENABLED unset / false): limiters are no-ops
+    for (let i = 0; i < 12; i++) {
+      const res = await request(app).post("/api/auth/login").send({
+        email: "missing@example.com",
+        password: "Password123!",
+      });
+      expect(res.status).toBe(401);
+    }
+
+    process.env.RATE_LIMIT_ENABLED = "true";
 
     let got429 = false;
     for (let i = 0; i < 12; i++) {
