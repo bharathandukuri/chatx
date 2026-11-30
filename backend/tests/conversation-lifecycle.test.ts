@@ -34,6 +34,7 @@ import { Report } from "@/models/report.model";
 import { User } from "@/models/user.model";
 import {
   addParticipant,
+  createGroup,
   deleteConversation,
   deleteConversationCascade,
   getMyConversations,
@@ -842,5 +843,68 @@ describe("Conversation lifecycle, cascade delete, and account cleanup", () => {
     ]);
     expect(messages[1]._id.toString()).toBe(replyMsg._id.toString());
     expect(messages[1].replyTo.senderId).toBeNull();
+  });
+
+  it("preserves deterministic join order across createGroup, addParticipant, and admin promotion", async () => {
+    // Create Carol in DB before Bob so raw Mongo scan order would reverse [bob, carol]
+    const carol = await createVerifiedUser({
+      name: "Carol FirstInDb",
+      email: "carol-order@example.com",
+      username: "carolorder",
+    });
+    const bob = await createVerifiedUser({
+      name: "Bob SecondInDb",
+      email: "bob-order@example.com",
+      username: "boborder",
+    });
+    const alice = await createVerifiedUser({
+      name: "Alice Creator",
+      email: "alice-order@example.com",
+      username: "aliceorder",
+    });
+    const dave = await createVerifiedUser({
+      name: "Dave Later",
+      email: "dave-order@example.com",
+      username: "daveorder",
+    });
+
+    const { conversation: created } = await createGroup(alice._id.toString(), {
+      name: "Order Check",
+      participants: [bob._id.toString(), carol._id.toString()],
+    });
+    expect(created).not.toBeNull();
+
+    await addParticipant(
+      created!._id.toString(),
+      alice._id.toString(),
+      dave._id.toString(),
+    );
+
+    const rawBeforeLeave = await Conversation.findById(created!._id);
+    expect(rawBeforeLeave?.participants.map((p) => p.toString())).toEqual([
+      alice._id.toString(),
+      bob._id.toString(),
+      carol._id.toString(),
+      dave._id.toString(),
+    ]);
+
+    // Creator/admin Alice leaves -> Bob (first in participant join order) is promoted
+    await leaveConversation(created!._id.toString(), alice._id.toString());
+    const afterAlice = await Conversation.findById(created!._id);
+    expect(afterAlice?.participants.map((p) => p.toString())).toEqual([
+      bob._id.toString(),
+      carol._id.toString(),
+      dave._id.toString(),
+    ]);
+    expect(afterAlice?.admin?.map((a) => a.toString())).toEqual([
+      bob._id.toString(),
+    ]);
+
+    // Bob leaves -> Carol promoted before Dave
+    await leaveConversation(created!._id.toString(), bob._id.toString());
+    const afterBob = await Conversation.findById(created!._id);
+    expect(afterBob?.admin?.map((a) => a.toString())).toEqual([
+      carol._id.toString(),
+    ]);
   });
 });

@@ -88,7 +88,9 @@ export async function createGroup(
 ) {
   const { name, participants } = data;
 
-  const participantIds = participants.filter((id) => id !== userId);
+  const participantIds = Array.from(
+    new Set(participants.filter((id) => id !== userId)),
+  );
 
   const users = await User.find({ _id: { $in: participantIds } });
 
@@ -96,8 +98,13 @@ export async function createGroup(
     throw new NotFoundError("Some users not found", "USERS_NOT_FOUND");
   }
 
+  const usersById = new Map(users.map((u) => [u._id.toString(), u]));
+  const orderedUsers = participantIds
+    .map((id) => usersById.get(id))
+    .filter((u): u is NonNullable<typeof u> => Boolean(u));
+
   // Check if any participant blocks unknown users from adding them to groups
-  for (const u of users) {
+  for (const u of orderedUsers) {
     if (u.privacyAllowUnknown === false) {
       const shared = await Conversation.findOne({
         participants: { $all: [userId, u._id] },
@@ -113,7 +120,7 @@ export async function createGroup(
 
   const conversation = await Conversation.create({
     name,
-    participants: [userId, ...users.map((u) => u._id)],
+    participants: [userId, ...orderedUsers.map((u) => u._id)],
     admin: [userId],
     isGroup: true,
   });
