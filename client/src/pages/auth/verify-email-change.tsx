@@ -1,110 +1,168 @@
-import { useEffect } from "react"
-import { useNavigate, useSearchParams, Link } from "react-router-dom"
+import { useEffect } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
-  Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
-import { CheckCircle, MessageSquare, XCircle } from "lucide-react"
-import { useVerifyEmailChange } from "@/api/hooks/auth"
-import { toast } from "sonner"
-import useAuth from "@/context/auth.context"
+} from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
+import { AuthLayoutShell } from "@/components/auth/AuthLayoutShell";
+import { useVerifyEmailChange } from "@/api/hooks/auth";
+import useAuth from "@/context/auth.context";
+import { getAuthErrorMessage } from "@/lib/auth-feedback";
+import { RESPONSE_CODE } from "@/types/api";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  XCircle,
+} from "lucide-react";
 
 export default function VerifyEmailChangePage() {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const token = searchParams.get("token") ?? ""
-  const { isLoading, isSuccess, isError, error } = useVerifyEmailChange(token)
-  const { isAuthenticated } = useAuth()
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+  const { isLoading, isSuccess, isError, error } = useVerifyEmailChange(token);
+  const { isAuthenticated } = useAuth();
 
   useEffect(() => {
-    if (isSuccess) {
-      toast.success("Email address updated successfully!")
+    if (isSuccess && isAuthenticated) {
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
     }
-  }, [isSuccess])
+  }, [isSuccess, isAuthenticated, queryClient]);
+
+  const errorCode = error?.response?.data?.code;
+  const isExpiredToken = errorCode === RESPONSE_CODE.VERIFICATION_TOKEN_EXPIRED;
+  const errorText = isError
+    ? getAuthErrorMessage(
+        error,
+        "The confirmation link may have expired or already been used."
+      )
+    : null;
+
+  const announcement = !token
+    ? "Invalid email confirmation link."
+    : isSuccess
+      ? "Email address updated successfully."
+      : errorText;
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 left-1/2 h-125 w-125 -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]" />
-      </div>
+    <AuthLayoutShell announcement={announcement}>
+      <CardHeader className="space-y-2 pb-4 text-left">
+        {!token && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive">
+              <XCircle className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Invalid confirmation link
+            </CardTitle>
+            <CardDescription>
+              This email change confirmation link is missing a required token.
+            </CardDescription>
+          </>
+        )}
 
-      <div className="relative w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/30">
-            <MessageSquare className="h-6 w-6 text-primary-foreground" />
-          </div>
-          <span className="text-2xl font-bold tracking-tight">ChatX</span>
-        </div>
+        {token && isLoading && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Spinner className="h-5 w-5" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Updating your email…
+            </CardTitle>
+            <CardDescription>
+              Confirming your new email address. Please wait a moment.
+            </CardDescription>
+          </>
+        )}
 
-        <Card className="border-border/50 bg-card/80 text-center shadow-2xl backdrop-blur-sm">
-          <CardHeader className="pb-3">
-            {!token && (
-              <>
-                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
-                  <XCircle className="h-7 w-7 text-destructive" />
-                </div>
-                <CardTitle className="text-xl">Invalid Link</CardTitle>
-                <CardDescription>
-                  This verification link is invalid or missing a token.
-                </CardDescription>
-              </>
-            )}
-            {token && isLoading && (
-              <>
-                <Spinner className="mx-auto mb-3 h-10 w-10" />
-                <CardTitle className="text-xl">Verifying your new email…</CardTitle>
-                <CardDescription>Please wait a moment.</CardDescription>
-              </>
-            )}
-            {token && isSuccess && (
-              <>
-                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10">
-                  <CheckCircle className="h-7 w-7 text-emerald-500" />
-                </div>
-                <CardTitle className="text-xl">Email Updated!</CardTitle>
-                <CardDescription>
-                  Your new email address has been verified and successfully updated.
-                </CardDescription>
-              </>
-            )}
-            {token && isError && (
-              <>
-                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
-                  <XCircle className="h-7 w-7 text-destructive" />
-                </div>
-                <CardTitle className="text-xl">Verification Failed</CardTitle>
-                <CardDescription>
-                  {error?.response?.data?.message ??
-                    "The link may have expired or already been used."}
-                </CardDescription>
-              </>
-            )}
-          </CardHeader>
+        {token && isSuccess && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Email address updated
+            </CardTitle>
+            <CardDescription>
+              Your new email address is confirmed and active on your ChatX account.
+            </CardDescription>
+          </>
+        )}
 
-          <CardContent className="space-y-3">
-            {(!token || isError) && (
-              <Link to={isAuthenticated ? "/" : "/auth/login"}>
-                <Button variant="outline" className="w-full">
-                  {isAuthenticated ? "Go to Dashboard" : "Back to Login"}
-                </Button>
-              </Link>
-            )}
-            {isSuccess && (
-              <Button
-                className="w-full shadow-md shadow-primary/20"
-                onClick={() => navigate(isAuthenticated ? "/settings/account" : "/auth/login")}
-              >
-                {isAuthenticated ? "Go to Account Settings" : "Go to Login"}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  )
+        {token && isError && isExpiredToken && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <Clock className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Confirmation link expired
+            </CardTitle>
+            <CardDescription>
+              This email change link has expired. Request a new email change from Account Settings.
+            </CardDescription>
+          </>
+        )}
+
+        {token && isError && !isExpiredToken && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive">
+              <XCircle className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Confirmation failed
+            </CardTitle>
+            <CardDescription>
+              We couldn&apos;t complete this email update.
+            </CardDescription>
+          </>
+        )}
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {token && isError && errorText && (
+          <Alert variant="destructive" className="border-destructive/40 bg-destructive/5">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Unable to update email</AlertTitle>
+            <AlertDescription>{errorText}</AlertDescription>
+          </Alert>
+        )}
+
+        {isSuccess && (
+          <Button
+            type="button"
+            size="lg"
+            className="h-10 w-full rounded-xl shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            onClick={() =>
+              navigate(isAuthenticated ? "/settings/account" : "/auth/login", {
+                replace: true,
+              })
+            }
+          >
+            {isAuthenticated ? "Go to account settings" : "Continue to sign in"}
+          </Button>
+        )}
+      </CardContent>
+
+      {(!token || isError) && (
+        <CardFooter className="border-t border-border/50 pt-4">
+          <Link
+            to={isAuthenticated ? "/settings/account" : "/auth/login"}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {isAuthenticated ? "Back to account settings" : "Back to sign in"}
+          </Link>
+        </CardFooter>
+      )}
+    </AuthLayoutShell>
+  );
 }
