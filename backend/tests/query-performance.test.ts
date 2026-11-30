@@ -21,7 +21,7 @@ import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
 import { createOrGetDm, getMyConversations } from "@/services/conversation.service";
-import { getUsers } from "@/services/user.service";
+import { getUsers } from "@/services/user";
 import {
   getSharedConversationUserIds,
   hasSharedConversation,

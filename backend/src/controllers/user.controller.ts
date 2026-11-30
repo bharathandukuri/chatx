@@ -32,7 +32,7 @@ import {
   disable2FA,
   get2FAStatus,
   changeUsername,
-} from "@/services/user.service";
+} from "@/services/user";
 
 export const updateProfileHandler = asyncHandler(async (req, res) => {
   const user = req.user!;
