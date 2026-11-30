@@ -11,10 +11,15 @@ import {
 } from "@/services/message.service";
 
 export const sendMessageToConversationHandler = asyncHandler(async (req, res) => {
-  const { conversationId } = req.params as { conversationId: string };
+  const { conversationId } = (req.validated?.params ?? req.params) as { conversationId: string };
   const sender = req.user!;
-  const text = (req.body.text as string | undefined)?.trim();
-  const replyTo = req.body.replyTo as string | undefined;
+  const body = (req.validated?.body ?? req.body) as {
+    text?: string;
+    replyTo?: string;
+    localId?: string;
+  };
+  const text = body.text?.trim();
+  const replyTo = body.replyTo;
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
 
   const populatedMessage = await sendMessage({
@@ -23,16 +28,20 @@ export const sendMessageToConversationHandler = asyncHandler(async (req, res) =>
     text,
     replyTo,
     files,
-    localId: req.body.localId,
+    localId: body.localId,
   });
 
   return successResponse(res, HTTP_STATUS.OK, "Message sent successfully", populatedMessage);
 });
 
 export const getMessagesHandler = asyncHandler(async (req, res) => {
-  const { conversationId } = req.params as { conversationId: string };
-  const cursor = req.query.cursor as string | undefined;
-  const limit = parseInt(req.query.limit as string) || 50;
+  const { conversationId } = (req.validated?.params ?? req.params) as { conversationId: string };
+  const query = (req.validated?.query ?? req.query) as {
+    cursor?: string;
+    limit?: number | string;
+  };
+  const cursor = query.cursor;
+  const limit = Number(query.limit) || 50;
 
   const result = await getMessages(
     conversationId,
@@ -45,27 +54,28 @@ export const getMessagesHandler = asyncHandler(async (req, res) => {
 });
 
 export const markMessagesReadHandler = asyncHandler(async (req, res) => {
-  const { conversationId } = req.params as { conversationId: string };
+  const { conversationId } = (req.validated?.params ?? req.params) as { conversationId: string };
   const result = await markMessagesRead(conversationId, req.user!._id.toString());
   return successResponse(res, HTTP_STATUS.OK, "Messages marked as read", result);
 });
 
 export const editMessageHandler = asyncHandler(async (req, res) => {
-  const { messageId } = req.params as { messageId: string };
-  const text = (req.body.text as string | undefined)?.trim() ?? "";
+  const { messageId } = (req.validated?.params ?? req.params) as { messageId: string };
+  const body = (req.validated?.body ?? req.body) as { text?: string };
+  const text = body.text?.trim() ?? "";
   const result = await editMessage(messageId, req.user!._id.toString(), text);
   return successResponse(res, HTTP_STATUS.OK, "Message edited successfully", result);
 });
 
 export const deleteMessageHandler = asyncHandler(async (req, res) => {
-  const { messageId } = req.params as { messageId: string };
+  const { messageId } = (req.validated?.params ?? req.params) as { messageId: string };
   const result = await deleteMessage(messageId, req.user!._id.toString());
   return successResponse(res, HTTP_STATUS.OK, "Message deleted successfully", result);
 });
 
 export const reactToMessageHandler = asyncHandler(async (req, res) => {
-  const { messageId } = req.params as { messageId: string };
-  const { emoji } = req.body as { emoji: string };
+  const { messageId } = (req.validated?.params ?? req.params) as { messageId: string };
+  const { emoji } = (req.validated?.body ?? req.body) as { emoji: string };
   const result = await reactToMessage(messageId, req.user!._id.toString(), emoji);
   return successResponse(res, HTTP_STATUS.OK, "Message reaction toggled", result);
 });

@@ -5,6 +5,7 @@ import { User } from "@/models/user.model";
 import { emitToConversation, SocketEvent } from "@/socket";
 import {
   BadRequestError,
+  ForbiddenError,
   NotFoundError,
 } from "@/utils/app-error";
 import {
@@ -138,13 +139,13 @@ export async function deleteConversation(
     (p) => p.toString() === userId,
   );
   if (!isParticipant) {
-    throw new BadRequestError("Unauthorized", "UNAUTHORIZED");
+    throw new ForbiddenError("Unauthorized", "UNAUTHORIZED");
   }
 
   if (conversation.isGroup) {
     const isAdmin = conversation.admin?.some((a) => a.toString() === userId);
     if (!isAdmin) {
-      throw new BadRequestError(
+      throw new ForbiddenError(
         "Only admins can delete groups",
         "UNAUTHORIZED",
       );
@@ -278,7 +279,7 @@ export async function leaveConversation(
     (p) => p.toString() === userId,
   );
   if (pIndex === -1) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "You are not a participant in this conversation",
       "UNAUTHORIZED",
     );
@@ -343,7 +344,7 @@ export async function addParticipant(
 
   // Only admin can add participants
   if (!conversation.admin?.some((a) => a.toString() === userId)) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "Only group admins can add participants",
       "UNAUTHORIZED",
     );
@@ -400,7 +401,7 @@ export async function removeParticipant(
 
   // Only admin can remove participants
   if (!conversation.admin?.some((a) => a.toString() === userId)) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "Only group admins can remove participants",
       "UNAUTHORIZED",
     );
@@ -457,7 +458,7 @@ export async function makeAdmin(
 
   // Only admin can promote to admin
   if (!conversation.admin?.some((a) => a.toString() === userId)) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "Only group admins can promote to admin",
       "UNAUTHORIZED",
     );
@@ -509,7 +510,7 @@ export async function editConversationDetails(
 
   // Only admin can edit group details
   if (!conversation.admin?.some((a) => a.toString() === userId)) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "Only group admins can edit conversation details",
       "UNAUTHORIZED",
     );

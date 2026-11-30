@@ -1,15 +1,21 @@
 import { Router } from "express";
-import { authenticate } from "@/middlewares/authenticate";
 import {
   getSessionsHandler,
   revokeSessionHandler,
 } from "@/controllers/session.controller";
+import { authenticate } from "@/middlewares/authenticate";
+import { validate } from "@/middlewares/validate";
+import { sessionIdParamSchema } from "@/schema/session.schema";
 
 const sessionRoutes = Router();
 
 sessionRoutes.use(authenticate);
 
 sessionRoutes.get("/", getSessionsHandler);
-sessionRoutes.delete("/:sessionId", revokeSessionHandler);
+sessionRoutes.delete(
+  "/:sessionId",
+  validate({ params: sessionIdParamSchema }),
+  revokeSessionHandler,
+);
 
 export default sessionRoutes;

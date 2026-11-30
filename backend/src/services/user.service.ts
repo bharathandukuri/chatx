@@ -163,15 +163,19 @@ export async function checkUsername(
   return { available: !existing };
 }
 
+export function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export async function getUsers(
-  query: { search: string; cursor?: string; limit?: string },
+  query: { search: string; cursor?: string; limit?: string | number },
   currentUserId: string,
 ): Promise<{
   users: any[];
   pagination: { nextCursor: any; hasNextPage: boolean; limit: number };
 }> {
-  const { search, cursor, limit = "10" } = query;
-  const limitNumber = parseInt(limit, 10) || 10;
+  const { search, cursor, limit = 10 } = query;
+  const limitNumber = Number(limit) || 10;
 
   const { Conversation } = await import("@/models/conversation.model");
   const conversations = await Conversation.find(
@@ -201,23 +205,38 @@ export async function getUsers(
     ...usersWhoBlockedMe.map((u) => u._id),
   ];
 
-  let searchCriteria: any = {};
-  if (search.startsWith("@")) {
-    searchCriteria.username = { $regex: search.slice(1), $options: "i" };
-  } else {
-    searchCriteria.$or = [
-      { username: { $regex: search, $options: "i" } },
-      { name: { $regex: search, $options: "i" } },
-    ];
+  const normalizedSearch = search.trim();
+  const isHandleSearch = normalizedSearch.startsWith("@");
+  const rawTerm = isHandleSearch
+    ? normalizedSearch.slice(1).trim()
+    : normalizedSearch;
+  if (!rawTerm) {
+    throw new BadRequestError(
+      "Search query must be at least 2 characters",
+      "VALIDATION_ERROR",
+    );
   }
+  const escapedTerm = escapeRegex(rawTerm);
 
-  const dbQuery: any = {
-    _id: { $nin: excludeUserIds },
-    ...searchCriteria,
+  const searchCriteria = isHandleSearch
+    ? { username: { $regex: escapedTerm, $options: "i" } }
+    : {
+        $or: [
+          { username: { $regex: escapedTerm, $options: "i" } },
+          { name: { $regex: escapedTerm, $options: "i" } },
+        ],
+      };
+
+  const privacyCriteria = {
     $or: [
       { privacyAllowUnknown: { $ne: false } },
       { _id: { $in: knownUserObjectIds } },
     ],
+  };
+
+  const dbQuery: any = {
+    _id: { $nin: excludeUserIds },
+    $and: [searchCriteria, privacyCriteria],
   };
 
   if (cursor) {
@@ -283,6 +302,10 @@ export async function reportUser(
   targetUserId: string,
   reason?: string,
 ): Promise<void> {
+  if (reporterId === targetUserId) {
+    throw new BadRequestError("You cannot report yourself", "BAD_REQUEST");
+  }
+
   const targetUser = await User.findById(targetUserId);
   if (!targetUser) {
     throw new NotFoundError("User not found", "USER_NOT_FOUND");

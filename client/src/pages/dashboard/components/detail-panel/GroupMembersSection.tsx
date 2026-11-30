@@ -37,23 +37,36 @@ export function GroupMembersSection({
   const [isSearching, setIsSearching] = useState(false);
 
   useEffect(() => {
-    if (isAddingMember && memberSearchQuery.trim()) {
-      const delayDebounce = setTimeout(() => {
-        setIsSearching(true);
-        searchUsers({ search: memberSearchQuery, limit: 10 })
-          .then((res) => {
-            const existingIds = new Set(participants.map((p) => p._id));
-            setSearchResults(
-              (res.data?.users || []).filter((u) => !existingIds.has(u._id))
-            );
-          })
-          .catch(console.error)
-          .finally(() => setIsSearching(false));
-      }, 300);
-
-      return () => clearTimeout(delayDebounce);
+    const trimmed = memberSearchQuery.trim();
+    if (!isAddingMember || trimmed.length < 2) {
+      return;
     }
+
+    let cancelled = false;
+    const delayDebounce = setTimeout(() => {
+      setIsSearching(true);
+      searchUsers({ search: trimmed, limit: 10 })
+        .then((res) => {
+          if (cancelled) return;
+          const existingIds = new Set(participants.map((p) => p._id));
+          setSearchResults(
+            (res.data?.users || []).filter((u) => !existingIds.has(u._id))
+          );
+        })
+        .catch(console.error)
+        .finally(() => {
+          if (!cancelled) setIsSearching(false);
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(delayDebounce);
+    };
   }, [isAddingMember, memberSearchQuery, participants]);
+
+  const displayedSearchResults =
+    memberSearchQuery.trim().length >= 2 ? searchResults : [];
 
   const handleAddMember = async (userId: string) => {
     try {
@@ -137,16 +150,16 @@ export function GroupMembersSection({
           )}
 
           {!isSearching &&
-            memberSearchQuery.trim() &&
-            searchResults.length === 0 && (
+            memberSearchQuery.trim().length >= 2 &&
+            displayedSearchResults.length === 0 && (
               <p className="py-3 text-center text-[11px] text-muted-foreground">
                 No users found
               </p>
             )}
 
-          {searchResults.length > 0 && (
+          {displayedSearchResults.length > 0 && (
             <div className="scrollbar-thin max-h-48 space-y-1 overflow-y-auto">
-              {searchResults.map((user) => (
+              {displayedSearchResults.map((user) => (
                 <div
                   key={user._id}
                   className="flex items-center justify-between rounded-lg p-2 transition-colors hover:bg-muted/40"
@@ -184,9 +197,9 @@ export function GroupMembersSection({
             </div>
           )}
 
-          {!memberSearchQuery.trim() && (
+          {memberSearchQuery.trim().length < 2 && (
             <p className="py-2 text-center text-[11px] text-muted-foreground">
-              Type to search for users to add
+              Type at least 2 characters to search for users to add
             </p>
           )}
         </div>

@@ -1,5 +1,22 @@
 import { z } from "zod";
-import { nameSchema, usernameSchema, emailSchema, passwordSchema } from "./auth.schema";
+import { emailSchema, nameSchema, passwordSchema, usernameSchema } from "./auth.schema";
+import { objectIdSchema } from "./common.schema";
+
+export const userIdParamSchema = z.object({
+  userId: objectIdSchema,
+});
+
+export const reportUserSchema = z.object({
+  reason: z.preprocess(
+    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    z
+      .string()
+      .trim()
+      .min(3, "Reason must be at least 3 characters")
+      .max(500, "Reason cannot exceed 500 characters")
+      .optional(),
+  ),
+});
 
 export const updateProfileSchema = z.object({
   name: nameSchema.optional(),
@@ -14,18 +31,22 @@ export const updateProfileSchema = z.object({
     .optional(),
   privacyOnlineStatus: z.enum(["everyone", "conversations", "nobody"]).optional(),
   privacyLastSeen: z.enum(["everyone", "conversations", "nobody"]).optional(),
-  privacyReadReceipts: z.union([z.boolean(), z.enum(["true", "false"])]).transform((val) => val === true || val === "true").optional(),
-  privacyAllowUnknown: z.union([z.boolean(), z.enum(["true", "false"])]).transform((val) => val === true || val === "true").optional(),
+  privacyReadReceipts: z
+    .union([z.boolean(), z.enum(["true", "false"])])
+    .transform((val) => val === true || val === "true")
+    .optional(),
+  privacyAllowUnknown: z
+    .union([z.boolean(), z.enum(["true", "false"])])
+    .transform((val) => val === true || val === "true")
+    .optional(),
 });
 
 export const completeProfileSchema = z.object({
   name: nameSchema,
   username: usernameSchema,
-  dob: z
-    .string()
-    .refine((val) => !isNaN(Date.parse(val)), {
-      message: "Invalid date format",
-    }),
+  dob: z.string().refine((val) => !isNaN(Date.parse(val)), {
+    message: "Invalid date format",
+  }),
   bio: z.string().max(160, "Bio cannot exceed 160 characters").optional(),
   removeAvatar: z.enum(["true", "false"]).optional(),
 });
@@ -43,9 +64,13 @@ export const getUsersQuerySchema = z.object({
   search: z
     .string("Search query is required")
     .trim()
-    .min(3, "Search query must be at least 3 characters"),
-  cursor: z.string().optional(),
-  limit: z.string().regex(/^\d+$/, "Limit must be a number").optional(),
+    .min(2, "Search query must be at least 2 characters")
+    .max(50, "Search query cannot exceed 50 characters"),
+  cursor: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    objectIdSchema.optional(),
+  ),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 export const changePasswordSchema = z.object({
@@ -71,4 +96,3 @@ export const disable2FASchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
   method: z.enum(["totp", "email"]).optional(),
 });
-

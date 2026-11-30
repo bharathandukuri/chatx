@@ -1,13 +1,6 @@
 import {env} from "@/config/env.config";
 import {HTTP_STATUS} from "@/config/http.config";
 import {asyncHandler} from "@/middlewares/asyncHandler";
-import {
-    emailSchema,
-    loginSchema, mfaLoginSchema, mfaOtpSchema,
-    regitserSchema,
-    resetPasswordSchema,
-    verifyEmailChangeSchema, verifyEmailSchema,
-} from "@/schema/auth.schema";
 import {successResponse} from "@/utils/api-response";
 import {
     forgotPassword,
@@ -25,7 +18,7 @@ import {
 import {BadRequestError} from "@/utils/app-error";
 
 export const registerHandler = asyncHandler(async (req, res) => {
-    const {name, email, password} = regitserSchema.parse(req.body);
+    const {name, email, password} = req.validated?.body ?? req.body;
     const newUser = await registerUser({name, email, password});
     successResponse(
         res,
@@ -36,7 +29,7 @@ export const registerHandler = asyncHandler(async (req, res) => {
 });
 
 export const verifyEmailHandler = asyncHandler(async (req, res) => {
-    const {token} = verifyEmailSchema.parse(req.query);
+    const {token} = req.validated?.query ?? req.query;
     const result = await verifyEmail(token);
     successResponse(
         res,
@@ -49,7 +42,7 @@ export const verifyEmailHandler = asyncHandler(async (req, res) => {
 });
 
 export const resendVerificationHandler = asyncHandler(async (req, res) => {
-    const email = emailSchema.parse(req.params.email);
+    const {email} = req.validated?.params ?? req.params;
     await resendVerification(email);
     return successResponse(
         res,
@@ -59,7 +52,7 @@ export const resendVerificationHandler = asyncHandler(async (req, res) => {
 });
 
 export const loginHandler = asyncHandler(async (req, res) => {
-    const {email, password} = loginSchema.parse(req.body);
+    const {email, password} = req.validated?.body ?? req.body;
     const result = await loginUser(
         {email, password},
         req.requestInfo,
@@ -101,7 +94,7 @@ export const logoutHandler = asyncHandler(async (req, res) => {
 });
 
 export const forgotPasswordHandler = asyncHandler(async (req, res) => {
-    const email = emailSchema.parse(req.params.email);
+    const {email} = req.validated?.params ?? req.params;
     await forgotPassword(email);
     return successResponse(
         res,
@@ -111,7 +104,7 @@ export const forgotPasswordHandler = asyncHandler(async (req, res) => {
 });
 
 export const resetPasswordHandler = asyncHandler(async (req, res) => {
-    const {token, password} = resetPasswordSchema.parse(req.body);
+    const {token, password} = req.validated?.body ?? req.body;
     await resetPassword({token, password});
     return successResponse(
         res,
@@ -138,20 +131,20 @@ export const refreshHandler = asyncHandler(async (req, res) => {
 });
 
 export const verifyEmailChangeHandler = asyncHandler(async (req, res) => {
-    const {token} = verifyEmailChangeSchema.parse(req.query);
+    const {token} = req.validated?.query ?? req.query;
 
     await verifyEmailChange(token);
     return successResponse(res, HTTP_STATUS.OK, "New email verified successfully");
 });
 
 export const sendMfaOtpHandler = asyncHandler(async (req, res) => {
-    const {mfaToken} = mfaOtpSchema.parse(req.body);
+    const {mfaToken} = req.validated?.body ?? req.body;
     const result = await sendMfaOtp(mfaToken);
     return successResponse(res, HTTP_STATUS.OK, result.message);
 });
 
 export const verifyMfaLoginHandler = asyncHandler(async (req, res) => {
-    const {mfaToken, code, method} = mfaLoginSchema.parse(req.body);
+    const {mfaToken, code, method} = req.validated?.body ?? req.body;
     const result = await verifyMfaLogin({mfaToken, code, method}, req.requestInfo);
 
     res.cookie("refreshToken", result.refreshToken, {

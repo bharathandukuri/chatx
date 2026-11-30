@@ -16,6 +16,10 @@ export const usernameSchema = z
 
 export const emailSchema = z.email("Invalid email address");
 
+export const emailParamSchema = z.object({
+    email: emailSchema,
+});
+
 export const passwordSchema = z
     .string("Password is required")
     .min(8, "Password must be at least 8 characters long")

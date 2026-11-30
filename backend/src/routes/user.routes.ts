@@ -1,51 +1,106 @@
 import { Router } from "express";
-import { authenticate } from "@/middlewares/authenticate";
-import { uploadAvatar } from "@/middlewares/upload";
 import {
-  getMeHandler,
-  updateProfileHandler,
-  completeProfileHandler,
-  checkUsernameHandler,
-  getUsersHandler,
   blockUserHandler,
-  unblockUserHandler,
-  getUserBlocksHandler,
-  changePasswordHandler,
   changeEmailHandler,
+  changePasswordHandler,
+  changeUsernameHandler,
+  checkUsernameHandler,
+  completeProfileHandler,
   deleteAccountHandler,
-  setup2FAHandler,
-  verify2FAHandler,
   disable2FAHandler,
   get2FAStatusHandler,
-  changeUsernameHandler,
+  getMeHandler,
+  getUserBlocksHandler,
+  getUsersHandler,
+  reportUserHandler,
+  setup2FAHandler,
+  unblockUserHandler,
+  updateProfileHandler,
+  verify2FAHandler,
 } from "@/controllers/user.controller";
+import { authenticate } from "@/middlewares/authenticate";
+import { uploadAvatar } from "@/middlewares/upload";
+import { validate } from "@/middlewares/validate";
+import {
+  changeEmailSchema,
+  changePasswordSchema,
+  changeUsernameSchema,
+  checkUsernameQuerySchema,
+  completeProfileSchema,
+  disable2FASchema,
+  getUsersQuerySchema,
+  reportUserSchema,
+  setup2FASchema,
+  updateProfileSchema,
+  userIdParamSchema,
+  verify2FASchema,
+} from "@/schema/user.schema";
 
 const userRoutes = Router();
 
 userRoutes.use(authenticate);
 
-userRoutes.get("/", getUsersHandler);
+userRoutes.get("/", validate({ query: getUsersQuerySchema }), getUsersHandler);
 userRoutes.get("/me", getMeHandler);
-userRoutes.get("/check-username", checkUsernameHandler);
-userRoutes.patch("/profile", uploadAvatar("avatar"), updateProfileHandler);
-userRoutes.patch("/complete-profile", uploadAvatar("avatar"), completeProfileHandler);
-userRoutes.get("/search", getUsersHandler);
+userRoutes.get(
+  "/check-username",
+  validate({ query: checkUsernameQuerySchema }),
+  checkUsernameHandler,
+);
+userRoutes.patch(
+  "/profile",
+  uploadAvatar("avatar"),
+  validate({ body: updateProfileSchema }),
+  updateProfileHandler,
+);
+userRoutes.patch(
+  "/complete-profile",
+  uploadAvatar("avatar"),
+  validate({ body: completeProfileSchema }),
+  completeProfileHandler,
+);
+userRoutes.get("/search", validate({ query: getUsersQuerySchema }), getUsersHandler);
 
 // Settings routes
-userRoutes.patch("/change-password", changePasswordHandler);
-userRoutes.patch("/change-email", changeEmailHandler);
-userRoutes.patch("/change-username", changeUsernameHandler);
+userRoutes.patch(
+  "/change-password",
+  validate({ body: changePasswordSchema }),
+  changePasswordHandler,
+);
+userRoutes.patch(
+  "/change-email",
+  validate({ body: changeEmailSchema }),
+  changeEmailHandler,
+);
+userRoutes.patch(
+  "/change-username",
+  validate({ body: changeUsernameSchema }),
+  changeUsernameHandler,
+);
 userRoutes.delete("/delete-account", deleteAccountHandler);
 
 // 2FA routes
-userRoutes.post("/2fa/setup", setup2FAHandler);
-userRoutes.post("/2fa/verify", verify2FAHandler);
-userRoutes.post("/2fa/disable", disable2FAHandler);
+userRoutes.post("/2fa/setup", validate({ body: setup2FASchema }), setup2FAHandler);
+userRoutes.post("/2fa/verify", validate({ body: verify2FASchema }), verify2FAHandler);
+userRoutes.post("/2fa/disable", validate({ body: disable2FASchema }), disable2FAHandler);
 userRoutes.get("/2fa/status", get2FAStatusHandler);
 
-// Block routes
-userRoutes.post("/:userId/block", blockUserHandler);
-userRoutes.post("/:userId/unblock", unblockUserHandler);
+// Block & safety routes
+userRoutes.post(
+  "/:userId/block",
+  validate({ params: userIdParamSchema }),
+  blockUserHandler,
+);
+userRoutes.post(
+  "/:userId/unblock",
+  validate({ params: userIdParamSchema }),
+  unblockUserHandler,
+);
+userRoutes.post(
+  "/:userId/report",
+  validate({ params: userIdParamSchema, body: reportUserSchema }),
+  reportUserHandler,
+);
 userRoutes.get("/blocks", getUserBlocksHandler);
 
 export default userRoutes;

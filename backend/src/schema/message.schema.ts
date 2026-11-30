@@ -1,0 +1,52 @@
+import { z } from "zod";
+import { objectIdSchema } from "./common.schema";
+
+export const conversationIdParamSchema = z.object({
+  conversationId: objectIdSchema,
+});
+
+export const messageIdParamSchema = z.object({
+  messageId: objectIdSchema,
+});
+
+export const sendMessageSchema = z.object({
+  text: z.preprocess(
+    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    z.string().trim().max(5000, "Message cannot exceed 5000 characters").optional(),
+  ),
+  replyTo: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    objectIdSchema.optional(),
+  ),
+  localId: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z.string().trim().max(100, "localId is too long").optional(),
+  ),
+});
+
+export const getMessagesQuerySchema = z.object({
+  cursor: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z
+      .string()
+      .refine((val) => !isNaN(Date.parse(val)), "Invalid cursor date")
+      .optional(),
+  ),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const editMessageSchema = z.object({
+  text: z
+    .string("Message text is required")
+    .trim()
+    .min(1, "Message text is required")
+    .max(5000, "Message cannot exceed 5000 characters"),
+});
+
+export const reactToMessageSchema = z.object({
+  emoji: z
+    .string("Emoji reaction is required")
+    .trim()
+    .min(1, "Emoji reaction is required")
+    .max(32, "Emoji reaction is too long"),
+});

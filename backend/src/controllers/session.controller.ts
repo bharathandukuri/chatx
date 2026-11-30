@@ -21,7 +21,7 @@ export const getSessionsHandler = asyncHandler(async (req, res) => {
 
 export const revokeSessionHandler = asyncHandler(async (req, res) => {
   const user = req.user!;
-  const sessionId = req.params.sessionId as string;
+  const { sessionId } = (req.validated?.params ?? req.params) as { sessionId: string };
 
   const session = user.sessions.id(sessionId);
 

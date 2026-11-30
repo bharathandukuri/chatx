@@ -2,11 +2,16 @@ import express from "express";
 import mongoose from "mongoose";
 import { MulterError } from "multer";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import app from "@/app";
+import { Conversation } from "@/models/conversation.model";
+import { Report } from "@/models/report.model";
+import { User } from "@/models/user.model";
 import { errorHandler } from "@/middlewares/errorHandler";
 import { validate } from "@/middlewares/validate";
 import { objectIdSchema } from "@/schema/common.schema";
+import { generateAccessToken } from "@/utils/jwt";
 
 describe("validate middleware & errorHandler mappings", () => {
   const testApp = express();
@@ -107,5 +112,150 @@ describe("validate middleware & errorHandler mappings", () => {
     const attRes = await request(testApp).get("/multer-attachment-size");
     expect(attRes.status).toBe(400);
     expect(attRes.body.message).toBe("File size too large. Max limit is 25MB");
+  });
+});
+
+describe("Authenticated route validation, reportUser, and search query safety", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function mockAuthenticatedUser(userId = new mongoose.Types.ObjectId().toHexString()) {
+    const sessionId = new mongoose.Types.ObjectId();
+    const token = generateAccessToken(userId, sessionId.toHexString());
+    const userObj = {
+      _id: new mongoose.Types.ObjectId(userId),
+      blockedUsers: [],
+      sessions: {
+        id: (sid: string) =>
+          sid === sessionId.toHexString()
+            ? {
+                _id: sessionId,
+                isRevoked: false,
+                expiresAt: new Date(Date.now() + 60_000),
+              }
+            : null,
+      },
+    };
+    vi.spyOn(User, "findById").mockResolvedValue(userObj as never);
+    return { token, userId };
+  }
+
+  it("rejects malformed ObjectIds with 400 VALIDATION_ERROR across routes", async () => {
+    const { token } = mockAuthenticatedUser();
+
+    const routes = [
+      request(app).post("/conversation/not-an-id/archive").set("Authorization", `Bearer ${token}`),
+      request(app).get("/messages/bad-id").set("Authorization", `Bearer ${token}`),
+      request(app).patch("/messages/bad-id").set("Authorization", `Bearer ${token}`).send({ text: "hi" }),
+      request(app).post("/messages/bad-id/react").set("Authorization", `Bearer ${token}`).send({ emoji: "👍" }),
+      request(app).post("/user/bad-id/block").set("Authorization", `Bearer ${token}`),
+      request(app).post("/user/bad-id/report").set("Authorization", `Bearer ${token}`).send({ reason: "spam" }),
+      request(app).delete("/session/bad-id").set("Authorization", `Bearer ${token}`),
+    ];
+
+    const responses = await Promise.all(routes);
+    for (const res of responses) {
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("VALIDATION_ERROR");
+    }
+  });
+
+  it("validates POST /user/:userId/report and rejects self-report", async () => {
+    const { token, userId } = mockAuthenticatedUser();
+    const targetId = new mongoose.Types.ObjectId().toHexString();
+
+    const shortReason = await request(app)
+      .post(`/user/${targetId}/report`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ reason: "no" });
+    expect(shortReason.status).toBe(400);
+
+    const selfReport = await request(app)
+      .post(`/user/${userId}/report`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ reason: "Self test report" });
+    expect(selfReport.status).toBe(400);
+
+    vi.spyOn(User, "findById")
+      .mockResolvedValueOnce({
+        _id: new mongoose.Types.ObjectId(userId),
+        blockedUsers: [],
+        sessions: {
+          id: () => ({
+            _id: new mongoose.Types.ObjectId(),
+            isRevoked: false,
+            expiresAt: new Date(Date.now() + 60_000),
+          }),
+        },
+      } as never)
+      .mockResolvedValueOnce({ _id: new mongoose.Types.ObjectId(targetId) } as never);
+    const createSpy = vi.spyOn(Report, "create").mockResolvedValue({} as never);
+
+    const okRes = await request(app)
+      .post(`/user/${targetId}/report`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ reason: "Abusive messages" });
+    expect(okRes.status).toBe(201);
+    expect(createSpy).toHaveBeenCalledWith({
+      reporterId: userId,
+      reportedUserId: expect.any(mongoose.Types.ObjectId),
+      reason: "Abusive messages",
+    });
+  });
+
+  it("escapes regex metacharacters and keeps both text search and privacy $or clauses via $and", async () => {
+    const { token, userId } = mockAuthenticatedUser();
+
+    const tooShort = await request(app)
+      .get("/user/search")
+      .query({ search: "a" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(tooShort.status).toBe(400);
+
+    vi.spyOn(User, "findById")
+      .mockResolvedValueOnce({
+        _id: new mongoose.Types.ObjectId(userId),
+        blockedUsers: [],
+        sessions: {
+          id: () => ({
+            _id: new mongoose.Types.ObjectId(),
+            isRevoked: false,
+            expiresAt: new Date(Date.now() + 60_000),
+          }),
+        },
+      } as never)
+      .mockResolvedValueOnce({ blockedUsers: [] } as never);
+
+    vi.spyOn(Conversation, "find").mockResolvedValue([] as never);
+
+    let capturedQuery: Record<string, unknown> | null = null;
+    const findSpy = vi.spyOn(User, "find");
+    // 1st User.find call: usersWhoBlockedMe
+    findSpy.mockResolvedValueOnce([] as never);
+    // 2nd User.find call: user search query chain
+    findSpy.mockImplementationOnce(((q: Record<string, unknown>) => {
+      capturedQuery = q;
+      return {
+        sort: () => ({
+          limit: () => Promise.resolve([]),
+        }),
+      };
+    }) as never);
+
+    const searchRes = await request(app)
+      .get("/user/search")
+      .query({ search: "al.*(ice)" })
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(searchRes.status).toBe(200);
+    expect(capturedQuery).not.toBeNull();
+    expect(Array.isArray((capturedQuery as { $and?: unknown[] }).$and)).toBe(true);
+    expect((capturedQuery as { $and: Array<Record<string, unknown>> }).$and[0]).toEqual({
+      $or: [
+        { username: { $regex: "al\\.\\*\\(ice\\)", $options: "i" } },
+        { name: { $regex: "al\\.\\*\\(ice\\)", $options: "i" } },
+      ],
+    });
   });
 });

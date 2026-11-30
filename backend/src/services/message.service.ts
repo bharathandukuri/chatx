@@ -7,7 +7,11 @@ import {
   resolveAttachmentCategory,
   storage,
 } from "@/storage";
-import { BadRequestError, NotFoundError } from "@/utils/app-error";
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from "@/utils/app-error";
 import { MESSAGE_POPULATE, populateMessage } from "@/utils/message-populate";
 
 export async function assertParticipant(
@@ -21,7 +25,7 @@ export async function assertParticipant(
   }
 
   if (!conversation.participants.some((p) => p.toString() === userId)) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "You are not a participant in this conversation",
       "UNAUTHORIZED",
     );
@@ -274,7 +278,7 @@ export async function editMessage(
   }
 
   if (message.senderId.toString() !== userId) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "Cannot edit someone else's message",
       "UNAUTHORIZED",
     );
@@ -310,7 +314,7 @@ export async function deleteMessage(
   }
 
   if (message.senderId.toString() !== userId) {
-    throw new BadRequestError(
+    throw new ForbiddenError(
       "Cannot delete someone else's message",
       "UNAUTHORIZED",
     );
