@@ -27,7 +27,8 @@ export const env = {
     getEnv("VERIFICATION_TOKEN_EXPIRES_IN", "1h"),
   ),
 
-  MAX_FILE_SIZE_MB: getEnv("MAX_FILE_SIZE_MB", "512"),
+  MAX_FILE_SIZE_MB: getEnv("MAX_FILE_SIZE_MB", "25"),
+  UPLOAD_DIR: getEnv("UPLOAD_DIR", "./uploads"),
 
   CLOUDINARY: {
     CLOUD_NAME: getEnv("CLOUDINARY_CLOUD_NAME"),
