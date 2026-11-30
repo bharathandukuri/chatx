@@ -1,27 +1,44 @@
-import { useEffect, useRef, useState } from "react"
-import { useNavigate, useSearchParams, Link } from "react-router-dom"
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
-  Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
-import { CheckCircle, Clock, MessageSquare, RefreshCw, XCircle } from "lucide-react"
-import { useResendVerification, useVerifyEmail } from "@/api/hooks/auth"
-import { RESPONSE_CODE } from "@/types/api"
-import { toast } from "sonner"
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+import { AuthLayoutShell } from "@/components/auth/AuthLayoutShell";
+import { useResendVerification, useVerifyEmail } from "@/api/hooks/auth";
+import { getAuthErrorMessage, useCooldown } from "@/lib/auth-feedback";
+import { RESPONSE_CODE } from "@/types/api";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 
 export default function VerifyEmailPage() {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const token = searchParams.get("token") ?? ""
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get("token") ?? "";
 
-  const triggeredTokenRef = useRef<string | null>(null)
-  const [resendEmail, setResendEmail] = useState("")
+  const triggeredTokenRef = useRef<string | null>(null);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  const [resendEmail, setResendEmail] = useState("");
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [resendSent, setResendSent] = useState(false);
+  const [announcement, setAnnouncement] = useState<string | null>(null);
 
   const {
     mutate: verifyEmail,
@@ -29,154 +46,242 @@ export default function VerifyEmailPage() {
     isError,
     error,
     data,
-  } = useVerifyEmail()
-  const { mutate: resend, isPending: isResending } = useResendVerification()
+  } = useVerifyEmail();
+  const { mutateAsync: resendAsync, isPending: isResending } =
+    useResendVerification();
+  const { secondsLeft, isCoolingDown, startCooldown } = useCooldown(60);
 
   useEffect(() => {
-    if (!token || triggeredTokenRef.current === token) return
-    triggeredTokenRef.current = token
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!token || triggeredTokenRef.current === token) return;
+    triggeredTokenRef.current = token;
     verifyEmail(token, {
       onSuccess: (res) => {
-        toast.success(res.message ?? "Email verified successfully!")
-      },
-    })
-  }, [token, verifyEmail])
-
-  const errorCode = error?.response?.data?.code
-  const isExpiredToken = errorCode === RESPONSE_CODE.VERIFICATION_TOKEN_EXPIRED
-  const isVerifying = Boolean(token) && !isSuccess && !isError
-
-  const handleResend = (e: React.FormEvent) => {
-    e.preventDefault()
-    const target = resendEmail.trim()
-    if (!target) {
-      toast.error("Please enter your email address.")
-      return
-    }
-    resend(target, {
-      onSuccess: (res) => {
-        toast.success(res.message ?? "Verification email resent!")
-        navigate(`/auth/verify-email-pending?email=${encodeURIComponent(target)}`)
+        setAnnouncement(
+          res.data?.alreadyVerified
+            ? "Your email is already verified."
+            : "Your email has been verified."
+        );
       },
       onError: (err) => {
-        toast.error(err.response?.data?.message ?? "Failed to resend email")
+        setAnnouncement(
+          err.response?.data?.message ?? "Email verification failed."
+        );
       },
-    })
-  }
+    });
+  }, [token, verifyEmail]);
+
+  const errorCode = error?.response?.data?.code;
+  const isExpiredToken = errorCode === RESPONSE_CODE.VERIFICATION_TOKEN_EXPIRED;
+  const isAlreadyVerified = Boolean(data?.data?.alreadyVerified);
+  const isVerifying = Boolean(token) && !isSuccess && !isError;
+
+  const handleResend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isResending || isCoolingDown) return;
+
+    const target = resendEmail.trim();
+    if (!target) {
+      const msg = "Please enter your email address.";
+      setResendError(msg);
+      setAnnouncement(msg);
+      return;
+    }
+
+    setResendError(null);
+    setResendSent(false);
+
+    try {
+      await resendAsync(target);
+      setResendSent(true);
+      startCooldown(60);
+      setAnnouncement(
+        "If an unverified account exists for that email, a fresh link has been sent. Redirecting to sign in."
+      );
+      redirectTimerRef.current = window.setTimeout(() => {
+        navigate("/auth/login", { replace: true });
+      }, 2000);
+    } catch (err) {
+      const msg = getAuthErrorMessage(
+        err,
+        "Could not send verification link. Please try again."
+      );
+      setResendError(msg);
+      setAnnouncement(msg);
+    }
+  };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 left-1/2 h-125 w-125 -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]" />
-      </div>
+    <AuthLayoutShell announcement={announcement}>
+      <CardHeader className="space-y-2 pb-4 text-left">
+        {isVerifying && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Spinner className="h-5 w-5" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Verifying your email…
+            </CardTitle>
+            <CardDescription>
+              Confirming your verification link. This takes just a moment.
+            </CardDescription>
+          </>
+        )}
 
-      <div className="relative w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary shadow-lg shadow-primary/30">
-            <MessageSquare className="h-6 w-6 text-primary-foreground" />
-          </div>
-          <span className="text-2xl font-bold tracking-tight">ChatX</span>
-        </div>
+        {token && isSuccess && !isAlreadyVerified && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Email verified
+            </CardTitle>
+            <CardDescription>
+              Your email address is confirmed. You can now sign in to ChatX.
+            </CardDescription>
+          </>
+        )}
 
-        <Card className="border-border/50 bg-card/80 text-center shadow-2xl backdrop-blur-sm">
-          <CardHeader className="pb-3">
-            {!token && (
-              <>
-                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
-                  <XCircle className="h-7 w-7 text-destructive" />
-                </div>
-                <CardTitle className="text-xl">Invalid Link</CardTitle>
-                <CardDescription>
-                  This verification link is invalid or missing a token.
-                </CardDescription>
-              </>
-            )}
-            {isVerifying && (
-              <>
-                <Spinner className="mx-auto mb-3 h-10 w-10" />
-                <CardTitle className="text-xl">Verifying your email…</CardTitle>
-                <CardDescription>Please wait a moment.</CardDescription>
-              </>
-            )}
-            {token && isSuccess && (
-              <>
-                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10">
-                  <CheckCircle className="h-7 w-7 text-emerald-500" />
-                </div>
-                <CardTitle className="text-xl">
-                  {data?.data?.alreadyVerified ? "Already Verified" : "Email Verified!"}
-                </CardTitle>
-                <CardDescription>
-                  {data?.data?.alreadyVerified
-                    ? "Your email is already verified. You can sign in."
-                    : "Your email has been verified. You can now sign in."}
-                </CardDescription>
-              </>
-            )}
-            {token && isError && isExpiredToken && (
-              <>
-                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/10">
-                  <Clock className="h-7 w-7 text-amber-500" />
-                </div>
-                <CardTitle className="text-xl">Verification Link Expired</CardTitle>
-                <CardDescription>
-                  Your verification link has expired. Enter your email below to receive a fresh link.
-                </CardDescription>
-              </>
-            )}
-            {token && isError && !isExpiredToken && (
-              <>
-                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
-                  <XCircle className="h-7 w-7 text-destructive" />
-                </div>
-                <CardTitle className="text-xl">Verification Failed</CardTitle>
-                <CardDescription>
-                  {error?.response?.data?.message ??
-                    "This verification link is invalid or has already been replaced."}
-                </CardDescription>
-              </>
-            )}
-          </CardHeader>
+        {token && isSuccess && isAlreadyVerified && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Already verified
+            </CardTitle>
+            <CardDescription>
+              Your email address was already confirmed. Sign in whenever you&apos;re ready.
+            </CardDescription>
+          </>
+        )}
 
-          <CardContent className="space-y-3">
-            {token && isError && isExpiredToken && (
-              <form onSubmit={handleResend} className="space-y-2.5 text-left">
-                <Input
-                  type="email"
-                  required
-                  placeholder="Enter your email address"
-                  value={resendEmail}
-                  onChange={(e) => setResendEmail(e.target.value)}
-                  disabled={isResending}
-                />
-                <Button type="submit" className="w-full gap-2" disabled={isResending}>
-                  {isResending ? (
-                    <Spinner />
-                  ) : (
-                    <>
-                      <RefreshCw className="h-4 w-4" /> Send New Verification Link
-                    </>
-                  )}
-                </Button>
-              </form>
+        {token && isError && isExpiredToken && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <Clock className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Verification link expired
+            </CardTitle>
+            <CardDescription>
+              This link is past its expiration time. Request a new verification email below.
+            </CardDescription>
+          </>
+        )}
+
+        {(!token || (isError && !isExpiredToken)) && (
+          <>
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive">
+              <XCircle className="h-6 w-6" />
+            </div>
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Invalid verification link
+            </CardTitle>
+            <CardDescription>
+              {!token
+                ? "This verification link is missing its token parameter."
+                : error?.response?.data?.message ??
+                  "This verification link is invalid or has already been replaced by a newer email."}
+            </CardDescription>
+          </>
+        )}
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {isSuccess && (
+          <Button
+            type="button"
+            size="lg"
+            className="h-10 w-full rounded-xl shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            onClick={() => navigate("/auth/login", { replace: true })}
+          >
+            Continue to sign in
+          </Button>
+        )}
+
+        {token && isError && isExpiredToken && (
+          <div className="space-y-4">
+            {resendError && (
+              <Alert variant="destructive" className="border-destructive/40 bg-destructive/5">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Could not resend link</AlertTitle>
+                <AlertDescription>{resendError}</AlertDescription>
+              </Alert>
             )}
 
-            {(!token || isError) && (
-              <Button variant="outline" className="w-full" asChild>
-                <Link to="/auth/login">Back to Login</Link>
-              </Button>
+            {resendSent && (
+              <Alert className="border-emerald-500/35 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <AlertTitle>Verification requested</AlertTitle>
+                <AlertDescription className="text-emerald-900/85 dark:text-emerald-100/80">
+                  If an unverified account exists for that email, a fresh link has been sent. Returning you to sign in…
+                </AlertDescription>
+              </Alert>
             )}
-            {isSuccess && (
+
+            <form onSubmit={handleResend} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="expired-resend-email">Email address</Label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="expired-resend-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    placeholder="you@example.com"
+                    value={resendEmail}
+                    onChange={(e) => {
+                      setResendEmail(e.target.value);
+                      if (resendError) setResendError(null);
+                    }}
+                    disabled={isResending}
+                    className="h-10 rounded-xl pl-9"
+                  />
+                </div>
+              </div>
+
               <Button
-                className="w-full shadow-md shadow-primary/20"
-                onClick={() => navigate("/auth/login")}
+                type="submit"
+                size="lg"
+                disabled={isResending || isCoolingDown}
+                className="h-10 w-full rounded-xl shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
               >
-                Go to Login
+                {isResending ? (
+                  <>
+                    <Spinner className="h-4 w-4" /> Sending link…
+                  </>
+                ) : isCoolingDown ? (
+                  `Resend available in ${secondsLeft}s`
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4" /> Send new verification link
+                  </>
+                )}
               </Button>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  )
+            </form>
+          </div>
+        )}
+      </CardContent>
+
+      {(!token || isError) && (
+        <CardFooter className="border-t border-border/50 pt-4">
+          <Link
+            to="/auth/login"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to sign in
+          </Link>
+        </CardFooter>
+      )}
+    </AuthLayoutShell>
+  );
 }
