@@ -19,11 +19,10 @@ export function initSocket(httpServer: HttpServer): SocketIOServer {
   io.use(socketAuthMiddleware);
 
   io.on("connection", async (socket) => {
-    const userId = socket.data.userId as string;
-    const sessionId = socket.data.sessionId as string;
-
-    await handlePresence(io, socket);
-    registerChatHandlers(io, socket);
+    await Promise.all([
+      handlePresence(io, socket),
+      registerChatHandlers(io, socket),
+    ]);
   });
 
   return io;

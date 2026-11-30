@@ -1,0 +1,259 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import mongoose from "mongoose";
+import { io as createClient, Socket as ClientSocket } from "socket.io-client";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { assertTestDatabaseUri } from "./setup";
+
+const { REALTIME_MONGO_URI } = vi.hoisted(() => {
+  const mongoUri = "mongodb://127.0.0.1:27017/chatx-realtime-test";
+  process.env.MONGO_URI = mongoUri;
+  return { REALTIME_MONGO_URI: mongoUri };
+});
+
+import app from "@/app";
+import { Conversation } from "@/models/conversation.model";
+import { Message } from "@/models/message.model";
+import { User } from "@/models/user.model";
+import { clearUserPresence } from "@/services/presence.service";
+import { initSocket, SocketEvent } from "@/socket";
+import { generateAccessToken, generateRefreshToken } from "@/utils/jwt";
+import { hashToken } from "@/utils/hash";
+
+let httpServer: http.Server;
+let ioServer: ReturnType<typeof initSocket>;
+let baseUrl: string;
+const openClients: ClientSocket[] = [];
+
+async function createUserWithToken(params: {
+  name: string;
+  email: string;
+  username: string;
+  privacyOnlineStatus?: "everyone" | "conversations" | "nobody";
+  privacyLastSeen?: "everyone" | "conversations" | "nobody";
+}) {
+  const sessionId = new mongoose.Types.ObjectId();
+  const userId = new mongoose.Types.ObjectId();
+  const refresh = generateRefreshToken(
+    userId.toHexString(),
+    sessionId.toHexString(),
+  );
+
+  const user = await User.create({
+    _id: userId,
+    name: params.name,
+    email: params.email,
+    username: params.username,
+    password: "Password123!",
+    dob: new Date("1997-01-01"),
+    isEmailVerified: true,
+    privacyOnlineStatus: params.privacyOnlineStatus ?? "everyone",
+    privacyLastSeen: params.privacyLastSeen ?? "everyone",
+    sessions: [
+      {
+        _id: sessionId,
+        token: hashToken(refresh),
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    ],
+  });
+
+  const accessToken = generateAccessToken(
+    userId.toHexString(),
+    sessionId.toHexString(),
+  );
+  return { user, accessToken };
+}
+
+async function connectClient(token: string): Promise<ClientSocket> {
+  const client = createClient(baseUrl, {
+    auth: { token },
+    transports: ["websocket"],
+    forceNew: true,
+    reconnection: false,
+  });
+  openClients.push(client);
+  await new Promise<void>((resolve, reject) => {
+    client.once("connect", () => resolve());
+    client.once("connect_error", (err) => reject(err));
+  });
+  return client;
+}
+
+function emitWithAck<T = { ok: boolean; error?: string }>(
+  client: ClientSocket,
+  event: string,
+  payload: unknown,
+): Promise<T> {
+  return new Promise((resolve) => {
+    client.emit(event, payload, (response: T) => resolve(response));
+  });
+}
+
+describe("Socket realtime authorization and validation", () => {
+  beforeAll(async () => {
+    assertTestDatabaseUri(REALTIME_MONGO_URI);
+    await mongoose.connect(REALTIME_MONGO_URI);
+    httpServer = http.createServer(app);
+    ioServer = initSocket(httpServer);
+    await new Promise<void>((resolve) => {
+      httpServer.listen(0, "127.0.0.1", () => resolve());
+    });
+    const addr = httpServer.address() as AddressInfo;
+    baseUrl = `http://127.0.0.1:${addr.port}`;
+  });
+
+  beforeEach(async () => {
+    await Promise.all([
+      User.deleteMany({}),
+      Conversation.deleteMany({}),
+      Message.deleteMany({}),
+    ]);
+  });
+
+  afterEach(async () => {
+    while (openClients.length > 0) {
+      const client = openClients.pop();
+      if (client && client.connected) {
+        client.disconnect();
+      }
+    }
+    await new Promise((r) => setTimeout(r, 80));
+    const users = await User.find({}).select("_id");
+    for (const u of users) {
+      clearUserPresence(u._id.toString());
+    }
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve) => {
+      ioServer.close(() => resolve());
+    });
+    await mongoose.connection.dropDatabase();
+    await mongoose.connection.close();
+  });
+
+  it("rejects non-participants and malformed payloads on join and typing, while allowing valid room typing", async () => {
+    const alice = await createUserWithToken({
+      name: "Alice",
+      email: "alice-sock@example.com",
+      username: "alicesock",
+    });
+    const bob = await createUserWithToken({
+      name: "Bob",
+      email: "bob-sock@example.com",
+      username: "bobsock",
+    });
+    const mallory = await createUserWithToken({
+      name: "Mallory",
+      email: "mallory-sock@example.com",
+      username: "mallorysock",
+    });
+
+    const dm = await Conversation.create({
+      participants: [alice.user._id, bob.user._id],
+      isGroup: false,
+    });
+    const dmId = dm._id.toString();
+
+    const [aliceTab1, aliceTab2, bobClient, malloryClient] = await Promise.all([
+      connectClient(alice.accessToken),
+      connectClient(alice.accessToken),
+      connectClient(bob.accessToken),
+      connectClient(mallory.accessToken),
+    ]);
+
+    // Wait briefly so initial server registration finishes joining existing rooms
+    await new Promise((r) => setTimeout(r, 80));
+
+    // Malformed conversationId rejected
+    const invalidJoin = await emitWithAck(
+      malloryClient,
+      SocketEvent.CHAT_JOIN_CONVERSATION,
+      { conversationId: "not-an-object-id" },
+    );
+    expect(invalidJoin.ok).toBe(false);
+
+    // Non-participant rejected from joining DM room
+    const unauthorizedJoin = await emitWithAck(
+      malloryClient,
+      SocketEvent.CHAT_JOIN_CONVERSATION,
+      { conversationId: dmId },
+    );
+    expect(unauthorizedJoin.ok).toBe(false);
+
+    // Non-participant typing rejected (not in room)
+    const unauthorizedTyping = await emitWithAck(
+      malloryClient,
+      SocketEvent.CHAT_TYPING_START,
+      { conversationId: dmId },
+    );
+    expect(unauthorizedTyping.ok).toBe(false);
+
+    // Track typing events received by Bob and Mallory
+    const bobTypingEvents: Array<{
+      conversationId: string;
+      userId: string;
+      isTyping: boolean;
+    }> = [];
+    const malloryTypingEvents: unknown[] = [];
+
+    bobClient.on(SocketEvent.CHAT_TYPING, (payload) => {
+      bobTypingEvents.push(payload);
+    });
+    malloryClient.on(SocketEvent.CHAT_TYPING, (payload) => {
+      malloryTypingEvents.push(payload);
+    });
+
+    // Participant Alice starts typing on Tab 1
+    const joinAck = await emitWithAck(
+      aliceTab1,
+      SocketEvent.CHAT_JOIN_CONVERSATION,
+      { conversationId: dmId },
+    );
+    expect(joinAck.ok).toBe(true);
+
+    const startAck = await emitWithAck(aliceTab1, SocketEvent.CHAT_TYPING_START, {
+      conversationId: dmId,
+    });
+    expect(startAck.ok).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 80));
+    expect(malloryTypingEvents).toHaveLength(0);
+    expect(bobTypingEvents).toEqual([
+      {
+        conversationId: dmId,
+        userId: alice.user._id.toString(),
+        isTyping: true,
+      },
+    ]);
+
+    // Closing Alice's idle second tab must not cancel Tab 1's active typing state
+    aliceTab2.disconnect();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(bobTypingEvents).toHaveLength(1);
+
+    // Explicitly stopping typing emits isTyping: false cleanly
+    const stopAck = await emitWithAck(aliceTab1, SocketEvent.CHAT_TYPING_STOP, {
+      conversationId: dmId,
+    });
+    expect(stopAck.ok).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 80));
+    expect(bobTypingEvents).toHaveLength(2);
+    expect(bobTypingEvents[1]).toEqual({
+      conversationId: dmId,
+      userId: alice.user._id.toString(),
+      isTyping: false,
+    });
+  });
+});
