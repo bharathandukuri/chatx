@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   CardContent,
@@ -7,23 +9,37 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { FieldGroup } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
+import { useAppForm } from "@/components/form/hooks";
+import { useForgotPassword } from "@/api/hooks/auth";
+import { getAuthErrorMessage, useCooldown } from "@/lib/auth-feedback";
 import {
   forgotPasswordSchema,
   type ForgotPasswordSchemaType,
 } from "@/schema/auth.schema";
-import { useAppForm } from "@/components/form/hooks";
-import { Mail, Send } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  KeyRound,
+  Mail,
+  Send,
+} from "lucide-react";
 import { Link } from "react-router-dom";
-import { Spinner } from "@/components/ui/spinner";
-import { useForgotPassword } from "@/api/hooks/auth";
-import { toast } from "sonner";
 
 interface ForgotPasswordFormProps {
-  onSuccess: () => void;
+  onAnnouncement?: (message: string) => void;
 }
 
-export function ForgotPasswordForm({ onSuccess }: ForgotPasswordFormProps) {
+const GENERIC_FORGOT_CONFIRMATION =
+  "If an account matches that email address, we've sent a password reset link. Check your inbox and spam folder.";
+
+export function ForgotPasswordForm({ onAnnouncement }: ForgotPasswordFormProps) {
   const { mutateAsync: forgotPasswordAsync } = useForgotPassword();
+  const { secondsLeft, isCoolingDown, startCooldown } = useCooldown(60);
+
+  const [submitted, setSubmitted] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const form = useAppForm({
     defaultValues: { email: "" } satisfies ForgotPasswordSchemaType,
@@ -32,48 +48,103 @@ export function ForgotPasswordForm({ onSuccess }: ForgotPasswordFormProps) {
       onBlur: forgotPasswordSchema,
     },
     onSubmit: async ({ value }) => {
-      await forgotPasswordAsync(value, {
-        onSuccess: (data) => {
-          toast.success(data.message ?? "Reset link sent! Check your inbox.");
-          onSuccess();
-        },
-        onError: (error) => {
-          toast.error(error.response?.data?.message ?? "Failed to send reset link");
-        },
-      });
+      if (isCoolingDown) return;
+      setFormError(null);
+
+      try {
+        await forgotPasswordAsync({ email: value.email.trim() });
+        setSubmitted(true);
+        startCooldown(60);
+        onAnnouncement?.(GENERIC_FORGOT_CONFIRMATION);
+      } catch (error) {
+        const msg = getAuthErrorMessage(
+          error,
+          "Could not send password reset email right now."
+        );
+        setFormError(msg);
+        onAnnouncement?.(msg);
+      }
     },
   });
 
   return (
     <>
-      <CardHeader className="pb-4 text-center">
-        <CardTitle className="text-xl font-semibold">Forgot your password?</CardTitle>
-        <CardDescription>We&apos;ll send a reset link to your email</CardDescription>
+      <CardHeader className="space-y-2 pb-4 text-left">
+        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <KeyRound className="h-5 w-5" />
+        </div>
+        <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+          Forgot password?
+        </CardTitle>
+        <CardDescription>
+          Enter your email address and we&apos;ll send you a link to reset your password.
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">
+        {formError && (
+          <Alert variant="destructive" className="border-destructive/40 bg-destructive/5">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Unable to process request</AlertTitle>
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
+
+        {submitted && (
+          <Alert className="border-emerald-500/35 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <AlertTitle>Reset link requested</AlertTitle>
+            <AlertDescription className="text-emerald-900/85 dark:text-emerald-100/80">
+              {GENERIC_FORGOT_CONFIRMATION}
+            </AlertDescription>
+          </Alert>
+        )}
+
         <form.AppForm>
           <form
             onSubmit={(e) => {
               e.preventDefault();
               form.handleSubmit();
             }}
-            className="space-y-5"
+            className="space-y-4"
           >
             <FieldGroup>
               <form.AppField
                 name="email"
-                children={(field) => <field.Input label="Email" icon={Mail} placeholder="you@example.com" />}
+                children={(field) => (
+                  <field.Input
+                    label="Email"
+                    type="email"
+                    autoComplete="email"
+                    icon={Mail}
+                    placeholder="you@example.com"
+                  />
+                )}
               />
             </FieldGroup>
-            <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting]}>
-              {([canSubmit, isSubmitting]) => (
-                <Button size="lg" className="w-full shadow-md shadow-primary/20" disabled={!canSubmit || isSubmitting}>
+
+            <form.Subscribe
+              selector={(s) => [s.canSubmit, s.isSubmitting, s.values.email]}
+            >
+              {([canSubmit, isSubmitting, email]) => (
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="h-10 w-full rounded-xl shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+                  disabled={
+                    !email || !canSubmit || Boolean(isSubmitting) || isCoolingDown
+                  }
+                >
                   {isSubmitting ? (
-                    <Spinner />
+                    <>
+                      <Spinner className="h-4 w-4" /> Sending link…
+                    </>
+                  ) : isCoolingDown ? (
+                    `Send again in ${secondsLeft}s`
                   ) : (
                     <>
-                      <Send className="h-4 w-4" /> Send Reset Link
+                      <Send className="h-4 w-4" />{" "}
+                      {submitted ? "Send reset link again" : "Send reset link"}
                     </>
                   )}
                 </Button>
@@ -83,15 +154,13 @@ export function ForgotPasswordForm({ onSuccess }: ForgotPasswordFormProps) {
         </form.AppForm>
       </CardContent>
 
-      <CardFooter>
-        <p className="w-full text-center text-sm text-muted-foreground">
-          Remember your password?{" "}
-          <Link to="/auth/login">
-            <Button variant="link" className="h-auto p-0 text-sm font-medium text-primary">
-              Sign in
-            </Button>
-          </Link>
-        </p>
+      <CardFooter className="border-t border-border/50 pt-4">
+        <Link
+          to="/auth/login"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to sign in
+        </Link>
       </CardFooter>
     </>
   );

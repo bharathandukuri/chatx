@@ -71,7 +71,7 @@ export const resendVerificationFn = async (email: string) => {
 export type ForgotPasswordFnReturnType = ApiResponse;
 export const forgotPasswordFn = async (payload: ForgotPasswordSchemaType) => {
   const res = await api.post<ForgotPasswordFnReturnType>(
-    `/auth/forgot-password/${payload.email}`
+    `/auth/forgot-password/${encodeURIComponent(payload.email.trim())}`
   );
   return res.data;
 };
