@@ -1,0 +1,582 @@
+import mongoose from "mongoose";
+import jwt from "jsonwebtoken";
+import speakeasy from "speakeasy";
+import request from "supertest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import app from "@/app";
+import { env } from "@/config/env.config";
+import { User } from "@/models/user.model";
+import * as socketModule from "@/socket";
+import * as emailUtils from "@/utils/email";
+import { hashToken } from "@/utils/hash";
+import { analyzeIdentityMigration } from "../scripts/migrate-case-insensitive-identity";
+
+const TEST_MONGO_URI = "mongodb://127.0.0.1:27017/chatx-test";
+
+function extractCookieValue(setCookieHeaders: string[] | string | undefined, name: string): string | null {
+  if (!setCookieHeaders) return null;
+  const list = Array.isArray(setCookieHeaders) ? setCookieHeaders : [setCookieHeaders];
+  for (const raw of list) {
+    const match = raw.match(new RegExp(`(?:^|;)\\s*${name}=([^;]+)`));
+    if (match) return match[1];
+  }
+  return null;
+}
+
+function extractTokenFromEmailHtml(html: string, pathSegment: string): string {
+  const escaped = pathSegment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = html.match(new RegExp(`href="([^"]*${escaped}[^"]*)"`));
+  expect(match).not.toBeNull();
+  const token = new URL(match![1]).searchParams.get("token");
+  expect(token).toBeTruthy();
+  return token!;
+}
+
+async function createVerifiedUser(params: {
+  name?: string;
+  email: string;
+  password?: string;
+  username?: string;
+  dob?: Date;
+}) {
+  return await User.create({
+    name: params.name ?? "Test User",
+    email: params.email,
+    password: params.password ?? "Password123!",
+    username: params.username,
+    dob: params.dob ?? new Date("1995-01-01"),
+    isEmailVerified: true,
+  });
+}
+
+describe("Auth & session security integration", () => {
+  beforeAll(async () => {
+    if (mongoose.connection.readyState === 0) {
+      await mongoose.connect(TEST_MONGO_URI);
+    }
+    if (mongoose.connection.name !== "chatx-test") {
+      throw new Error(`Refusing to run destructive test cleanup on DB "${mongoose.connection.name}"`);
+    }
+    await User.syncIndexes();
+  });
+
+  beforeEach(async () => {
+    await User.deleteMany({});
+  });
+
+  afterEach(() => {
+    delete process.env.ENABLE_TEST_RATE_LIMIT;
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await User.deleteMany({});
+    await mongoose.disconnect();
+  });
+
+  it("sets Helmet headers and scopes refreshToken cookie to /api/auth or /auth with SameSite=Lax and Max-Age", async () => {
+    await createVerifiedUser({ email: "cookie-test@example.com" });
+
+    const apiLogin = await request(app).post("/api/auth/login").send({
+      email: "cookie-test@example.com",
+      password: "Password123!",
+    });
+    expect(apiLogin.status).toBe(200);
+    expect(apiLogin.headers["x-content-type-options"]).toBe("nosniff");
+    expect(apiLogin.headers["cross-origin-resource-policy"]).toBe("cross-origin");
+
+    const apiCookie = apiLogin.headers["set-cookie"]?.[0] ?? "";
+    expect(apiCookie).toContain("refreshToken=");
+    expect(apiCookie).toContain("HttpOnly");
+    expect(apiCookie).toContain("SameSite=Lax");
+    expect(apiCookie).toContain("Max-Age=");
+    expect(apiCookie).toContain("Path=/api/auth");
+
+    const rootLogin = await request(app).post("/auth/login").send({
+      email: "cookie-test@example.com",
+      password: "Password123!",
+    });
+    expect(rootLogin.status).toBe(200);
+    const rootCookie = rootLogin.headers["set-cookie"]?.[0] ?? "";
+    expect(rootCookie).toContain("Path=/auth");
+  });
+
+  it("handles parallel refresh requests via atomic rotation + 30s grace window, then revokes on reuse outside grace", async () => {
+    await createVerifiedUser({ email: "race@example.com" });
+    const emitSpy = vi.spyOn(socketModule, "emitToUser").mockImplementation(() => {});
+
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: "race@example.com",
+      password: "Password123!",
+    });
+    const cookie1 = extractCookieValue(loginRes.headers["set-cookie"], "refreshToken")!;
+    expect(cookie1).toBeTruthy();
+
+    // Parallel multi-tab refresh with the same initial token
+    const [r1, r2] = await Promise.all([
+      request(app)
+        .post("/api/auth/refresh")
+        .set("Cookie", `refreshToken=${cookie1}`),
+      request(app)
+        .post("/api/auth/refresh")
+        .set("Cookie", `refreshToken=${cookie1}`),
+    ]);
+
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect(r1.body.data.accessToken).toBeTruthy();
+    expect(r2.body.data.accessToken).toBeTruthy();
+
+    const rotatedCookies = [
+      extractCookieValue(r1.headers["set-cookie"], "refreshToken"),
+      extractCookieValue(r2.headers["set-cookie"], "refreshToken"),
+    ].filter((c): c is string => Boolean(c));
+
+    // Exactly one tab performed rotation and returned the new cookie
+    expect(rotatedCookies).toHaveLength(1);
+    const cookie2 = rotatedCookies[0];
+    expect(cookie2).not.toBe(cookie1);
+
+    const userAfterRace = await User.findOne({ email: "race@example.com" });
+    expect(userAfterRace?.sessions[0].isRevoked).toBe(false);
+    expect(userAfterRace?.sessions[0].token).toBe(hashToken(cookie2));
+    expect(userAfterRace?.sessions[0].previousToken).toBe(hashToken(cookie1));
+
+    // Rotate forward with cookie2 -> invalidates cookie1 grace slot and rotates to cookie3
+    const r3 = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", `refreshToken=${cookie2}`);
+    expect(r3.status).toBe(200);
+    const cookie3 = extractCookieValue(r3.headers["set-cookie"], "refreshToken")!;
+    expect(cookie3).not.toBe(cookie2);
+
+    // Reusing stolen/old cookie1 now triggers breach revocation
+    const reuseRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", `refreshToken=${cookie1}`);
+    expect(reuseRes.status).toBe(401);
+    expect(reuseRes.body.code).toBe("SECURITY_BREACH");
+    expect(emitSpy).toHaveBeenCalledWith(
+      userAfterRace!._id.toHexString(),
+      "session:revoked",
+      { sessionId: userAfterRace!.sessions[0]._id.toHexString() },
+    );
+
+    const userAfterBreach = await User.findOne({ email: "race@example.com" });
+    expect(userAfterBreach?.sessions[0].isRevoked).toBe(true);
+
+    // Even cookie3 is now rejected because the session is revoked
+    const revokedRes = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", `refreshToken=${cookie3}`);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.code).toBe("SESSION_EXPIRED");
+  });
+
+  it("verifies login password before revealing unverified status and normalizes case-insensitive identity", async () => {
+    const sentEmails: Array<{ to: string; html: string }> = [];
+    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (to, _sub, html) => {
+      sentEmails.push({ to, html });
+    });
+
+    const regRes = await request(app).post("/api/auth/register").send({
+      name: "Alice Smith",
+      email: "  Alice.Case@Example.COM ",
+      password: "Password123!",
+    });
+    expect(regRes.status).toBe(201);
+
+    const storedUser = await User.findOne({ email: "alice.case@example.com" });
+    expect(storedUser).not.toBeNull();
+    expect(storedUser!.email).toBe("alice.case@example.com");
+
+    // Wrong password for unverified user -> generic INVALID_CREDENTIALS
+    const badPwd = await request(app).post("/api/auth/login").send({
+      email: "ALICE.CASE@example.com",
+      password: "WrongPassword!",
+    });
+    expect(badPwd.status).toBe(401);
+    expect(badPwd.body.code).toBe("INVALID_CREDENTIALS");
+
+    // Correct password for unverified user -> EMAIL_NOT_VERIFIED
+    const unverifiedGoodPwd = await request(app).post("/api/auth/login").send({
+      email: "ALICE.CASE@example.com",
+      password: "Password123!",
+    });
+    expect(unverifiedGoodPwd.status).toBe(401);
+    expect(unverifiedGoodPwd.body.code).toBe("EMAIL_NOT_VERIFIED");
+
+    // Verify & complete profile with CoolAlice
+    const token = extractTokenFromEmailHtml(sentEmails[0].html, "/auth/verify-email");
+    const verifyRes = await request(app).get("/api/auth/verify-email").query({ token });
+    expect(verifyRes.status).toBe(200);
+
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: "ALICE.CASE@example.com",
+      password: "Password123!",
+    });
+    expect(loginRes.status).toBe(200);
+    const aliceToken = loginRes.body.data.accessToken as string;
+
+    const completeRes = await request(app)
+      .patch("/api/user/complete-profile")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .send({
+        name: "Alice Smith",
+        username: "CoolAlice",
+        dob: "1996-05-10",
+      });
+    expect(completeRes.status).toBe(200);
+
+    // Case-insensitive availability check reports taken
+    const availRes = await request(app)
+      .get("/api/user/check-username")
+      .set("Authorization", `Bearer ${aliceToken}`)
+      .query({ username: "coolalice" });
+    expect(availRes.status).toBe(200);
+    expect(availRes.body.data.available).toBe(false);
+
+    // Second user cannot claim "COOLALICE"
+    const bob = await createVerifiedUser({ email: "bob@example.com" });
+    const bobLogin = await request(app).post("/api/auth/login").send({
+      email: bob.email,
+      password: "Password123!",
+    });
+    const bobComplete = await request(app)
+      .patch("/api/user/complete-profile")
+      .set("Authorization", `Bearer ${bobLogin.body.data.accessToken}`)
+      .send({
+        name: "Bob",
+        username: "COOLALICE",
+        dob: "1994-03-01",
+      });
+    expect(bobComplete.status).toBe(409);
+    expect(bobComplete.body.code).toBe("USERNAME_TAKEN");
+
+    // Migration planner reports case-variant duplicates without scheduling auto-merge
+    const plan = await analyzeIdentityMigration(
+      [
+        { _id: new mongoose.Types.ObjectId(), email: "Dup@Example.com", username: "SameName" },
+        { _id: new mongoose.Types.ObjectId(), email: "dup@example.com", username: "samename" },
+        { _id: new mongoose.Types.ObjectId(), email: "  CleanUpper@Example.com ", username: " CleanUser " },
+      ],
+      [],
+    );
+    expect(plan.duplicateEmails).toHaveLength(1);
+    expect(plan.duplicateUsernames).toHaveLength(1);
+    expect(plan.safeEmailNormalizations).toHaveLength(1);
+    expect(plan.safeUsernameTrims).toHaveLength(1);
+  });
+
+  it("rolls back created user if verification email delivery fails during registration", async () => {
+    vi.spyOn(emailUtils, "sendEmail").mockRejectedValue(new Error("SMTP down"));
+
+    const res = await request(app).post("/api/auth/register").send({
+      name: "Rollback User",
+      email: "rollback@example.com",
+      password: "Password123!",
+    });
+
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe("EMAIL_SENDING_FAILED");
+    const exists = await User.findOne({ email: "rollback@example.com" });
+    expect(exists).toBeNull();
+  });
+
+  it("returns generic responses on forgot-password and resend-verification and hashes reset tokens", async () => {
+    const sentEmails: Array<{ to: string; html: string }> = [];
+    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (to, _sub, html) => {
+      sentEmails.push({ to, html });
+    });
+
+    // Unknown addresses still return 200 without leaking existence
+    const ghostResend = await request(app).get("/api/auth/resend-verification/nobody@example.com");
+    expect(ghostResend.status).toBe(200);
+    const ghostForgot = await request(app).post("/api/auth/forgot-password/nobody@example.com");
+    expect(ghostForgot.status).toBe(200);
+    expect(sentEmails).toHaveLength(0);
+
+    const user = await createVerifiedUser({ email: "reset@example.com" });
+    await request(app).post("/api/auth/login").send({
+      email: user.email,
+      password: "Password123!",
+    });
+
+    const emitSpy = vi.spyOn(socketModule, "emitToUser").mockImplementation(() => {});
+    const forgotRes = await request(app).post(`/api/auth/forgot-password/${user.email}`);
+    expect(forgotRes.status).toBe(200);
+    expect(sentEmails).toHaveLength(1);
+
+    const resetToken = extractTokenFromEmailHtml(sentEmails[0].html, "/auth/reset-password");
+    const dbUserBefore = await User.findById(user._id);
+    expect(dbUserBefore?.passwordResetToken).toBe(hashToken(resetToken));
+    expect(dbUserBefore?.passwordResetToken).not.toBe(resetToken);
+
+    const resetRes = await request(app).post("/api/auth/reset-password").send({
+      token: resetToken,
+      password: "NewPassword123!",
+    });
+    expect(resetRes.status).toBe(200);
+    expect(emitSpy).toHaveBeenCalledWith(
+      user._id.toHexString(),
+      "session:revoked",
+      expect.objectContaining({ sessionId: expect.any(String) }),
+    );
+
+    const dbUserAfter = await User.findById(user._id);
+    expect(dbUserAfter?.sessions).toHaveLength(0);
+
+    // Expired reset token returns VERIFICATION_TOKEN_EXPIRED
+    const expiredReset = jwt.sign(
+      { sub: user.email, type: "PASSWORD_RESET" },
+      env.VERIFICATION_TOKEN_SECRET,
+      { expiresIn: "-5s" },
+    );
+    const expiredResetRes = await request(app).post("/api/auth/reset-password").send({
+      token: expiredReset,
+      password: "AnotherPassword123!",
+    });
+    expect(expiredResetRes.status).toBe(400);
+    expect(expiredResetRes.body.code).toBe("VERIFICATION_TOKEN_EXPIRED");
+  });
+
+  it("enforces MFA email OTP 10m expiry, 5-attempt lockout, and TOTP time-step replay rejection", async () => {
+    const sentOtps: string[] = [];
+    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (_to, _sub, html) => {
+      const match = html.match(/class="otp-box">(\d{6})</);
+      if (match) sentOtps.push(match[1]);
+    });
+
+    const user = await createVerifiedUser({ email: "mfa@example.com" });
+    const secret = speakeasy.generateSecret({ length: 20 });
+    user.twoFactorEnabled = true;
+    user.twoFactorEmailEnabled = true;
+    user.twoFactorTotpEnabled = true;
+    user.twoFactorSecret = secret.base32;
+    await user.save();
+
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: user.email,
+      password: "Password123!",
+    });
+    const mfaToken = loginRes.body.data.mfaToken as string;
+    expect(mfaToken).toBeTruthy();
+
+    // Send OTP -> stored hashed with ~10m TTL
+    const otpRes = await request(app).post("/api/auth/2fa/send-otp").send({ mfaToken });
+    expect(otpRes.status).toBe(200);
+    expect(sentOtps).toHaveLength(1);
+
+    const userWithOtp = await User.findById(user._id);
+    const realOtp = sentOtps[0];
+    expect(userWithOtp?.twoFactorEmailOtp).toBe(hashToken(realOtp));
+    expect(userWithOtp?.twoFactorEmailOtpExpiry).toBeDefined();
+    const ttlMs = userWithOtp!.twoFactorEmailOtpExpiry!.getTime() - Date.now();
+    expect(ttlMs).toBeGreaterThan(9 * 60 * 1000);
+    expect(ttlMs).toBeLessThanOrEqual(10 * 60 * 1000 + 2000);
+
+    // 4 wrong attempts return TWO_FA_INVALID_CODE; 5th clears OTP and forces new request
+    for (let i = 1; i <= 4; i++) {
+      const wrong = await request(app)
+        .post("/api/auth/2fa/verify-login")
+        .send({ mfaToken, code: "000000", method: "email" });
+      expect(wrong.status).toBe(400);
+      expect(wrong.body.code).toBe("TWO_FA_INVALID_CODE");
+    }
+
+    const fifth = await request(app)
+      .post("/api/auth/2fa/verify-login")
+      .send({ mfaToken, code: "000000", method: "email" });
+    expect(fifth.status).toBe(400);
+    expect(fifth.body.code).toBe("TWO_FA_CODE_EXPIRED");
+
+    // Even valid OTP no longer works after lockout
+    const lockedAttempt = await request(app)
+      .post("/api/auth/2fa/verify-login")
+      .send({ mfaToken, code: realOtp, method: "email" });
+    expect(lockedAttempt.status).toBe(400);
+
+    // TOTP succeeds once, then immediate replay of same code is rejected
+    const totpCode = speakeasy.totp({
+      secret: secret.base32,
+      encoding: "base32",
+    });
+    const firstTotp = await request(app)
+      .post("/api/auth/2fa/verify-login")
+      .send({ mfaToken, code: totpCode, method: "totp" });
+    expect(firstTotp.status).toBe(200);
+
+    const replayTotp = await request(app)
+      .post("/api/auth/2fa/verify-login")
+      .send({ mfaToken, code: totpCode, method: "totp" });
+    expect(replayTotp.status).toBe(400);
+    expect(replayTotp.body.code).toBe("TWO_FA_INVALID_CODE");
+  });
+
+  it("enforces email-change expiry, HTML escaping, and conflict re-check", async () => {
+    const sentEmails: Array<{ to: string; html: string }> = [];
+    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (to, _sub, html) => {
+      sentEmails.push({ to, html });
+    });
+
+    const user = await createVerifiedUser({
+      name: "<script>alert(1)</script>",
+      email: "owner@example.com",
+    });
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: user.email,
+      password: "Password123!",
+    });
+    const accessToken = loginRes.body.data.accessToken as string;
+
+    const changeRes = await request(app)
+      .patch("/api/user/change-email")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .send({
+        newEmail: "claimed@example.com",
+        currentPassword: "Password123!",
+      });
+    expect(changeRes.status).toBe(200);
+    expect(sentEmails[0].html).not.toContain("<script>");
+    expect(sentEmails[0].html).toContain("&lt;script&gt;");
+
+    const changeToken = extractTokenFromEmailHtml(sentEmails[0].html, "/auth/verify-email-change");
+
+    // Another user takes claimed@example.com before link is clicked
+    await createVerifiedUser({ email: "claimed@example.com" });
+    const conflictVerify = await request(app)
+      .get("/api/auth/verify-email-change")
+      .query({ token: changeToken });
+    expect(conflictVerify.status).toBe(409);
+    expect(conflictVerify.body.code).toBe("EMAIL_ALREADY_EXISTS");
+
+    // Expired pendingEmailVerificationExpiry rejects
+    await User.deleteOne({ email: "claimed@example.com" });
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { pendingEmailVerificationExpiry: new Date(Date.now() - 1000) } },
+    );
+    const expiredVerify = await request(app)
+      .get("/api/auth/verify-email-change")
+      .query({ token: changeToken });
+    expect(expiredVerify.status).toBe(400);
+    expect(expiredVerify.body.code).toBe("VERIFICATION_TOKEN_EXPIRED");
+  });
+
+  it("prunes stale sessions, evicts oldest active over cap, revokes others, and handles logout-all", async () => {
+    const user = await createVerifiedUser({ email: "sessions@example.com" });
+    const expiredId = new mongoose.Types.ObjectId();
+    const revokedId = new mongoose.Types.ObjectId();
+
+    user.sessions.push({
+      _id: expiredId,
+      token: hashToken("expired-tok"),
+      expiresAt: new Date(Date.now() - 10_000),
+      isRevoked: false,
+    } as never);
+    user.sessions.push({
+      _id: revokedId,
+      token: hashToken("revoked-tok"),
+      expiresAt: new Date(Date.now() + 60_000),
+      isRevoked: true,
+    } as never);
+    await user.save();
+
+    const emitSpy = vi.spyOn(socketModule, "emitToUser").mockImplementation(() => {});
+
+    // Create 5 active sessions -> 6th login evicts the oldest active
+    const tokens: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const login = await request(app).post("/api/auth/login").send({
+        email: user.email,
+        password: "Password123!",
+      });
+      expect(login.status).toBe(200);
+      tokens.push(login.body.data.accessToken);
+    }
+
+    const updatedAfter6 = await User.findById(user._id);
+    expect(updatedAfter6?.sessions).toHaveLength(5);
+    expect(updatedAfter6?.sessions.id(expiredId)).toBeNull();
+    expect(updatedAfter6?.sessions.id(revokedId)).toBeNull();
+    expect(emitSpy).toHaveBeenCalledTimes(1);
+
+    // Revoke other sessions while preserving the newest one
+    const newestToken = tokens[tokens.length - 1];
+    const revokeOthers = await request(app)
+      .post("/api/session/revoke-others")
+      .set("Authorization", `Bearer ${newestToken}`);
+    expect(revokeOthers.status).toBe(200);
+    expect(revokeOthers.body.data.revokedCount).toBe(4);
+
+    // Password change still works with current session and revokes any others
+    const sixthLogin = await request(app).post("/api/auth/login").send({
+      email: user.email,
+      password: "Password123!",
+    });
+    const extraToken = sixthLogin.body.data.accessToken as string;
+    const changePwdRes = await request(app)
+      .patch("/api/user/change-password")
+      .set("Authorization", `Bearer ${extraToken}`)
+      .send({
+        currentPassword: "Password123!",
+        newPassword: "ChangedPwd123!",
+      });
+    expect(changePwdRes.status).toBe(200);
+
+    // Oldest surviving session from newestToken was revoked by changePassword
+    const meWithOldToken = await request(app)
+      .get("/api/user/me")
+      .set("Authorization", `Bearer ${newestToken}`);
+    expect(meWithOldToken.status).toBe(401);
+
+    // Logout-all revokes the remaining active session & clears cookie
+    const logoutAllRes = await request(app)
+      .post("/api/auth/logout-all")
+      .set("Authorization", `Bearer ${extraToken}`);
+    expect(logoutAllRes.status).toBe(200);
+    const clearedCookie = logoutAllRes.headers["set-cookie"]?.[0] ?? "";
+    expect(clearedCookie).toContain("refreshToken=;");
+
+    const meAfterLogoutAll = await request(app)
+      .get("/api/user/me")
+      .set("Authorization", `Bearer ${extraToken}`);
+    expect(meAfterLogoutAll.status).toBe(401);
+  });
+
+  it("rate limits excessive auth requests when enabled", async () => {
+    process.env.ENABLE_TEST_RATE_LIMIT = "true";
+
+    let got429 = false;
+    for (let i = 0; i < 12; i++) {
+      const res = await request(app).post("/api/auth/login").send({
+        email: "missing@example.com",
+        password: "Password123!",
+      });
+      if (res.status === 429) {
+        got429 = true;
+        expect(res.body.code).toBe("TOO_MANY_REQUESTS");
+        break;
+      }
+    }
+    expect(got429).toBe(true);
+  });
+
+  it("rejects oversized JSON payloads over 1mb", async () => {
+    const oversized = "x".repeat(1.1 * 1024 * 1024);
+    const res = await request(app)
+      .post("/api/auth/login")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ email: "a@b.com", password: oversized }));
+    expect(res.status).toBe(413);
+  });
+});
