@@ -8,6 +8,16 @@ ChatX is designed to deploy on a **single AWS EC2 instance** serving both the Re
 - The `accessToken` is kept strictly **in memory** inside the SPA (never stored in `localStorage` or `document.cookie`), and restored on page load via `POST /api/auth/refresh`.
 - Serving the frontend (`/`), REST API (`/api/`), WebSockets (`/socket.io/`), and local media (`/uploads/`) under the **same origin** eliminates third-party cookie blocking in modern browsers (`SameSite=Lax` works everywhere without `SameSite=None` or cross-site preflight overhead).
 
+## Local Setup
+
+1. Copy `client/.env.example` to `client/.env`:
+   ```bash
+   cp client/.env.example client/.env
+   ```
+2. Keep `VITE_BACKEND_URL=/api` in `client/.env` (and set `VITE_PROXY_TARGET` to match your backend `PORT`, defaulting to `http://localhost:8000`).
+3. Restart the Vite dev server (`npm run dev` in `client/`) after changing `client/.env` so Vite picks up the updated environment variables.
+4. Run the backend with `BASE_PATH=/api` set in `backend/.env` (so Express mounts API routes under `/api` and refresh cookies scope cleanly to `Path=/api/auth`).
+
 ## Development Setup (Matches Production)
 
 - In `client/.env`:
