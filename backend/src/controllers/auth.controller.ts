@@ -15,7 +15,7 @@ import {
     verifyEmail,
     verifyEmailChange,
     verifyMfaLogin,
-} from "@/services/auth.service";
+} from "@/services/auth";
 
 export const registerHandler = asyncHandler(async (req, res) => {
     const {name, email, password} = req.validated?.body ?? req.body;
