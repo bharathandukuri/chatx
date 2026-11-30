@@ -70,8 +70,8 @@ const messageSchema = new Schema<MessageDocument>(
   { timestamps: true },
 );
 
-// Compound index for extremely fast retrieval and pagination of messages in a conversation
-messageSchema.index({ conversationId: 1, createdAt: -1 });
+// Compound index for message pagination (excluding deleted) and unread aggregation
+messageSchema.index({ conversationId: 1, isDeleted: 1, createdAt: -1 });
 
 export const Message = mongoose.model<MessageDocument>(
   "Message",

@@ -160,6 +160,8 @@ userSchema.index(
     {username: 1},
     {unique: true, sparse: true, collation: {locale: "en", strength: 2}},
 );
+userSchema.index({blockedUsers: 1});
+userSchema.index({isOnline: 1});
 
 function isHashedDigest(value: string): boolean {
     return value.startsWith("$2") || /^[a-f0-9]{64}$/i.test(value);

@@ -141,6 +141,24 @@ npx ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity
 
 **Rollback note**: To restore the pre-migration emails, usernames, and legacy indexes after running `--apply`, restore from the `mongodump` archive with `mongorestore --uri="$MONGO_URI" --drop <backup-dir>`.
 
+## Database Indexes & `autoIndex`
+
+- Indexes for `User`, `Conversation`, `Message`, and `Report` are declared on their Mongoose schemas.
+- In [database.config.ts](backend/src/config/database.config.ts), Mongoose `autoIndex` is **enabled** in `development`/`test` and **disabled** (`autoIndex: false`) when `NODE_ENV=production` so application startup never triggers surprise index builds or collection locks.
+- Before modifying indexes in production, always take a full backup first:
+  ```bash
+  mongodump --uri="$MONGO_URI" --out="/var/backups/chatx-pre-index-sync-$(date +%Y%m%d%H%M%S)"
+  ```
+- Inspect pending index creations and drops with a dry run (default behavior):
+  ```bash
+  cd backend
+  npm run db:sync-indexes -- --dry-run
+  ```
+- Apply the planned index changes once verified:
+  ```bash
+  npm run db:sync-indexes -- --apply
+  ```
+
 ## Before Public Launch
 
 - **Enable Redis-backed rate limiting**: Auth routes already include `express-rate-limit` middleware gated behind `RATE_LIMIT_ENABLED=false`. Before opening ChatX to public traffic, provision Redis, wire a Redis store for `express-rate-limit` (keeping nginx proxy headers trusted via `trust proxy`), and set `RATE_LIMIT_ENABLED=true`.

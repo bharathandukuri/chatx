@@ -21,6 +21,7 @@ import { Conversation } from "@/models/conversation.model";
 import { Message } from "@/models/message.model";
 import { User } from "@/models/user.model";
 import { getMyConversations } from "@/services/conversation.service";
+import { planAndSyncIndexes } from "../scripts/sync-indexes";
 
 async function createTestUser(name: string, email: string, username: string) {
   return User.create({
@@ -252,5 +253,63 @@ describe("Query performance and unread aggregation", () => {
     expect(byId.get(conv3._id.toString())).toBe(0);
     expect(byId.get(conversations[4]._id.toString())).toBe(0);
     expect(byId.get(conv5._id.toString())).toBe(2);
+  });
+
+  it("declares expected schema indexes and syncs/drops legacy indexes safely via dry-run and apply", async () => {
+    const convIndexes = Conversation.schema.indexes().map(([spec]) => spec);
+    expect(convIndexes).toEqual(
+      expect.arrayContaining([
+        { participants: 1, updatedAt: -1 },
+        { isGroup: 1, participants: 1 },
+      ]),
+    );
+
+    const msgIndexes = Message.schema.indexes().map(([spec]) => spec);
+    expect(msgIndexes).toEqual(
+      expect.arrayContaining([
+        { conversationId: 1, isDeleted: 1, createdAt: -1 },
+      ]),
+    );
+    expect(msgIndexes).not.toContainEqual({ conversationId: 1, createdAt: -1 });
+
+    const userIndexes = User.schema.indexes().map(([spec]) => spec);
+    expect(userIndexes).toEqual(
+      expect.arrayContaining([
+        { blockedUsers: 1 },
+        { isOnline: 1 },
+      ]),
+    );
+
+    // Reset Message indexes to legacy state to verify dry-run reports both toDrop and toCreate
+    await User.syncIndexes();
+    await Conversation.syncIndexes();
+    await Message.collection.dropIndexes();
+    await Message.collection.createIndex({ conversationId: 1, createdAt: -1 });
+
+    const dryRun = await planAndSyncIndexes({ apply: false });
+    expect(dryRun.applied).toBe(false);
+    const msgDryPlan = dryRun.models.find((m) => m.modelName === "Message");
+    expect(msgDryPlan?.toDrop).toContain("conversationId_1_createdAt_-1");
+    expect(msgDryPlan?.toCreate).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ conversationId: 1, isDeleted: 1, createdAt: -1 }),
+      ]),
+    );
+
+    // Dry run must NOT have dropped legacy index
+    const rawBefore = await Message.collection.indexes();
+    expect(rawBefore.some((i) => i.name === "conversationId_1_createdAt_-1")).toBe(
+      true,
+    );
+
+    const applyRun = await planAndSyncIndexes({ apply: true });
+    expect(applyRun.applied).toBe(true);
+    const rawAfter = await Message.collection.indexes();
+    expect(rawAfter.some((i) => i.name === "conversationId_1_createdAt_-1")).toBe(
+      false,
+    );
+    expect(
+      rawAfter.some((i) => i.name === "conversationId_1_isDeleted_1_createdAt_-1"),
+    ).toBe(true);
   });
 });

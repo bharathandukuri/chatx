@@ -60,6 +60,9 @@ const conversationSchema = new Schema<ConversationDocument>(
   { timestamps: true },
 );
 
+conversationSchema.index({ participants: 1, updatedAt: -1 });
+conversationSchema.index({ isGroup: 1, participants: 1 });
+
 export const Conversation = mongoose.model<ConversationDocument>(
   "Conversation",
   conversationSchema,
