@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Login from "@/pages/auth/login";
 import Register from "@/pages/auth/register";
 import VerifyEmail from "@/pages/auth/verify-email";
@@ -15,6 +15,11 @@ import SettingsAccountPage from "@/pages/settings/account";
 import SettingsAppearancePage from "@/pages/settings/appearance";
 import SettingsPrivacySecurityPage from "@/pages/settings/security";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+
+function LegacyVerifyEmailRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/auth/verify-email", search }} replace />;
+}
 
 export function App() {
   return (
@@ -47,6 +52,7 @@ export function App() {
         </Route>
       </Route>
 
+      <Route path="/verify-email" element={<LegacyVerifyEmailRedirect />} />
       <Route path="*" element={<Navigate to="/auth/login" replace />} />
     </Routes>
   );

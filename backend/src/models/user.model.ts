@@ -1,4 +1,9 @@
-import {compareValue, hashValue} from "@/utils/hash";
+import {
+    compareHashedToken,
+    compareValue,
+    hashToken,
+    hashValue,
+} from "@/utils/hash";
 import mongoose, {Document, Schema} from "mongoose";
 import {fileSchema, FileSubDocument} from "@/models/file.model";
 
@@ -147,7 +152,7 @@ userSchema.pre("save", async function (this: UserDocument) {
         this.isModified("lastEmailVerificationToken") &&
         this.lastEmailVerificationToken
     ) {
-        this.lastEmailVerificationToken = await hashValue(
+        this.lastEmailVerificationToken = hashToken(
             this.lastEmailVerificationToken,
         );
     }
@@ -195,7 +200,11 @@ userSchema.methods.comparePassword = async function (
 userSchema.methods.compareEmailVerificationToken = async function (
     token: string,
 ) {
-    return await compareValue(token, this.lastEmailVerificationToken || "");
+    const stored = this.lastEmailVerificationToken || "";
+    if (stored.startsWith("$2")) {
+        return await compareValue(token, stored);
+    }
+    return compareHashedToken(token, stored);
 };
 
 userSchema.methods.comparePendingEmailVerificationToken = async function (

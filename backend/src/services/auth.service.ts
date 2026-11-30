@@ -11,11 +11,20 @@ import {isExpired, parseDate} from "@/utils/date-time";
 import {sendEmail} from "@/utils/email";
 import {compareValue} from "@/utils/hash";
 import {generateAccessToken, generateJWT, generateRefreshToken, verifyJWT, verifyRefreshToken,} from "@/utils/jwt";
-import {generateVerificationToken, getVerificationTokenPayload,} from "@/utils/verificationToken";
+import {
+    generateVerificationToken,
+    getVerificationTokenPayload,
+    VerificationTokenTypes,
+    verifyVerificationToken,
+} from "@/utils/verificationToken";
 import speakeasy from "speakeasy";
 import crypto from "crypto";
 import {LoginSchemaType, MfaLoginSchemaType, RegisterSchemaType, ResetPasswordSchemaType} from "@/schema/auth.schema";
 import {RequestInfo} from "@/@types/global";
+
+function buildEmailVerificationLink(token: string): string {
+    return `${env.FRONTEND_URL}/auth/verify-email?token=${encodeURIComponent(token)}`;
+}
 
 export async function registerUser(data: RegisterSchemaType) {
     const {name, email, password} = data;
@@ -29,7 +38,7 @@ export async function registerUser(data: RegisterSchemaType) {
         email,
         "EMAIL_VERIFICATION",
     );
-    const verificationLink = `${env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+    const verificationLink = buildEmailVerificationLink(verificationToken);
 
     const newUser = await User.create({
         name,
@@ -47,34 +56,36 @@ export async function registerUser(data: RegisterSchemaType) {
     return newUser;
 }
 
-export async function verifyEmail(token: string) {
-    const payload = getVerificationTokenPayload(token);
+export async function verifyEmail(
+    token: string,
+): Promise<{ alreadyVerified: boolean }> {
+    const verification = verifyVerificationToken(
+        token,
+        VerificationTokenTypes.EMAIL_VERIFICATION,
+    );
 
-    if (!payload) {
+    if (verification.status === "invalid") {
         throw new BadRequestError(
             "Invalid or missing token",
             "INVALID_VERIFICATION_TOKEN",
         );
     }
 
-    if (isExpired(new Date(payload.exp! * 1000))) {
+    if (verification.status === "expired") {
         throw new BadRequestError(
-            "Verification token has expired",
+            "Verification link has expired. Please request a new one.",
             "VERIFICATION_TOKEN_EXPIRED",
         );
     }
 
-    const user = await User.findOne({email: payload.sub});
+    const user = await User.findOne({email: verification.payload.sub});
 
     if (!user) {
         throw new BadRequestError("User not found", "USER_NOT_FOUND");
     }
 
     if (user.isEmailVerified) {
-        throw new BadRequestError(
-            "Email is already verified",
-            "EMAIL_ALREADY_VERIFIED",
-        );
+        return {alreadyVerified: true};
     }
 
     if (!(await user.compareEmailVerificationToken(token))) {
@@ -87,6 +98,8 @@ export async function verifyEmail(token: string) {
     user.isEmailVerified = true;
     user.lastEmailVerificationToken = undefined;
     await user.save();
+
+    return {alreadyVerified: false};
 }
 
 export async function resendVerification(email: string): Promise<void> {
@@ -107,7 +120,7 @@ export async function resendVerification(email: string): Promise<void> {
         email,
         "EMAIL_VERIFICATION",
     );
-    const verificationLink = `${env.FRONTEND_URL}/auth/verify-email?token=${verificationToken}`;
+    const verificationLink = buildEmailVerificationLink(verificationToken);
 
     user.lastEmailVerificationToken = verificationToken;
     await user.save();

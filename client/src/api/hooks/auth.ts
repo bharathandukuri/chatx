@@ -65,15 +65,14 @@ export const useRefresh = () => {
   })
 }
 
-export const useVerifyEmail = (token: string) => {
-  return useQuery<VerifyEmailFnReturnType, AxiosError<VerifyEmailFnReturnType>>(
-    {
-      queryKey: ["verify-email", token],
-      queryFn: () => verifyEmailFn(token),
-      enabled: !!token,
-      retry: false,
-    }
-  )
+export const useVerifyEmail = () => {
+  return useMutation<
+    VerifyEmailFnReturnType,
+    AxiosError<VerifyEmailFnReturnType>,
+    string
+  >({
+    mutationFn: verifyEmailFn,
+  })
 }
 
 export const useResendVerification = () => {

@@ -37,8 +37,15 @@ export const registerHandler = asyncHandler(async (req, res) => {
 
 export const verifyEmailHandler = asyncHandler(async (req, res) => {
     const {token} = verifyEmailSchema.parse(req.query);
-    await verifyEmail(token);
-    successResponse(res, HTTP_STATUS.OK, "Email verified successfully");
+    const result = await verifyEmail(token);
+    successResponse(
+        res,
+        HTTP_STATUS.OK,
+        result.alreadyVerified
+            ? "Email is already verified"
+            : "Email verified successfully",
+        result,
+    );
 });
 
 export const resendVerificationHandler = asyncHandler(async (req, res) => {

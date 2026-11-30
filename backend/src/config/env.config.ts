@@ -4,7 +4,7 @@ import { getEnv } from "@/utils/get-env";
 export const env = {
   PORT: getEnv("PORT", "5000"),
   NODE_ENV: getEnv("NODE_ENV", "development"),
-  FRONTEND_URL: getEnv("FRONTEND_URL", "http://localhost:5173"),
+  FRONTEND_URL: getEnv("FRONTEND_URL", "http://localhost:5173").replace(/\/+$/, ""),
   BASE_PATH: getEnv("BASE_PATH", "/api"),
 
   MONGO_URI: getEnv("MONGO_URI"),
