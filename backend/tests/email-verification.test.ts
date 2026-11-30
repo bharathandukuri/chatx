@@ -145,7 +145,7 @@ describe("Email verification flow", () => {
   it("registers, emails /auth/verify-email link, verifies without session, handles reuse, and allows login", async () => {
     const { users, sentEmails } = setupInMemoryAuthMocks();
 
-    const registerRes = await request(app).post("/auth/register").send({
+    const registerRes = await request(app).post("/api/auth/register").send({
       name: "Alice Example",
       email: "alice@example.com",
       password: "Password123!",
@@ -163,7 +163,7 @@ describe("Email verification flow", () => {
     expect(token).toBeTruthy();
 
     // Unverified login fails clearly
-    const blockedLogin = await request(app).post("/auth/login").send({
+    const blockedLogin = await request(app).post("/api/auth/login").send({
       email: "alice@example.com",
       password: "Password123!",
     });
@@ -172,7 +172,7 @@ describe("Email verification flow", () => {
 
     // Verify without any session / Authorization header
     const verifyRes = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token });
     expect(verifyRes.status).toBe(200);
     expect(verifyRes.body.data).toEqual({ alreadyVerified: false });
@@ -181,14 +181,14 @@ describe("Email verification flow", () => {
 
     // Already-used token returns friendly success
     const repeatVerifyRes = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token });
     expect(repeatVerifyRes.status).toBe(200);
     expect(repeatVerifyRes.body.message).toBe("Email is already verified");
     expect(repeatVerifyRes.body.data).toEqual({ alreadyVerified: true });
 
     // Login succeeds after verification
-    const loginRes = await request(app).post("/auth/login").send({
+    const loginRes = await request(app).post("/api/auth/login").send({
       email: "alice@example.com",
       password: "Password123!",
     });
@@ -207,7 +207,7 @@ describe("Email verification flow", () => {
     );
 
     const res = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token: expiredToken });
 
     expect(res.status).toBe(400);
@@ -218,7 +218,7 @@ describe("Email verification flow", () => {
     setupInMemoryAuthMocks();
 
     const malformedRes = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token: "not-a-jwt" });
     expect(malformedRes.status).toBe(400);
     expect(malformedRes.body.code).toBe("INVALID_VERIFICATION_TOKEN");
@@ -229,7 +229,7 @@ describe("Email verification flow", () => {
       { expiresIn: "1h" },
     );
     const forgedRes = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token: wrongSecretToken });
     expect(forgedRes.status).toBe(400);
     expect(forgedRes.body.code).toBe("INVALID_VERIFICATION_TOKEN");
@@ -240,7 +240,7 @@ describe("Email verification flow", () => {
       { expiresIn: "1h" },
     );
     const wrongTypeRes = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token: resetToken });
     expect(wrongTypeRes.status).toBe(400);
     expect(wrongTypeRes.body.code).toBe("INVALID_VERIFICATION_TOKEN");
@@ -250,7 +250,7 @@ describe("Email verification flow", () => {
     const longEmail = "very.long.email.address.exceeding.bcrypt.limit@example.com";
     const { sentEmails } = setupInMemoryAuthMocks();
 
-    await request(app).post("/auth/register").send({
+    await request(app).post("/api/auth/register").send({
       name: "Bob Longemail",
       email: longEmail,
       password: "Password123!",
@@ -263,7 +263,7 @@ describe("Email verification flow", () => {
     await new Promise((r) => setTimeout(r, 1100));
 
     const resendRes = await request(app).get(
-      `/auth/resend-verification/${encodeURIComponent(longEmail)}`,
+      `/api/auth/resend-verification/${encodeURIComponent(longEmail)}`,
     );
     expect(resendRes.status).toBe(200);
     expect(sentEmails).toHaveLength(2);
@@ -275,14 +275,14 @@ describe("Email verification flow", () => {
 
     // Old token must fail full-length hash comparison
     const oldAttempt = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token: firstToken });
     expect(oldAttempt.status).toBe(400);
     expect(oldAttempt.body.code).toBe("INVALID_VERIFICATION_TOKEN");
 
     // New token succeeds
     const newAttempt = await request(app)
-      .get("/auth/verify-email")
+      .get("/api/auth/verify-email")
       .query({ token: secondToken });
     expect(newAttempt.status).toBe(200);
     expect(newAttempt.body.data).toEqual({ alreadyVerified: false });

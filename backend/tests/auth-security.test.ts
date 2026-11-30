@@ -83,10 +83,19 @@ describe("Auth & session security integration", () => {
     await mongoose.disconnect();
   });
 
-  it("sets Helmet headers and scopes refreshToken cookie to /api/auth or /auth with SameSite=Lax and Max-Age", async () => {
+  it("mounts API strictly under /api, scopes refreshToken cookie to /api/auth, and supports supertest agent refresh on the same path", async () => {
     await createVerifiedUser({ email: "cookie-test@example.com" });
 
-    const apiLogin = await request(app).post("/api/auth/login").send({
+    // Unprefixed root API path is no longer mounted
+    const legacyRootLogin = await request(app).post("/auth/login").send({
+      email: "cookie-test@example.com",
+      password: "Password123!",
+    });
+    expect(legacyRootLogin.status).toBe(404);
+
+    // Supertest agent persists cookies strictly matching Path=/api/auth
+    const agent = request.agent(app);
+    const apiLogin = await agent.post("/api/auth/login").send({
       email: "cookie-test@example.com",
       password: "Password123!",
     });
@@ -101,13 +110,10 @@ describe("Auth & session security integration", () => {
     expect(apiCookie).toContain("Max-Age=");
     expect(apiCookie).toContain("Path=/api/auth");
 
-    const rootLogin = await request(app).post("/auth/login").send({
-      email: "cookie-test@example.com",
-      password: "Password123!",
-    });
-    expect(rootLogin.status).toBe(200);
-    const rootCookie = rootLogin.headers["set-cookie"]?.[0] ?? "";
-    expect(rootCookie).toContain("Path=/auth");
+    // Cookie automatically applies on /api/auth/refresh
+    const refreshRes = await agent.post("/api/auth/refresh");
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.data.accessToken).toBeTruthy();
   });
 
   it("handles parallel refresh requests via atomic rotation + 30s grace window, then revokes on reuse outside grace", async () => {

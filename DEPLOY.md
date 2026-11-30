@@ -16,7 +16,7 @@ ChatX is designed to deploy on a **single AWS EC2 instance** serving both the Re
   VITE_PROXY_TARGET=http://localhost:8000
   ```
 - Vite's dev server proxies `/api`, `/socket.io` (`ws: true`), and `/uploads` to `http://localhost:8000`, mirroring nginx single-origin routing.
-- `backend` mounts all routes under both `${BASE_PATH}` (`/api`) and `/` (for direct health checks/tests). When proxying `/api` to Express, **keep the `/api` prefix intact** so `req.baseUrl` is `/api/auth` and the refresh cookie `Path=/api/auth` matches.
+- `backend` mounts all API routes strictly under `${BASE_PATH}` (`/api`), along with `/health` and `/uploads`. When proxying `/api` to Express, **keep the `/api` prefix intact** so `Path=/api/auth` matches both login and refresh cookies.
 
 ## Production Environment Variables
 

@@ -27,22 +27,22 @@ app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
 
 app.use(requestInfo);
 
-const apiRouter = Router();
-apiRouter.get("/health", (req, res) => {
+const normalizedBasePath = env.BASE_PATH.replace(/\/+$/, "") || "/api";
+
+app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok", requestInfo: req.requestInfo });
 });
+
+app.use("/uploads", uploadRoutes);
+
+const apiRouter = Router();
 apiRouter.use("/auth", authRoutes);
 apiRouter.use("/user", userRoutes);
 apiRouter.use("/conversation", conversationRoutes);
 apiRouter.use("/messages", messageRoutes);
 apiRouter.use("/session", sessionRoutes);
-apiRouter.use("/uploads", uploadRoutes);
 
-const normalizedBasePath = env.BASE_PATH.replace(/\/+$/, "");
-if (normalizedBasePath && normalizedBasePath !== "/") {
-  app.use(normalizedBasePath, apiRouter);
-}
-app.use(apiRouter);
+app.use(normalizedBasePath, apiRouter);
 
 app.use(errorHandler);
 

@@ -1,43 +1,36 @@
-import type { CookieOptions, Request, Response } from "express";
+import type { CookieOptions, Response } from "express";
 import { env } from "@/config/env.config";
 import { parseTime } from "@/utils/date-time";
 
 export const REFRESH_COOKIE_NAME = "refreshToken";
 
 /**
- * Scope the refresh cookie strictly to the mounted auth prefix
- * (`/api/auth` behind the API base path/proxy, or `/auth` on direct calls).
+ * Scope the refresh cookie strictly to the configured API auth prefix (`/api/auth`).
  */
-export function getRefreshCookiePath(req: Request): string {
+export function getRefreshCookiePath(): string {
   const basePath = env.BASE_PATH.replace(/\/+$/, "");
-  if (
-    basePath &&
-    (req.baseUrl === basePath || req.baseUrl.startsWith(`${basePath}/`))
-  ) {
-    return `${basePath}/auth`;
-  }
-  return "/auth";
+  return basePath ? `${basePath}/auth` : "/api/auth";
 }
 
-export function getRefreshCookieOptions(req: Request): CookieOptions {
+export function getRefreshCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
     secure: env.NODE_ENV === "production",
     sameSite: "lax",
-    path: getRefreshCookiePath(req),
+    path: getRefreshCookiePath(),
     maxAge: parseTime(env.JWT.REFRESH_TOKEN_EXPIRES_IN),
   };
 }
 
 export function setRefreshCookie(
-  req: Request,
+  _req: unknown,
   res: Response,
   refreshToken: string,
 ): void {
-  res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions(req));
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions());
 }
 
-export function clearRefreshCookie(req: Request, res: Response): void {
-  const { maxAge: _maxAge, ...clearOptions } = getRefreshCookieOptions(req);
+export function clearRefreshCookie(_req: unknown, res: Response): void {
+  const { maxAge: _maxAge, ...clearOptions } = getRefreshCookieOptions();
   res.clearCookie(REFRESH_COOKIE_NAME, clearOptions);
 }

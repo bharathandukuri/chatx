@@ -147,13 +147,13 @@ describe("Authenticated route validation, reportUser, and search query safety", 
     const { token } = mockAuthenticatedUser();
 
     const routes = [
-      request(app).post("/conversation/not-an-id/archive").set("Authorization", `Bearer ${token}`),
-      request(app).get("/messages/bad-id").set("Authorization", `Bearer ${token}`),
-      request(app).patch("/messages/bad-id").set("Authorization", `Bearer ${token}`).send({ text: "hi" }),
-      request(app).post("/messages/bad-id/react").set("Authorization", `Bearer ${token}`).send({ emoji: "👍" }),
-      request(app).post("/user/bad-id/block").set("Authorization", `Bearer ${token}`),
-      request(app).post("/user/bad-id/report").set("Authorization", `Bearer ${token}`).send({ reason: "spam" }),
-      request(app).delete("/session/bad-id").set("Authorization", `Bearer ${token}`),
+      request(app).post("/api/conversation/not-an-id/archive").set("Authorization", `Bearer ${token}`),
+      request(app).get("/api/messages/bad-id").set("Authorization", `Bearer ${token}`),
+      request(app).patch("/api/messages/bad-id").set("Authorization", `Bearer ${token}`).send({ text: "hi" }),
+      request(app).post("/api/messages/bad-id/react").set("Authorization", `Bearer ${token}`).send({ emoji: "👍" }),
+      request(app).post("/api/user/bad-id/block").set("Authorization", `Bearer ${token}`),
+      request(app).post("/api/user/bad-id/report").set("Authorization", `Bearer ${token}`).send({ reason: "spam" }),
+      request(app).delete("/api/session/bad-id").set("Authorization", `Bearer ${token}`),
     ];
 
     const responses = await Promise.all(routes);
@@ -163,18 +163,18 @@ describe("Authenticated route validation, reportUser, and search query safety", 
     }
   });
 
-  it("validates POST /user/:userId/report and rejects self-report", async () => {
+  it("validates POST /api/user/:userId/report and rejects self-report", async () => {
     const { token, userId } = mockAuthenticatedUser();
     const targetId = new mongoose.Types.ObjectId().toHexString();
 
     const shortReason = await request(app)
-      .post(`/user/${targetId}/report`)
+      .post(`/api/user/${targetId}/report`)
       .set("Authorization", `Bearer ${token}`)
       .send({ reason: "no" });
     expect(shortReason.status).toBe(400);
 
     const selfReport = await request(app)
-      .post(`/user/${userId}/report`)
+      .post(`/api/user/${userId}/report`)
       .set("Authorization", `Bearer ${token}`)
       .send({ reason: "Self test report" });
     expect(selfReport.status).toBe(400);
@@ -195,7 +195,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
     const createSpy = vi.spyOn(Report, "create").mockResolvedValue({} as never);
 
     const okRes = await request(app)
-      .post(`/user/${targetId}/report`)
+      .post(`/api/user/${targetId}/report`)
       .set("Authorization", `Bearer ${token}`)
       .send({ reason: "Abusive messages" });
     expect(okRes.status).toBe(201);
@@ -210,7 +210,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
     const { token, userId } = mockAuthenticatedUser();
 
     const tooShort = await request(app)
-      .get("/user/search")
+      .get("/api/user/search")
       .query({ search: "a" })
       .set("Authorization", `Bearer ${token}`);
     expect(tooShort.status).toBe(400);
@@ -246,7 +246,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
     }) as never);
 
     const searchRes = await request(app)
-      .get("/user/search")
+      .get("/api/user/search")
       .query({ search: "al.*(ice)" })
       .set("Authorization", `Bearer ${token}`);
 
@@ -271,7 +271,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
       select: vi.fn().mockResolvedValue(null),
     } as never);
     const notFoundRes = await request(app)
-      .post(`/conversation/${convId}/archive`)
+      .post(`/api/conversation/${convId}/archive`)
       .set("Authorization", `Bearer ${token}`);
     expect(notFoundRes.status).toBe(404);
 
@@ -283,7 +283,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
       }),
     } as never);
     const forbiddenRes = await request(app)
-      .post(`/conversation/${convId}/archive`)
+      .post(`/api/conversation/${convId}/archive`)
       .set("Authorization", `Bearer ${token}`);
     expect(forbiddenRes.status).toBe(403);
 
@@ -299,7 +299,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
       .mockResolvedValue({ modifiedCount: 1 } as never);
 
     const okRes = await request(app)
-      .post(`/conversation/${convId}/unarchive`)
+      .post(`/api/conversation/${convId}/unarchive`)
       .set("Authorization", `Bearer ${token}`);
     expect(okRes.status).toBe(200);
     expect(okRes.body.data).toEqual({
@@ -310,7 +310,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
     expect(updateSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("returns unified { message } envelope on POST /messages/:conversationId and 403 for non-participants", async () => {
+  it("returns unified { message } envelope on POST /api/messages/:conversationId and 403 for non-participants", async () => {
     const { token, userId } = mockAuthenticatedUser();
     const convId = new mongoose.Types.ObjectId().toHexString();
     const msgId = new mongoose.Types.ObjectId().toHexString();
@@ -320,7 +320,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
       participants: [new mongoose.Types.ObjectId()],
     } as never);
     const nonParticipantRes = await request(app)
-      .post(`/messages/${convId}`)
+      .post(`/api/messages/${convId}`)
       .set("Authorization", `Bearer ${token}`)
       .send({ text: "hello" });
     expect(nonParticipantRes.status).toBe(403);
@@ -338,7 +338,7 @@ describe("Authenticated route validation, reportUser, and search query safety", 
     vi.spyOn(Message, "findById").mockReturnValueOnce(null as never);
 
     const sendRes = await request(app)
-      .post(`/messages/${convId}`)
+      .post(`/api/messages/${convId}`)
       .set("Authorization", `Bearer ${token}`)
       .send({ text: "hello" });
     expect(sendRes.status).toBe(200);
