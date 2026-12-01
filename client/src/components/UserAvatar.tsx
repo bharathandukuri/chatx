@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { resolveAvatarData } from "@/lib/chat-utils";
+import {
+  DELETED_USER_NAME,
+  getAvatarFallbackStyle,
+  resolveAvatarData,
+} from "@/lib/chat-utils";
 import type { FileDetails } from "@/types/file-details";
 import type { PublicUser } from "@/types/user";
 import { cn } from "@/lib/utils";
@@ -29,7 +33,8 @@ const DOT_CLASSES: Record<UserAvatarSize, string> = {
 };
 
 export type UserAvatarProps = {
-  user?: Pick<PublicUser, "name" | "avatar"> | null;
+  user?: (Pick<PublicUser, "name" | "avatar"> & { _id?: string }) | null;
+  seed?: string | null;
   avatar?: FileDetails | null;
   src?: string | null;
   name?: string | null;
@@ -44,10 +49,11 @@ export type UserAvatarProps = {
 
 /**
  * Shared avatar component with normalized upload URL resolution,
- * initials fallback, null/"Deleted user" safety, and optional online indicator.
+ * deterministic initials fallback, null/"Deleted user" safety, and online dot.
  */
 export function UserAvatar({
   user,
+  seed,
   avatar,
   src,
   name,
@@ -60,6 +66,14 @@ export function UserAvatar({
   children,
 }: UserAvatarProps) {
   const resolved = resolveAvatarData({ user, avatar, src, name });
+  const colorSeed =
+    seed?.trim() ||
+    user?._id?.trim() ||
+    (resolved.alt !== DELETED_USER_NAME ? resolved.alt : undefined);
+  const fallbackStyle = getAvatarFallbackStyle({
+    seed: colorSeed,
+    isDeleted: resolved.alt === DELETED_USER_NAME && !colorSeed,
+  });
 
   return (
     <Avatar className={cn(SIZE_CLASSES[size], className)}>
@@ -67,6 +81,7 @@ export function UserAvatar({
         <AvatarImage src={resolved.src} alt={resolved.alt} />
       )}
       <AvatarFallback
+        style={fallbackStyle}
         className={cn(FALLBACK_CLASSES[size], fallbackClassName)}
       >
         {fallback ?? resolved.initials}
@@ -77,7 +92,7 @@ export function UserAvatar({
         <span
           aria-label="Online"
           className={cn(
-            "absolute right-0 bottom-0 z-10 rounded-full border-2 border-card bg-emerald-500",
+            "absolute right-0 bottom-0 z-10 rounded-full border-2 border-card bg-online-dot",
             DOT_CLASSES[size]
           )}
         />

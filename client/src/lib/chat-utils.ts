@@ -5,6 +5,57 @@ import type { FileDetails } from "@/types/file-details";
 import { format, isToday, isYesterday } from "date-fns";
 
 export const DELETED_USER_NAME = "Deleted user";
+export const COLOR_SLOT_COUNT = 8;
+
+/**
+ * Computes a deterministic 0..7 slot index from a stable user or conversation seed.
+ */
+export function getColorSlotIndex(seed?: string | null): number {
+  const trimmed = seed?.trim();
+  if (!trimmed) return 0;
+
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    hash ^= trimmed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % COLOR_SLOT_COUNT;
+}
+
+/**
+ * Returns the CSS custom property reference for deterministic group sender names.
+ */
+export function getSenderColorVar(
+  senderId?: string | null,
+  fallbackName?: string | null
+): string {
+  const seed = senderId?.trim() || fallbackName?.trim();
+  if (!seed || seed === DELETED_USER_NAME) {
+    return "var(--muted-foreground)";
+  }
+  return `var(--sender-${getColorSlotIndex(seed)})`;
+}
+
+/**
+ * Returns the CSS custom property background/foreground pair for avatar initials.
+ */
+export function getAvatarFallbackStyle(options: {
+  seed?: string | null;
+  isDeleted?: boolean;
+}): { backgroundColor: string; color: string } {
+  const trimmedSeed = options.seed?.trim();
+  if (options.isDeleted || !trimmedSeed || trimmedSeed === DELETED_USER_NAME) {
+    return {
+      backgroundColor: "var(--avatar-deleted-bg)",
+      color: "var(--avatar-deleted-fg)",
+    };
+  }
+  const slot = getColorSlotIndex(trimmedSeed);
+  return {
+    backgroundColor: `var(--avatar-${slot}-bg)`,
+    color: `var(--avatar-${slot}-fg)`,
+  };
+}
 
 export function getUserDisplayName(
   user?: Pick<PublicUser, "name"> | null

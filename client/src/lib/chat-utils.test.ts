@@ -3,9 +3,12 @@ import test from "node:test";
 import type { PopulatedConversation, PopulatedMessage, PublicUser } from "../types/chat.ts";
 import {
   DELETED_USER_NAME,
+  getAvatarFallbackStyle,
+  getColorSlotIndex,
   getConversationPreview,
   getConversationTitle,
   getOtherParticipant,
+  getSenderColorVar,
   getUserDisplayName,
   normalizeReadBy,
   normalizeSocketMessage,
@@ -220,4 +223,30 @@ test("resolveAvatarData handles null users, group overrides, and preview URLs sa
       initials: "CT",
     }
   );
+});
+
+test("deterministic group sender and avatar token helpers handle valid seeds and deleted fallbacks", () => {
+  const slotA = getColorSlotIndex("user-alice");
+  const slotA2 = getColorSlotIndex("user-alice");
+  assert.equal(slotA, slotA2);
+  assert.ok(slotA >= 0 && slotA < 8);
+  assert.equal(getColorSlotIndex(""), 0);
+
+  assert.equal(getSenderColorVar("user-alice"), `var(--sender-${slotA})`);
+  assert.equal(getSenderColorVar(null, "Alice"), `var(--sender-${getColorSlotIndex("Alice")})`);
+  assert.equal(getSenderColorVar(null, null), "var(--muted-foreground)");
+  assert.equal(getSenderColorVar(null, DELETED_USER_NAME), "var(--muted-foreground)");
+
+  assert.deepEqual(getAvatarFallbackStyle({ seed: "user-alice" }), {
+    backgroundColor: `var(--avatar-${slotA}-bg)`,
+    color: `var(--avatar-${slotA}-fg)`,
+  });
+  assert.deepEqual(getAvatarFallbackStyle({ seed: null, isDeleted: true }), {
+    backgroundColor: "var(--avatar-deleted-bg)",
+    color: "var(--avatar-deleted-fg)",
+  });
+  assert.deepEqual(getAvatarFallbackStyle({ seed: DELETED_USER_NAME }), {
+    backgroundColor: "var(--avatar-deleted-bg)",
+    color: "var(--avatar-deleted-fg)",
+  });
 });
