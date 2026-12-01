@@ -1,25 +1,26 @@
 import { useGetMe, useUpdateProfile } from "@/api/hooks/user";
 import { useAppForm } from "@/components/form/hooks";
 import { profileSchema, type ProfileSchemaType } from "@/schema/user.schema";
+import type { User } from "@/types/user";
 import { toast } from "sonner";
-import { useEffect } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "../ui/field";
 import { CheckCircle, Camera } from "lucide-react";
 
-function ProfileTab() {
-  const { data: userData, isLoading } = useGetMe();
+function ProfileForm({ user }: { user: User }) {
   const updateProfile = useUpdateProfile();
+
+  const dobVal = user.dob
+    ? new Date(user.dob).toISOString().split("T")[0]
+    : "";
 
   const form = useAppForm({
     defaultValues: {
-      name: userData?.data?.user?.name || "",
-      dob: userData?.data?.user?.dob
-        ? new Date(userData.data.user.dob).toISOString().split("T")[0]
-        : "",
-      avatar: userData?.data?.user?.avatar?.url || null,
-      bio: userData?.data?.user?.bio || "",
+      name: user.name || "",
+      dob: dobVal,
+      avatar: user.avatar?.url || null,
+      bio: user.bio || "",
     } satisfies Omit<ProfileSchemaType, "username"> as Omit<
       ProfileSchemaType,
       "username"
@@ -52,28 +53,6 @@ function ProfileTab() {
       onSubmit: profileSchema.omit({ username: true }),
     },
   });
-
-  useEffect(() => {
-    if (userData?.data?.user) {
-      const dobVal = userData.data.user.dob
-        ? new Date(userData.data.user.dob).toISOString().split("T")[0]
-        : "";
-      form.reset({
-        name: userData.data.user.name,
-        dob: dobVal,
-        avatar: userData.data.user.avatar?.url || null,
-        bio: userData.data.user.bio || "",
-      });
-    }
-  }, [userData, form]);
-
-  if (isLoading) {
-    return (
-      <div className="flex h-40 items-center justify-center">
-        <Spinner className="h-8 w-8" />
-      </div>
-    );
-  }
 
   return (
     <form.AppForm>
@@ -147,6 +126,26 @@ function ProfileTab() {
         </div>
       </form>
     </form.AppForm>
+  );
+}
+
+function ProfileTab() {
+  const { data: userData, isLoading } = useGetMe();
+  const user = userData?.data?.user;
+
+  if (isLoading || !user) {
+    return (
+      <div className="flex h-40 items-center justify-center">
+        <Spinner className="h-8 w-8" />
+      </div>
+    );
+  }
+
+  return (
+    <ProfileForm
+      key={`${user._id}:${user.name}:${user.dob ?? ""}:${user.bio ?? ""}:${user.avatar?.url ?? ""}`}
+      user={user}
+    />
   );
 }
 
