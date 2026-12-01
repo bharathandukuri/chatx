@@ -2,6 +2,10 @@ import { useEffect } from "react";
 import { useSocket } from "@/context/socket.context";
 import { normalizeSocketMessage } from "@/lib/chat-utils";
 import {
+  notifyIncomingMessage,
+  requestNotificationPermissionIfEnabled,
+} from "@/lib/notification-service";
+import {
   SocketEvent,
   type MessagesReadPayload,
   type PresenceSyncPayload,
@@ -15,59 +19,21 @@ export function useChatSocket() {
   const { socket } = useSocket();
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      const desktopNotifSetting = localStorage.getItem("desktop-notifications") !== "false";
-      if (desktopNotifSetting && Notification.permission === "default") {
-        Notification.requestPermission().catch(console.error);
-      }
-    }
+    void requestNotificationPermissionIfEnabled();
 
     const onNewMessage = (raw: PopulatedMessage) => {
       const msg = normalizeSocketMessage(raw);
-      useChatStore.getState().onNewMessage(msg);
+      const chatStore = useChatStore.getState();
+      chatStore.onNewMessage(msg);
 
-      if (
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "granted" &&
-        msg.senderId?._id !== useChatStore.getState().currentUserId
-      ) {
-        const desktopNotifSetting = localStorage.getItem("desktop-notifications") !== "false";
-        if (desktopNotifSetting) {
-          const isCurrentActive = useChatStore.getState().activeConversationId === msg.conversationId;
-          const isPageVisible = !document.hidden;
-
-          if (!isPageVisible || !isCurrentActive) {
-            const mutedConversationIds = useChatStore.getState().mutedConversationIds;
-            const isMuted = mutedConversationIds.includes(msg.conversationId);
-
-            if (!isMuted) {
-              const showPreviews = localStorage.getItem("message-previews") !== "false";
-              const title = showPreviews
-                ? (msg.senderId?.name ?? "Deleted user")
-                : "New Message";
-              const body = showPreviews
-                ? (msg.text || (msg.attachments?.length ? "📎 Attachment" : "Message"))
-                : "You received a new message";
-
-              try {
-                const notification = new Notification(title, {
-                  body,
-                  tag: msg.conversationId,
-                  requireInteraction: false,
-                });
-
-                notification.onclick = () => {
-                  window.focus();
-                  useChatStore.getState().setActiveConversation(msg.conversationId);
-                };
-              } catch (err) {
-                console.error("Failed to show Notification:", err);
-              }
-            }
-          }
-        }
-      }
+      notifyIncomingMessage({
+        message: msg,
+        currentUserId: chatStore.currentUserId,
+        mutedConversationIds: chatStore.mutedConversationIds,
+        onOpenConversation: (conversationId) => {
+          void useChatStore.getState().setActiveConversation(conversationId);
+        },
+      });
     };
 
     const onUploadProgress = (data: { localId: string; progress: number }) => {
