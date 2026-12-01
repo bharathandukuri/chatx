@@ -1,26 +1,10 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
-import Cropper, { type Area, type Point } from "react-easy-crop";
-import { useFieldContext } from "@/components/form/hooks";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ImageIcon, Trash2, Upload } from "lucide-react";
 import FormBase, { type FormControlProps } from "@/components/form/FormBase";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import getCroppedImg from "@/utils/image-crop";
-import {
-  RotateCw,
-  ZoomIn,
-  Trash2,
-  Check,
-  Upload,
-  ImageIcon,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useFieldContext } from "@/components/form/hooks";
 import { getFileUrl } from "@/lib/attachment-utils";
+import { cn } from "@/lib/utils";
+import { ImageCropDialog } from "./ImageCropDialog";
 
 type ImageSize = "sm" | "md" | "lg" | "xl";
 
@@ -55,19 +39,10 @@ function FormImageInput({
 }: FormImageInputProps) {
   const field = useFieldContext<File | string | null>();
   const [imageSrc, setImageSrc] = useState<string | null>(null);
-  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [rotation, setRotation] = useState(0);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
   const { container: containerSize, icon: iconSize } = sizeMap[size];
-
-  const onCropComplete = useCallback((_area: Area, pixels: Area) => {
-    setCroppedAreaPixels(pixels);
-  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -78,43 +53,13 @@ function FormImageInput({
         setIsEditorOpen(true);
       });
       reader.readAsDataURL(file);
-      // Reset input so the same file can be re-selected
       e.target.value = "";
     }
   };
 
-  const handleSave = async () => {
-    try {
-      if (imageSrc && croppedAreaPixels) {
-        const croppedBlob = await getCroppedImg(
-          imageSrc,
-          croppedAreaPixels,
-          rotation
-        );
-        if (croppedBlob) {
-          const file = new File([croppedBlob], "avatar.jpg", {
-            type: "image/jpeg",
-          });
-          field.handleChange(file);
-          setIsEditorOpen(false);
-          setImageSrc(null);
-          setRotation(0);
-          setZoom(1);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleDialogClose = (open: boolean) => {
-    if (!open) {
-      setIsEditorOpen(false);
-      setImageSrc(null);
-      setRotation(0);
-      setZoom(1);
-      setCrop({ x: 0, y: 0 });
-    }
+  const handleCloseEditor = () => {
+    setIsEditorOpen(false);
+    setImageSrc(null);
   };
 
   const fileUrl = useMemo(() => {
@@ -148,7 +93,6 @@ function FormImageInput({
         )}
       >
         <div className={cn("group relative", className)}>
-          {/* Main image container */}
           <div
             className={cn(
               "relative flex items-center justify-center overflow-hidden border-2 border-dashed bg-muted/50 transition-all",
@@ -177,7 +121,6 @@ function FormImageInput({
               </div>
             )}
 
-            {/* Hover overlay */}
             <div
               className={cn(
                 "absolute inset-0 flex flex-col items-center justify-center gap-1.5",
@@ -192,7 +135,6 @@ function FormImageInput({
             </div>
           </div>
 
-          {/* Remove button — shown when there's a preview */}
           {previewUrl && (
             <button
               type="button"
@@ -221,7 +163,6 @@ function FormImageInput({
           />
         </div>
 
-        {/* Helper text */}
         {showHelperText && (
           <p className="text-[11px] text-muted-foreground">
             {helperText ?? "Click to upload · JPG, PNG, WEBP"}
@@ -229,89 +170,17 @@ function FormImageInput({
         )}
       </div>
 
-      {/* Crop Editor Dialog */}
-      <Dialog open={isEditorOpen} onOpenChange={handleDialogClose}>
-        <DialogContent className="max-w-2xl overflow-hidden p-0 sm:rounded-2xl">
-          <DialogHeader className="border-b p-5">
-            <DialogTitle className="text-base">Crop & Edit Image</DialogTitle>
-          </DialogHeader>
-
-          <div className="relative h-96 w-full bg-zinc-950">
-            {imageSrc && (
-              <Cropper
-                image={imageSrc}
-                crop={crop}
-                zoom={zoom}
-                rotation={rotation}
-                aspect={aspect}
-                cropShape={circular ? "round" : "rect"}
-                showGrid
-                onCropChange={setCrop}
-                onRotationChange={setRotation}
-                onCropComplete={onCropComplete}
-                onZoomChange={setZoom}
-              />
-            )}
-          </div>
-
-          <div className="space-y-4 px-6 py-4">
-            <div className="flex items-center gap-3">
-              <ZoomIn className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
-                type="range"
-                value={zoom}
-                min={1}
-                max={3}
-                step={0.05}
-                aria-label="Zoom"
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
-              />
-              <span className="min-w-[2.5rem] text-right text-xs font-medium text-muted-foreground tabular-nums">
-                {Math.round(zoom * 100)}%
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <RotateCw className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
-                type="range"
-                value={rotation}
-                min={0}
-                max={360}
-                step={1}
-                aria-label="Rotation"
-                onChange={(e) => setRotation(Number(e.target.value))}
-                className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
-              />
-              <span className="min-w-[2.5rem] text-right text-xs font-medium text-muted-foreground tabular-nums">
-                {rotation}°
-              </span>
-            </div>
-          </div>
-
-          <DialogFooter className="border-t bg-muted/20 px-6 py-4">
-            <div className="flex w-full justify-between gap-3 sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleDialogClose(false)}
-                className="flex-1 sm:flex-none"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={handleSave}
-                className="flex-1 gap-2 sm:flex-none"
-              >
-                <Check className="h-4 w-4" />
-                Apply
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ImageCropDialog
+        open={isEditorOpen}
+        imageSrc={imageSrc}
+        aspect={aspect}
+        circular={circular}
+        onClose={handleCloseEditor}
+        onApply={(file) => {
+          field.handleChange(file);
+          handleCloseEditor();
+        }}
+      />
     </FormBase>
   );
 }
