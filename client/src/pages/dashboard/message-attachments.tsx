@@ -40,6 +40,23 @@ export function MessageAttachments({
             const title = file.size
               ? `${file.name ?? "Image"} (${formatFileSize(file.size)})`
               : file.name;
+            if (!fileUrl) {
+              return (
+                <div
+                  key={`${file.key ?? file.publicId ?? index}`}
+                  title={title}
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs",
+                    isOwn
+                      ? "bg-primary-foreground/10 text-primary-foreground/85"
+                      : "bg-muted/60 text-muted-foreground"
+                  )}
+                >
+                  <FileText className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{file.name ?? "Image"}</span>
+                </div>
+              );
+            }
             return (
               <a
                 key={`${file.key ?? file.publicId ?? file.url}-${index}`}
@@ -84,15 +101,15 @@ export function MessageAttachments({
         return (
           <a
             key={`${file.key ?? file.publicId ?? file.url}-${index}`}
-            href={isSending ? undefined : fileUrl}
-            target={isSending ? undefined : "_blank"}
+            href={isSending || !fileUrl ? undefined : fileUrl}
+            target={isSending || !fileUrl ? undefined : "_blank"}
             rel="noreferrer"
             className={cn(
               "relative flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 transition-colors",
               isOwn
                 ? "bg-primary-foreground/10 hover:bg-primary-foreground/15"
                 : "bg-muted/60 hover:bg-muted",
-              isSending ? "cursor-default opacity-80" : "cursor-pointer"
+              isSending || !fileUrl ? "cursor-default opacity-80" : "cursor-pointer"
             )}
           >
             {isSending && progress !== undefined && (

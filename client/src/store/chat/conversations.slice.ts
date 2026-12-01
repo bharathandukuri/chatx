@@ -1,4 +1,5 @@
 import { type StateCreator } from "zustand";
+import { revokeMessageBlobUrls } from "@/lib/blob-urls";
 import { type ChatStore, type PopulatedConversation } from "@/types/chat";
 import {
   createGroup,
@@ -145,6 +146,12 @@ export const createConversationsSlice: StateCreator<
 
   removeConversationLocally: (conversationId) => {
     set((state) => {
+      const removedSlice = state.messages[conversationId];
+      if (removedSlice) {
+        for (const msg of removedSlice.messages) {
+          revokeMessageBlobUrls(msg);
+        }
+      }
       const nextMessages = { ...state.messages };
       delete nextMessages[conversationId];
       return {

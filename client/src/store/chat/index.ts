@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
+import { revokeSliceBlobUrls } from "@/lib/blob-urls";
 import { type ChatStore } from "@/types/chat";
 import { createConversationsSlice } from "./conversations.slice";
 import { createMessagesSlice } from "./messages.slice";
@@ -8,7 +9,30 @@ export const useChatStore = create<ChatStore>()(
   subscribeWithSelector((set, get, store) => ({
     ...createConversationsSlice(set, get, store),
     ...createMessagesSlice(set, get, store),
+    revokeAllBlobUrls: () => {
+      set((state) => {
+        revokeSliceBlobUrls(state.messages);
+        const nextMessages: typeof state.messages = {};
+        for (const [convId, slice] of Object.entries(state.messages)) {
+          nextMessages[convId] = {
+            ...slice,
+            messages: slice.messages.map((m) =>
+              m.attachments?.some((att) => att?.url?.startsWith("blob:"))
+                ? {
+                    ...m,
+                    attachments: m.attachments.map((att) =>
+                      att?.url?.startsWith("blob:") ? { ...att, url: "" } : att
+                    ),
+                  }
+                : m
+            ),
+          };
+        }
+        return { messages: nextMessages };
+      });
+    },
     reset: () => {
+      revokeSliceBlobUrls(get().messages);
       set({
         conversations: [],
         isLoadingConversations: false,

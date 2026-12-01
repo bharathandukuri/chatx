@@ -51,5 +51,6 @@ export interface ChatStore {
   setConversationArchived: (conversationId: string, archived: boolean) => void;
   removeConversationLocally: (conversationId: string) => void;
   toggleMuteConversation: (conversationId: string) => void;
+  revokeAllBlobUrls: () => void;
   reset: () => void;
 }

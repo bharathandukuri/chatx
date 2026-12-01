@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { revokeBlobUrl } from "@/lib/blob-urls";
 import { useChatStore } from "@/store/chat";
 import { socket } from "@/lib/socket";
 import { SocketEvent } from "@/lib/socket-events";
@@ -149,18 +150,22 @@ export function ChatInput({
   const [showAttachMenu, setShowAttachMenu] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlsRef = useRef<string[]>([]);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingEmitRef = useRef(0);
 
   const sendNewMessage = useChatStore((s) => s.sendNewMessage);
 
   useEffect(() => {
-    return () => {
-      previewUrls.forEach((url) => {
-        if (url) URL.revokeObjectURL(url);
-      });
-    };
+    previewUrlsRef.current = previewUrls;
   }, [previewUrls]);
+
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) => revokeBlobUrl(url));
+      previewUrlsRef.current = [];
+    };
+  }, []);
 
   const [prevEditingMessage, setPrevEditingMessage] = useState<PopulatedMessage | null>(null);
 
@@ -234,6 +239,8 @@ export function ChatInput({
 
     // Clear draft and files state immediately
     const filesToSend = pendingFiles.length > 0 ? pendingFiles : undefined;
+    previewUrls.forEach((url) => revokeBlobUrl(url));
+    previewUrlsRef.current = [];
     setDraft("");
     onClearReply();
     setPendingFiles([]);

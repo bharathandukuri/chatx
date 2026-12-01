@@ -56,6 +56,12 @@ export default function DashboardPage() {
     fetchConversations();
   }, [fetchConversations]);
 
+  useEffect(() => {
+    return () => {
+      useChatStore.getState().revokeAllBlobUrls();
+    };
+  }, []);
+
   function handleSettingsClick() {
     navigate("/settings");
   }

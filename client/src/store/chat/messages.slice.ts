@@ -13,6 +13,11 @@ import {
   sendMessage,
 } from "@/api/methods/messages";
 import {
+  revokeBlobUrl,
+  revokeMessageBlobUrls,
+  stripMessageBlobUrls,
+} from "@/lib/blob-urls";
+import {
   dedupeMessages,
   isMessageReadBy,
   mergeOlderMessages,
@@ -297,13 +302,15 @@ export const createMessagesSlice: StateCreator<
     const localId = customLocalId || crypto.randomUUID();
     const text = input.text?.trim();
 
+    const optimisticUrls = input.files?.map((f) => URL.createObjectURL(f)) ?? [];
+
     const optimisticMessage: MessageWithStatus = {
       _id: localId,
       localId,
       conversationId,
       text,
-      attachments: input.files?.map((f) => ({
-        url: URL.createObjectURL(f),
+      attachments: input.files?.map((f, index) => ({
+        url: optimisticUrls[index],
         key: localId,
         createdAt: new Date(),
         type: f.type,
@@ -330,9 +337,14 @@ export const createMessagesSlice: StateCreator<
       const existing = state.messages[conversationId];
       const originalMessages = existing?.messages ?? [];
 
-      const messageExists = originalMessages.some(
+      const previousForLocalId = originalMessages.find(
         (m) => "localId" in m && m.localId === localId
       );
+      if (previousForLocalId) {
+        revokeMessageBlobUrls(previousForLocalId);
+      }
+
+      const messageExists = Boolean(previousForLocalId);
       const nextMessages = messageExists
         ? originalMessages.map((m) =>
             "localId" in m && m.localId === localId ? optimisticMessage : m
@@ -392,6 +404,10 @@ export const createMessagesSlice: StateCreator<
         }
       );
 
+      for (const url of optimisticUrls) {
+        revokeBlobUrl(url);
+      }
+
       const realMessage = res.data?.message;
       if (!realMessage) return;
 
@@ -408,54 +424,73 @@ export const createMessagesSlice: StateCreator<
         const slice = state.messages[conversationId];
         return {
           conversations: updatedConversations,
+          messages: slice
+            ? {
+                ...state.messages,
+                [conversationId]: {
+                  ...slice,
+                  messages: dedupeMessages(
+                    slice.messages.map((m) =>
+                      "localId" in m && m.localId === localId
+                        ? ({
+                            ...realMessage,
+                            localId,
+                            status: "sent",
+                          } as MessageWithStatus)
+                        : m
+                    )
+                  ),
+                },
+              }
+            : state.messages,
+        };
+      });
+    } catch (err) {
+      for (const url of optimisticUrls) {
+        revokeBlobUrl(url);
+      }
+
+      if (err instanceof AxiosError && err.code === "ERR_CANCELED") {
+        set((state) => {
+          const slice = state.messages[conversationId];
+          if (!slice) return {};
+          return {
+            messages: {
+              ...state.messages,
+              [conversationId]: {
+                ...slice,
+                messages: slice.messages.filter((m) => {
+                  const isTarget = "localId" in m && m.localId === localId;
+                  if (isTarget) revokeMessageBlobUrls(m);
+                  return !isTarget;
+                }),
+              },
+            },
+          };
+        });
+        return;
+      }
+
+      set((state) => {
+        const slice = state.messages[conversationId];
+        if (!slice) return {};
+        return {
           messages: {
             ...state.messages,
             [conversationId]: {
               ...slice,
-              messages: dedupeMessages(
-                slice.messages.map((m) =>
-                  "localId" in m && m.localId === localId
-                    ? ({
-                        ...realMessage,
-                        localId,
-                        status: "sent",
-                      } as MessageWithStatus)
-                    : m
-                )
+              messages: slice.messages.map((m) =>
+                "localId" in m && m.localId === localId
+                  ? {
+                      ...stripMessageBlobUrls(m),
+                      status: "error" as const,
+                    }
+                  : m
               ),
             },
           },
         };
       });
-    } catch (err) {
-      if (err instanceof AxiosError && err.code === "ERR_CANCELED") {
-        set((state) => ({
-          messages: {
-            ...state.messages,
-            [conversationId]: {
-              ...state.messages[conversationId]!,
-              messages: state.messages[conversationId]!.messages.filter(
-                (m) => !("localId" in m && m.localId === localId)
-              ),
-            },
-          },
-        }));
-        return;
-      }
-
-      set((state) => ({
-        messages: {
-          ...state.messages,
-          [conversationId]: {
-            ...state.messages[conversationId]!,
-            messages: state.messages[conversationId]!.messages.map((m) =>
-              "localId" in m && m.localId === localId
-                ? { ...m, status: "error" as const }
-                : m
-            ),
-          },
-        },
-      }));
 
       if (err instanceof AxiosError) {
         toast.error(err.response?.data.message ?? err.message);
