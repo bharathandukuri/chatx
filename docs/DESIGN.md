@@ -28,33 +28,35 @@ All ratios below are computed from exact sRGB hex equivalents via WCAG 2.1 relat
 | `--input-border` | `#8A837E` | `#787270` | **3.73:1** (`#FFF`), **3.34:1** (`--muted`) | **3.64:1** (`--card`), **3.19:1** (`--muted`) | Interactive inputs, selects, textareas, checkboxes (`>= 3:1` UI AA) |
 | `--foreground` | `#1C1917` | `#F7F5F4` | **17.49:1** (`#FFF`), **16.09:1** (`--chat-canvas`) | **17.44:1** (`#121011`), **15.85:1** (`--card`) | Primary body & heading text |
 | `--muted-foreground` | `#635D58` | `#ACA6A4` | **6.49:1** (`#FFF`), **5.81:1** (`--muted`) | **7.17:1** (`--card`), **6.28:1** (`--muted`) | Subtitles, metadata, placeholders |
-| `--primary` / `-foreground` | `#C20E3D` / `#FFF5F7` | `#A31139` / `#FFF5F7` | **5.74:1** | **7.29:1** | Brand CTA, active tabs, unread badge |
+| `--primary` / `-foreground` | `#C20E3D` / `#FFF5F7` | `#A31139` / `#FFF5F7` | **5.74:1** | **7.29:1** | Brand CTA fill, active tabs, unread badge |
+| `--primary-text` | `#C20E3D` | `#FF7596` | **5.74:1** (`#FFF`) | **6.76:1** (`--card`), **7.43:1** (`#121011`) | Accessible brand links & inline text highlights |
 | `--primary-disabled` / `-fg` | `#F3E4E8` / `#6E4A53` | `#352429` / `#C9AEB5` | **6.17:1** (border `#E5CCD3`) | **7.11:1** (border `#4D353C`) | Opaque disabled primary state (replaces `opacity-50` wash-out) |
-| `--destructive` / `-fg` | `#C23B00` / `#FFFFFF` | `#BD3900` / `#FFFFFF` | **5.36:1** | **5.60:1** | Vermilion / orange-red solid CTA (**confirmation dialogs only**) |
-| `--destructive-soft` / `-fg` | `#FFF0E8` / `#9A2E00` | `#331910` / `#FFA07A` | **6.83:1** (text on `#FFF`: `#B83700` **5.86:1**) | **8.20:1** (text on `--card`: `#FF8A5B` **7.42:1**) | Default destructive actions, invalid field borders & error text |
+| `--destructive-solid` / `-fg` | `#C23B00` / `#FFFFFF` | `#BD3900` / `#FFFFFF` | **5.36:1** | **5.60:1** | Vermilion / orange-red solid CTA (**confirmation dialogs only**) |
+| `--destructive` (ink/border) | `#C23B00` | `#FF7847` | **5.36:1** (`#FFF`), **4.80:1** (`--muted`) | **6.59:1** (`--card`), **5.77:1** (`--muted`) | Validation errors, invalid field borders, destructive labels |
+| `--destructive-soft` / `-fg` | `#FFF0E8` / `#9A2E00` | `#331910` / `#FFA07A` | **6.83:1** | **8.20:1** | Default soft destructive buttons, badges & alert banners |
 | `--unread-badge` / `-fg` | `#C20E3D` / `#FFF5F7` | `#C20E3D` / `#FFF5F7` | **5.74:1** | **5.74:1** | Unmuted unread counter pills (brand crimson) |
 | `--unread-muted-badge` / `-fg` | `#E7E5E4` / `#57534E` | `#353133` / `#C6C0C1` | **6.08:1** | **7.15:1** | Dimmed unread count for muted conversations + `BellOff` icon |
 | `--online-dot` | `#16A34A` | `#22C55E` | **3.30:1** (`#FFF` `2px` ring) | **7.56:1** (`#1E1A1B` `2px` ring) | Online presence dot (**green reserved strictly for online presence**) |
 | `--ring` | `#C20E3D` | `#E11D48` | **6.13:1** | **4.04:1** | Keyboard focus outlines |
 
-**Note on Destructive vs Brand Primary:** Brand primary stays cool crimson-rose (`#C20E3D` / `#A31139`, OKLCH hue `~14°–17°`), while destructive shifts decisively warm to vermilion orange-red (`#C23B00` / `#BD3900`, OKLCH hue `~35°`) so destructive actions, invalid form borders, and error helper text never read as brand accents—especially in confirmation dialogs and dark mode. Non-dialog destructive controls use soft or outline destructive styling by default; solid `--destructive` is reserved for final confirmation buttons inside dialogs.
+**Note on Destructive vs Brand Primary:** Brand primary stays cool crimson-rose (`#C20E3D` / `#A31139`, OKLCH hue `~14°–17°`), while destructive shifts decisively warm to vermilion orange-red (`#C23B00` / `#BD3900`, text/border `#C23B00` / `#FF7847`, OKLCH hue `~35°`) so destructive actions, invalid form borders, and error helper text never read as brand accents—especially in confirmation dialogs and dark mode. Non-dialog destructive controls use soft or outline destructive styling by default; solid `--destructive-solid` is reserved for final confirmation buttons inside dialogs.
 
 ---
 
-### 2.2 Chat Bubbles — Option A vs Option B (Pending Style Tile Selection)
+### 2.2 Chat Bubbles — Selected: Option B (Soft Rose Tint Sent)
 
-Both sent-bubble candidates appear side-by-side in `docs/style-tile.html` for visual selection before Step 2:
+**Decision locked (Stop 5a Step 2):** **Option B (Soft Rose Tint)** selected from `docs/style-tile.html` for high long-form legibility (`15.32:1` light / `13.78:1` dark), crisp separation for inner cards/links/ticks, and clean brand focus on unread pills and CTAs. (Option A remains archived in `docs/style-tile.html` for visual reference.)
 
-| Token | Received Bubble (Shared) | Option A: Solid Brand Crimson Sent | Option B: Soft Rose Tint Sent (Telegram/WhatsApp Style) |
-| --- | --- | --- | --- |
-| **Light bg / fg** | `#FFFFFF` / `#1C1917` (**17.49:1**) | `#C20E3D` / `#FFF5F7` (**5.74:1**) | `#FCE7EC` / `#2B0B14` (**15.32:1**) + `1px` `#F3C8D4` |
-| **Light muted (time/edit)** | `#635D58` (**6.49:1**) | `#FFE1E8` (**5.02:1**) | `#6E4450` (**6.82:1**) |
-| **Light link color** | `#0369A1` (**5.93:1**, underlined) | `#FFFFFF` (**6.13:1**, bold underline) | `#880E33` (**8.24:1**, bold underline) |
-| **Light quote box bg** | `#F4F2F1` (bar `#B00B37`) | `#FFF3F5` frosted quote card | `#FFFFFF` card (bar `#C20E3D`) |
-| **Dark bg / fg** | `#242021` / `#F5F3F2` (**14.56:1**) | `#A31139` / `#FFF5F7` (**7.29:1**) | `#3A1A24` / `#FCEEF2` (**13.78:1**) + `1px` `#592937` |
-| **Dark muted (time/edit)** | `#B3ADAB` (**7.27:1**) | `#FFD4DF` (**5.84:1**) | `#D8A6B4` (**7.41:1**) |
-| **Dark link color** | `#60A5FA` (**6.34:1**, underlined) | `#FFFFFF` (**7.79:1**, bold underline) | `#7DD3FC` (**9.31:1**, bold underline) |
-| **Dark quote box bg** | `#2D2729` (bar `#FF7596`) | `#2B131A` dark plum quote card | `#242021` card (bar `#FF7596`) |
+| Token | Received Bubble | Sent Bubble (**Option B Selected**) |
+| --- | --- | --- |
+| **Light bg / fg** | `--bubble-received`: `#FFFFFF` / `#1C1917` (**17.49:1**) + `1px` `#E7E3E1` | `--bubble-sent`: `#FCE7EC` / `#2B0B14` (**15.32:1**) + `1px` `#F3C8D4` |
+| **Light muted (time/edit)** | `--bubble-received-muted`: `#635D58` (**6.49:1**) | `--bubble-sent-muted`: `#6E4450` (**6.82:1**) |
+| **Light link color** | `--link-received`: `#0369A1` (**5.93:1**, underlined) | `--link-sent`: `#880E33` (**8.24:1**, bold underline) |
+| **Light quote box bg** | `--quote-received-bg`: `#F4F2F1` (bar `#B00B37`) | `--quote-sent-bg`: `#FFFFFF` (bar `#C20E3D`) |
+| **Dark bg / fg** | `--bubble-received`: `#242021` / `#F5F3F2` (**14.56:1**) | `--bubble-sent`: `#3A1A24` / `#FCEEF2` (**13.78:1**) + `1px` `#592937` |
+| **Dark muted (time/edit)** | `--bubble-received-muted`: `#B3ADAB` (**7.27:1**) | `--bubble-sent-muted`: `#D8A6B4` (**7.41:1**) |
+| **Dark link color** | `--link-received`: `#60A5FA` (**6.34:1**, underlined) | `--link-sent`: `#7DD3FC` (**9.31:1**, bold underline) |
+| **Dark quote box bg** | `--quote-received-bg`: `#2D2729` (bar `#FF7596`) | `--quote-sent-bg`: `#242021` (bar `#FF7596`) |
 
 ---
 
@@ -64,8 +66,8 @@ Both sent-bubble candidates appear side-by-side in `docs/style-tile.html` for vi
   - `--tick-sending`: `--bubble-sent-muted` at clock/pending icon
   - `--tick-sent` / `--tick-delivered`: `--bubble-sent-muted` (sent bubble) / `--bubble-received-muted` (received bubble)
   - `--tick-read` (bright azure/cyan):
-    - Light: `#A5F3FC` (**4.91:1** on Option A `#C20E3D`), `#0369A1` (**5.02:1** on Option B `#FCE7EC` & **5.93:1** on received `#FFFFFF`)
-    - Dark: `#7DD3FC` (**4.67:1** on Option A `#A31139`), `#38BDF8` (**7.24:1** on Option B `#3A1A24` & **7.52:1** on received `#242021`)
+    - Light: `#0369A1` (**5.02:1** on Option B `#FCE7EC` & **5.93:1** on received `#FFFFFF`)
+    - Dark: `#38BDF8` (**7.24:1** on Option B `#3A1A24` & **7.52:1** on received `#242021`)
 
 - **8 Deterministic Group Sender-Name Colors** (`senderIndex = hash(userId) % 8`; every hue tested `>= 5.0:1` AA on received bubble, quote card surfaces, Option A quote card, and Option B bubble):
 
@@ -98,12 +100,12 @@ Both sent-bubble candidates appear side-by-side in `docs/style-tile.html` for vi
   - Modal / drawer scrim (`--scrim`): `oklch(0.10 0.005 15 / 50%)` light, `oklch(0.05 0.005 15 / 72%)` dark + `backdrop-blur-[2px]`.
   - Lightbox backdrop (`--lightbox-scrim`): `oklch(0.08 0.005 15 / 92%)` with high-contrast `#F7F5F4` icon buttons.
   - Drag-and-drop overlay: `2px dashed var(--primary)` border over frosted `var(--background)/88` backdrop + centered drop target card.
-- **Inline code / mono:** `font-mono text-[0.875em] rounded-md px-1.5 py-0.5 bg-[var(--code-bg)] border border-[var(--code-border)]` (`#F2EFED` / `#E2DCDA` light; `#2C2628` / `#423A3D` dark — on Option A solid sent bubbles, frosted translucent dark `#7A0826` with `#FFF5F7` text).
-- **Toasts:** `--popover` background with `1px solid var(--border)` (info/default), emerald accent border for success, vermilion `--destructive-soft` for errors.
+- **Inline code / mono:** `font-mono text-[0.875em] rounded-md px-1.5 py-0.5 bg-[var(--code-bg)] border border-[var(--code-border)]` (`#F2EFED` / `#E2DCDA` light; `#2C2628` / `#423A3D` dark; inside Option B sent bubbles `#FFFFFF` / `#F3C8D4` light and `#242021` / `#592937` dark).
+- **Toasts:** `--popover` background with `1px solid var(--border)` (info/default), teal accent border (`#0D9488` / `#2DD4BF`) for success, vermilion `--destructive-soft` for errors.
 - **Scrollbar:** `6px` slim thumb `--scrollbar-thumb` (`#CEC8C5` light / `#433D3F` dark) hovering to `--scrollbar-thumb-hover` (`#9E9692` light / `#686063` dark), transparent track.
 - **Focus rings:**
   - Controls & links: `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]`.
-  - Inside dark/crimson Option A bubbles (links, reaction chips, inline actions): `focus-visible:ring-[#FFFFFF] focus-visible:ring-offset-[#C20E3D]` (or `--ring-inverse: #FFFFFF` with `2px` offset matching parent bubble).
+  - Inside sent/received bubbles (links, reaction chips, inline actions): `focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bubble-sent)]` (light rose / plum Option B surfaces maintain strong contrast against `--ring`).
   - Image & media thumbnails: high-visibility dual outline `focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-2 focus-visible:outline-[#121011]` (`box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px #FFFFFF` or outer/inner ring so focus stays crisp over both bright white photos and pure black frames).
 
 ---
