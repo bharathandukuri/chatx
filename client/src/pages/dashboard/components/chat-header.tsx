@@ -35,7 +35,9 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
     return r ? Object.keys(r).some((uid) => uid !== currentUserId && r[uid]) : false;
   });
 
-  const lastSeenByUser = usePresenceStore((s) => s.lastSeenByUser);
+  const otherLastSeen = usePresenceStore((s) =>
+    otherUserId ? s.lastSeenByUser[otherUserId] : undefined
+  );
 
   const title = getConversationTitle(conversation, currentUserId);
   const headerAvatar = conversation.isGroup
@@ -50,7 +52,7 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
     } else if (isOnline) {
       statusLine = 'Online';
     } else {
-      statusLine = formatLastSeen(lastSeenByUser[otherUserId] || otherUser?.lastSeenAt);
+      statusLine = formatLastSeen(otherLastSeen || otherUser?.lastSeenAt);
     }
   }
 

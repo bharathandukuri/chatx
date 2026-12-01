@@ -8,7 +8,6 @@ export type ConversationFilter = 'dm' | 'groups';
 
 export type ConversationMessages = {
   messages: (PopulatedMessage | MessageWithStatus)[];
-  loadMoreMessages: () => Promise<number>;
   isLoadingMore: boolean;
   hasMore: boolean;
   nextCursor: string | null;
@@ -27,6 +26,7 @@ export interface ChatStore {
 
   setActiveConversation: (id: string | null) => void;
   refreshActiveConversation: (conversationId: string) => Promise<void>;
+  loadMoreMessages: (conversationId: string) => Promise<number>;
   fetchConversations: () => Promise<void>;
 
   sendNewMessage: (
@@ -35,6 +35,8 @@ export interface ChatStore {
     sender: PublicUser,
     localId?: string
   ) => Promise<void>;
+  cancelMessageSend: (conversationId: string, localId: string) => void;
+  retryMessageSend: (conversationId: string, localId: string) => Promise<void>;
 
   createConversation: (name: string, participantIds: string[]) => void;
   startDm: (participantId: string) => Promise<void>;

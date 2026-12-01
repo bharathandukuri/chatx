@@ -7,6 +7,7 @@ import {
   getMyConversations,
 } from "@/api/methods/conversation";
 import { usePresenceStore } from "@/store/presence";
+import { clearPendingUploads } from "./messages.slice";
 import { AxiosError } from "axios";
 import { toast } from "sonner";
 
@@ -145,6 +146,7 @@ export const createConversationsSlice: StateCreator<
   },
 
   removeConversationLocally: (conversationId) => {
+    clearPendingUploads(conversationId);
     set((state) => {
       const removedSlice = state.messages[conversationId];
       if (removedSlice) {

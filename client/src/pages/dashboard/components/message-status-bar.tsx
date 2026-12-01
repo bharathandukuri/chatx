@@ -11,6 +11,8 @@ type MessageStatusBarProps = {
   isSeen: boolean;
   status: MessageStatus | 'sent';
   progress?: number;
+  onCancelUpload?: () => void;
+  onRetryFailed?: () => void;
   onDeleteFailed?: () => void;
 };
 
@@ -21,6 +23,8 @@ export function MessageStatusBar({
   isSeen,
   status,
   progress,
+  onCancelUpload,
+  onRetryFailed,
   onDeleteFailed,
 }: MessageStatusBarProps) {
   return (
@@ -55,7 +59,7 @@ export function MessageStatusBar({
         </span>
       )}
 
-      {'cancel' in message && message.cancel && status === 'sending' && (
+      {onCancelUpload && status === 'sending' && (
         <Button
           type="button"
           variant="ghost"
@@ -63,7 +67,7 @@ export function MessageStatusBar({
           className="h-5 w-5"
           aria-label="Cancel upload"
           title="Cancel upload"
-          onClick={message.cancel}
+          onClick={onCancelUpload}
         >
           <X className="h-3 w-3" />
         </Button>
@@ -71,7 +75,7 @@ export function MessageStatusBar({
 
       {status === 'error' && (
         <span className="inline-flex items-center gap-0.5">
-          {'retry' in message && message.retry && (
+          {onRetryFailed && (
             <Button
               type="button"
               variant="ghost"
@@ -79,7 +83,7 @@ export function MessageStatusBar({
               className="h-5 w-5 text-foreground hover:text-primary"
               aria-label="Retry send"
               title="Retry send"
-              onClick={message.retry}
+              onClick={onRetryFailed}
             >
               <RotateCcw className="h-3 w-3" />
             </Button>

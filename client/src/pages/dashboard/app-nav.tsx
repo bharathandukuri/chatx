@@ -47,15 +47,27 @@ export function AppNav({
   onSettingsClick,
   onLogout,
 }: AppNavProps) {
-  const conversations = useChatStore((s) => s.conversations);
+  const currentUserId = currentUser?._id ?? "";
 
-  const dmUnreadCount = conversations
-    .filter((c) => !c.isGroup && !c.archivedBy?.includes(currentUser?._id ?? ''))
-    .reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
+  const dmUnreadCount = useChatStore((s) =>
+    s.conversations.reduce(
+      (sum, c) =>
+        !c.isGroup && !c.archivedBy?.includes(currentUserId)
+          ? sum + (c.unreadCount ?? 0)
+          : sum,
+      0
+    )
+  );
 
-  const groupUnreadCount = conversations
-    .filter((c) => c.isGroup && !c.archivedBy?.includes(currentUser?._id ?? ''))
-    .reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
+  const groupUnreadCount = useChatStore((s) =>
+    s.conversations.reduce(
+      (sum, c) =>
+        c.isGroup && !c.archivedBy?.includes(currentUserId)
+          ? sum + (c.unreadCount ?? 0)
+          : sum,
+      0
+    )
+  );
 
   const navItems: {
     id: AppNavAction;

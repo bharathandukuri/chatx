@@ -38,7 +38,10 @@ export function MessageList({
   participants,
 }: MessageListProps) {
   const messageSlice = useChatStore((s) => s.messages[conversationId]);
-  const typingByConversation = usePresenceStore((s) => s.typingByConversation);
+  const loadMoreMessages = useChatStore((s) => s.loadMoreMessages);
+  const typingRecord = usePresenceStore(
+    (s) => s.typingByConversation[conversationId]
+  );
 
   const messages = messageSlice?.messages ?? EMPTY_MESSAGES;
 
@@ -125,16 +128,16 @@ export function MessageList({
   }, [messages, currentUser._id]);
 
   const typingUsers = useMemo(() => {
-    const typingRecord = typingByConversation[conversationId] ?? {};
-    return Object.keys(typingRecord)
-      .filter((uid) => uid !== currentUser._id && typingRecord[uid])
+    const activeRecord = typingRecord ?? {};
+    return Object.keys(activeRecord)
+      .filter((uid) => uid !== currentUser._id && activeRecord[uid])
       .map((uid) =>
         participants.find(
           (p): p is PublicUser => Boolean(p) && p!._id === uid
         )
       )
       .filter((u): u is PublicUser => Boolean(u));
-  }, [typingByConversation, conversationId, currentUser._id, participants]);
+  }, [typingRecord, currentUser._id, participants]);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -170,7 +173,7 @@ export function MessageList({
       scrollTop: el.scrollTop,
     };
 
-    const added = await messageSlice.loadMoreMessages();
+    const added = await loadMoreMessages(conversationId);
     if (added === 0) {
       pendingPrependRef.current = null;
     }

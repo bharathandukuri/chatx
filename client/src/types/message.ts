@@ -37,8 +37,6 @@ export interface MessageWithStatus extends PopulatedMessage {
   _id: string;
   localId: string;
   status: MessageStatus;
-  cancel?: () => void;
-  retry?: () => void;
   progress?: number;
 }
 

@@ -204,6 +204,22 @@ export function MessageBubble({
               isSeen={!!isSeen}
               status={status}
               progress={progress}
+              onCancelUpload={
+                status === "sending"
+                  ? () =>
+                      useChatStore
+                        .getState()
+                        .cancelMessageSend(message.conversationId, message.localId)
+                  : undefined
+              }
+              onRetryFailed={
+                status === "error"
+                  ? () =>
+                      void useChatStore
+                        .getState()
+                        .retryMessageSend(message.conversationId, message.localId)
+                  : undefined
+              }
               onDeleteFailed={
                 status === "error" ? () => void handleDelete() : undefined
               }

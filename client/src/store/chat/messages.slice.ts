@@ -36,9 +36,12 @@ export interface MessagesSlice {
   setCurrentUserId: (id: string | null) => void;
   setActiveConversation: (conversationId: string | null) => Promise<void>;
   refreshActiveConversation: (conversationId: string) => Promise<void>;
+  loadMoreMessages: (conversationId: string) => Promise<number>;
   markConversationRead: (conversationId: string) => void;
   applyMessagesRead: (conversationId: string, readerId: string) => void;
   removeLocalMessage: (conversationId: string, localId: string) => void;
+  cancelMessageSend: (conversationId: string, localId: string) => void;
+  retryMessageSend: (conversationId: string, localId: string) => Promise<void>;
   sendNewMessage: (
     conversationId: string,
     input: SendMessageInput,
@@ -52,72 +55,25 @@ export interface MessagesSlice {
   onMessageReacted: (message: PopulatedMessage) => void;
 }
 
-function buildLoadMore(
-  set: (fn: (s: ChatStore) => Partial<ChatStore>) => void,
-  get: () => ChatStore,
-  conversationId: string
-) {
-  return async (): Promise<number> => {
-    const state = get();
-    const slice = state.messages[conversationId];
-    if (!slice || slice.isLoadingMore || !slice.hasMore) return 0;
+type PendingUploadEntry = {
+  conversationId: string;
+  abortController: AbortController;
+  input: SendMessageInput;
+  sender: PublicUser;
+};
 
-    set((s) => ({
-      messages: {
-        ...s.messages,
-        [conversationId]: { ...slice, isLoadingMore: true },
-      },
-    }));
+const pendingUploads = new Map<string, PendingUploadEntry>();
 
-    try {
-      const moreRes = await getMessages(
-        conversationId,
-        slice.nextCursor ?? undefined
-      );
-      const older = moreRes.data?.messages ?? [];
-      const nextCursor = moreRes.data?.nextCursor ?? null;
-
-      set((s) => {
-        const current = s.messages[conversationId];
-        if (!current) return s;
-
-        const merged = mergeOlderMessages(older, current.messages);
-
-        return {
-          messages: {
-            ...s.messages,
-            [conversationId]: {
-              ...current,
-              messages: merged,
-              hasMore: !!nextCursor,
-              nextCursor,
-              isLoadingMore: false,
-            },
-          },
-        };
-      });
-
-      return older.length;
-    } catch (err) {
-      set((s) => ({
-        messages: {
-          ...s.messages,
-          [conversationId]: {
-            ...get().messages[conversationId]!,
-            isLoadingMore: false,
-          },
-        },
-      }));
-      console.error(err);
-      return 0;
+export function clearPendingUploads(conversationId?: string): void {
+  for (const [localId, entry] of pendingUploads.entries()) {
+    if (!conversationId || entry.conversationId === conversationId) {
+      entry.abortController.abort();
+      pendingUploads.delete(localId);
     }
-  };
+  }
 }
 
 function createInitialSlice(
-  set: (fn: (s: ChatStore) => Partial<ChatStore>) => void,
-  get: () => ChatStore,
-  conversationId: string,
   messages: PopulatedMessage[],
   nextCursor: string | null
 ): ConversationMessages {
@@ -126,7 +82,6 @@ function createInitialSlice(
     hasMore: !!nextCursor,
     nextCursor,
     isLoadingMore: false,
-    loadMoreMessages: buildLoadMore(set, get, conversationId),
     isLoaded: true,
   };
 }
@@ -168,9 +123,6 @@ export const createMessagesSlice: StateCreator<
         messages: {
           ...state.messages,
           [conversationId]: createInitialSlice(
-            set,
-            get,
-            conversationId,
             res.data?.messages ?? [],
             res.data?.nextCursor ?? null
           ),
@@ -197,13 +149,7 @@ export const createMessagesSlice: StateCreator<
           return {
             messages: {
               ...state.messages,
-              [conversationId]: createInitialSlice(
-                set,
-                get,
-                conversationId,
-                freshMessages,
-                nextCursor
-              ),
+              [conversationId]: createInitialSlice(freshMessages, nextCursor),
             },
           };
         }
@@ -225,6 +171,67 @@ export const createMessagesSlice: StateCreator<
       }
     } catch (err) {
       console.error("Failed to refresh conversation after reconnect:", err);
+    }
+  },
+
+  loadMoreMessages: async (conversationId) => {
+    const slice = get().messages[conversationId];
+    if (!slice || slice.isLoadingMore || !slice.hasMore) return 0;
+
+    set((s) => {
+      const current = s.messages[conversationId];
+      if (!current) return s;
+      return {
+        messages: {
+          ...s.messages,
+          [conversationId]: { ...current, isLoadingMore: true },
+        },
+      };
+    });
+
+    try {
+      const moreRes = await getMessages(
+        conversationId,
+        slice.nextCursor ?? undefined
+      );
+      const older = moreRes.data?.messages ?? [];
+      const nextCursor = moreRes.data?.nextCursor ?? null;
+
+      set((s) => {
+        const current = s.messages[conversationId];
+        if (!current) return s;
+
+        return {
+          messages: {
+            ...s.messages,
+            [conversationId]: {
+              ...current,
+              messages: mergeOlderMessages(older, current.messages),
+              hasMore: !!nextCursor,
+              nextCursor,
+              isLoadingMore: false,
+            },
+          },
+        };
+      });
+
+      return older.length;
+    } catch (err) {
+      set((s) => {
+        const current = s.messages[conversationId];
+        if (!current) return s;
+        return {
+          messages: {
+            ...s.messages,
+            [conversationId]: {
+              ...current,
+              isLoadingMore: false,
+            },
+          },
+        };
+      });
+      console.error(err);
+      return 0;
     }
   },
 
@@ -305,6 +312,13 @@ export const createMessagesSlice: StateCreator<
 
     const optimisticUrls = input.files?.map((f) => URL.createObjectURL(f)) ?? [];
 
+    pendingUploads.set(localId, {
+      conversationId,
+      abortController,
+      input,
+      sender,
+    });
+
     const optimisticMessage: MessageWithStatus = {
       _id: localId,
       localId,
@@ -326,12 +340,6 @@ export const createMessagesSlice: StateCreator<
       replyTo: input.replyPreview,
       status: "sending",
       progress: 0,
-      cancel() {
-        abortController.abort();
-      },
-      retry: () => {
-        void get().sendNewMessage(conversationId, input, sender, localId);
-      },
     };
 
     set((state) => {
@@ -360,9 +368,6 @@ export const createMessagesSlice: StateCreator<
             isLoadingMore: existing?.isLoadingMore ?? false,
             hasMore: existing?.hasMore ?? false,
             nextCursor: existing?.nextCursor ?? null,
-            loadMoreMessages:
-              existing?.loadMoreMessages ??
-              buildLoadMore(set, get, conversationId),
           },
         },
       };
@@ -408,6 +413,7 @@ export const createMessagesSlice: StateCreator<
       for (const url of optimisticUrls) {
         revokeBlobUrl(url);
       }
+      pendingUploads.delete(localId);
 
       const realMessage = res.data?.message;
       if (!realMessage) return;
@@ -452,6 +458,7 @@ export const createMessagesSlice: StateCreator<
       }
 
       if (err instanceof AxiosError && err.code === "ERR_CANCELED") {
+        pendingUploads.delete(localId);
         set((state) => {
           const slice = state.messages[conversationId];
           if (!slice) return {};
@@ -503,7 +510,22 @@ export const createMessagesSlice: StateCreator<
     }
   },
 
+  cancelMessageSend: (_conversationId, localId) => {
+    const entry = pendingUploads.get(localId);
+    if (entry) {
+      entry.abortController.abort();
+      pendingUploads.delete(localId);
+    }
+  },
+
+  retryMessageSend: async (conversationId, localId) => {
+    const entry = pendingUploads.get(localId);
+    if (!entry) return;
+    await get().sendNewMessage(conversationId, entry.input, entry.sender, localId);
+  },
+
   removeLocalMessage: (conversationId, localId) => {
+    pendingUploads.delete(localId);
     set((state) => {
       const slice = state.messages[conversationId];
       if (!slice) return state;
