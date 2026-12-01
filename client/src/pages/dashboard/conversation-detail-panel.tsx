@@ -9,6 +9,7 @@ import {
   leaveConversation,
   deleteConversation,
 } from "@/api/methods/conversation";
+import { executeLeaveGroup } from "@/lib/conversation-actions";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/store/chat";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
@@ -159,20 +160,15 @@ export function ConversationDetailPanel({
   };
 
   const handleLeaveGroup = async () => {
-    try {
-      const res = await leaveConversation(conversation._id);
-      if (res.data?.conversation) {
-        onConversationUpdated(res.data.conversation);
-      }
-      removeConversationLocally(conversation._id);
-      onClose();
-      toast.success("Left group successfully");
-    } catch (err) {
-      removeConversationLocally(conversation._id);
-      onClose();
-      console.error(err);
-      toast.success("Left group successfully");
-    }
+    await executeLeaveGroup({
+      conversationId: conversation._id,
+      leaveConversationFn: leaveConversation,
+      onConversationUpdated,
+      removeConversationLocally,
+      onClose,
+      onSuccess: (msg) => toast.success(msg),
+      onError: (msg) => toast.error(msg),
+    });
   };
 
   const handleDeleteGroup = async () => {
