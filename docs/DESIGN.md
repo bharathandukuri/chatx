@@ -5,132 +5,158 @@
 ChatX combines the utility and calm spatial clarity of **WhatsApp Web** and **Telegram** with the structured component discipline of **Discord**, anchored by the crimson-rose brand identity already established on the approved Sign In and Create Account screens:
 
 - **Brand personality:** Focused, crisp, warm-neutral surfaces paired with a high-conviction crimson-rose primary accent (`#C20E3D` light / `#A31139` dark) rather than generic SaaS blue/violet.
-- **Hierarchy through luminance & subtle borders:** Separation between the navigation rail, conversation list, message canvas, and detail drawer comes from subtle surface steps and 1px hairline borders rather than heavy drop shadows.
-- **Accessibility first:** Every foreground/surface pair, interactive badge, and disabled primary button meets or exceeds **WCAG 2.1 AA** (`>= 4.5:1` normal text, `>= 3.0:1` UI components/icons). All motion respects `prefers-reduced-motion: reduce`.
-- **Token purity:** All UI colors derive from CSS custom properties in `client/src/index.css` mapped into Tailwind v4 `@theme inline` tokens—no ad-hoc hex utilities or un-tokenized colors in components.
+- **Hierarchy through luminance & subtle borders:** Separation between the navigation rail, conversation list, message canvas, and detail drawer comes from subtle surface steps and 1px hairline dividers (`--border`), while interactive form controls use a distinct higher-contrast `--input-border` (`>= 3:1`).
+- **Accessibility first:** Every foreground/surface pair, badge, link, tick, group sender hue, avatar fallback, control border, focus ring, and disabled primary button meets **WCAG 2.1 AA** (`>= 4.5:1` text, `>= 3.0:1` UI controls/icons). Motion respects `prefers-reduced-motion: reduce`.
+- **Token purity:** All UI colors derive from CSS custom properties in `client/src/index.css` mapped into Tailwind v4 `@theme inline` tokens—no hardcoded hex colors inside components.
 
 ---
 
 ## 2. Color Tokens & Computed Contrast Ratios
 
-Contrast ratios below are exact WCAG 2.1 luminance calculations for sRGB hex equivalents of the CSS tokens (`>= 4.5:1` normal text; `>= 3.0:1` non-text UI indicators).
+All ratios below are computed from exact sRGB hex equivalents via WCAG 2.1 relative luminance (`>= 4.5:1` normal text; `>= 3.0:1` UI borders, ticks, focus rings, status dots).
 
-### Light Mode Tokens
+### 2.1 Core Surfaces, Controls & Brand (Light / Dark)
 
-| Role / Token | Light Hex (`OKLCH` target) | Paired Background | WCAG Contrast | Notes |
-| --- | --- | --- | --- | --- |
-| `--background` | `#FFFFFF` (`oklch(1 0 0)`) | — | — | Primary page & modal surface |
-| `--sidebar` | `#FAFAF9` (`oklch(0.985 0.002 90)`) | — | — | Nav rail, conversation list, settings nav |
-| `--chat-canvas` | `#F7F5F4` (`oklch(0.970 0.003 50)`) | — | — | Active chat message stream canvas |
-| `--card` / `--popover` | `#FFFFFF` (`oklch(1 0 0)`) | — | — | Auth cards, settings cards, received bubbles |
-| `--muted` | `#F4F2F1` (`oklch(0.958 0.003 50)`) | — | — | Composer pill, quote surface, hover wells |
-| `--border` / `--input` | `#E7E3E1` (`oklch(0.916 0.006 50)`) | `#FFFFFF` | `1.28:1` hairline | Subtle structural hairlines (`--ring` handles focus >= 3:1) |
-| `--foreground` | `#1C1917` (`oklch(0.214 0.006 50)`) | `#FFFFFF` / `#F7F5F4` | **17.49:1** / **16.09:1** | Primary body & heading ink |
-| `--muted-foreground` | `#635D58` (`oklch(0.482 0.012 58)`) | `#FFFFFF` / `#F4F2F1` | **6.49:1** / **5.81:1** | Timestamps, secondary metadata, subtitles |
-| `--primary` / `--primary-foreground` | `#C20E3D` / `#FFF5F7` (`oklch(0.514 0.215 16)`) | `#FFF5F7` on `#C20E3D` | **5.74:1** | Primary CTA, active tab pill, brand mark |
-| `--primary-disabled` / `-foreground` | `#F3E4E8` / `#6E4A53` (border `#E5CCD3`) | `#6E4A53` on `#F3E4E8` | **6.17:1** | Replaces `opacity-50` wash-out with readable tinted state |
-| `--ring` | `#C20E3D` | `#FFFFFF` | **6.13:1** | Keyboard `:focus-visible` outlines |
-| `--bubble-sent` / `-foreground` | `#C20E3D` / `#FFF5F7` | `#FFF5F7` on `#C20E3D` | **5.74:1** | Own outgoing bubbles |
-| `--bubble-sent-muted` | `#FFE1E8` | `#C20E3D` | **5.02:1** | In-bubble timestamps, "(edited)", ticks on sent |
-| `--bubble-received` / `-foreground` | `#FFFFFF` / `#1C1917` | `#1C1917` on `#FFFFFF` | **17.49:1** | Peer incoming bubbles (`border: --border`) |
-| `--bubble-received-muted` | `#635D58` | `#FFFFFF` | **6.49:1** | In-bubble timestamps & metadata on received |
-| `--bubble-quote-bg` / `--bubble-quote-accent` | `#F4F2F1` / `#B00B37` | `#B00B37` on `#F4F2F1` | **6.38:1** | Reply quote surface & sender name highlight |
-| `--unread-badge` / `-foreground` | `#047857` / `#FFFFFF` | `#FFFFFF` on `#047857` | **5.48:1** | Unmuted unread counter pills |
-| `--unread-muted-badge` / `-foreground` | `#E7E5E4` / `#57534E` | `#57534E` on `#E7E5E4` | **6.08:1** | Dimmed unread count for muted conversations |
-| `--online-dot` | `#16A34A` | `#FFFFFF` (`2px` ring) | **3.30:1** | UI presence indicator (meets 3:1 non-text AA) |
-| `--destructive` / `-foreground` | `#C81E1E` / `#FFFFFF` | `#FFFFFF` on `#C81E1E` | **5.74:1** | Solid destructive CTA |
-| `--destructive-soft` / `-foreground` | `#FEF2F2` / `#991B1B` | `#991B1B` on `#FEF2F2` | **7.60:1** | Danger alerts, destructive list actions |
+| Token | Light Hex | Dark Hex | Light Contrast Target | Dark Contrast Target | Purpose |
+| --- | --- | --- | --- | --- | --- |
+| `--background` | `#FFFFFF` | `#121011` | — | — | App shell & modal canvas |
+| `--sidebar` | `#FAFAF9` | `#171415` | — | — | Nav rail, conversation list, settings nav |
+| `--chat-canvas` | `#F7F5F4` | `#121011` | — | — | Message stream background |
+| `--card` / `--popover` | `#FFFFFF` | `#1E1A1B` | — | — | Cards, popovers, dialogs, received bubbles (light) |
+| `--muted` | `#F4F2F1` | `#2A2527` | — | — | Composer input well, quote surfaces, chips |
+| `--border` | `#E7E3E1` | `oklch(1 0 0 / 12%)` | decorative hairline | decorative hairline | Structural dividers only |
+| `--input-border` | `#8A837E` | `#787270` | **3.73:1** (`#FFF`), **3.34:1** (`--muted`) | **3.64:1** (`--card`), **3.19:1** (`--muted`) | Interactive inputs, selects, textareas, checkboxes (`>= 3:1` UI AA) |
+| `--foreground` | `#1C1917` | `#F7F5F4` | **17.49:1** (`#FFF`), **16.09:1** (`--chat-canvas`) | **17.44:1** (`#121011`), **15.85:1** (`--card`) | Primary body & heading text |
+| `--muted-foreground` | `#635D58` | `#ACA6A4` | **6.49:1** (`#FFF`), **5.81:1** (`--muted`) | **7.17:1** (`--card`), **6.28:1** (`--muted`) | Subtitles, metadata, placeholders |
+| `--primary` / `-foreground` | `#C20E3D` / `#FFF5F7` | `#A31139` / `#FFF5F7` | **5.74:1** | **7.29:1** | Brand CTA, active tabs, unread badge |
+| `--primary-disabled` / `-fg` | `#F3E4E8` / `#6E4A53` | `#352429` / `#C9AEB5` | **6.17:1** (border `#E5CCD3`) | **7.11:1** (border `#4D353C`) | Opaque disabled primary state (replaces `opacity-50` wash-out) |
+| `--destructive` / `-fg` | `#C23B00` / `#FFFFFF` | `#BD3900` / `#FFFFFF` | **5.36:1** | **5.60:1** | Vermilion / orange-red solid CTA (**confirmation dialogs only**) |
+| `--destructive-soft` / `-fg` | `#FFF0E8` / `#9A2E00` | `#331910` / `#FFA07A` | **6.83:1** (text on `#FFF`: `#B83700` **5.86:1**) | **8.20:1** (text on `--card`: `#FF8A5B` **7.42:1**) | Default destructive actions, invalid field borders & error text |
+| `--unread-badge` / `-fg` | `#C20E3D` / `#FFF5F7` | `#C20E3D` / `#FFF5F7` | **5.74:1** | **5.74:1** | Unmuted unread counter pills (brand crimson) |
+| `--unread-muted-badge` / `-fg` | `#E7E5E4` / `#57534E` | `#353133` / `#C6C0C1` | **6.08:1** | **7.15:1** | Dimmed unread count for muted conversations + `BellOff` icon |
+| `--online-dot` | `#16A34A` | `#22C55E` | **3.30:1** (`#FFF` `2px` ring) | **7.56:1** (`#1E1A1B` `2px` ring) | Online presence dot (**green reserved strictly for online presence**) |
+| `--ring` | `#C20E3D` | `#E11D48` | **6.13:1** | **4.04:1** | Keyboard focus outlines |
 
-### Dark Mode Tokens
-
-| Role / Token | Dark Hex (`OKLCH` target) | Paired Background | WCAG Contrast | Notes |
-| --- | --- | --- | --- | --- |
-| `--background` | `#121011` (`oklch(0.174 0.005 15)`) | — | — | App shell & chat stream base |
-| `--sidebar` | `#171415` (`oklch(0.194 0.006 15)`) | — | — | Nav rail, conversation list, settings nav |
-| `--chat-canvas` | `#121011` (`oklch(0.174 0.005 15)`) | — | — | Message stream background |
-| `--card` / `--popover` | `#1E1A1B` (`oklch(0.222 0.008 15)`) | — | — | Elevated cards, popovers, dialogs |
-| `--muted` | `#2A2527` (`oklch(0.268 0.009 15)`) | — | — | Composer pill, secondary chips, hover wells |
-| `--border` / `--input` | `oklch(1 0 0 / 12%)` | `#1E1A1B` | subtle hairline | Crisp low-glare dividers |
-| `--foreground` | `#F7F5F4` (`oklch(0.970 0.003 50)`) | `#121011` / `#1E1A1B` | **17.44:1** / **15.85:1** | Primary ink on dark |
-| `--muted-foreground` | `#ACA6A4` (`oklch(0.728 0.009 40)`) | `#1E1A1B` / `#2A2527` | **7.17:1** / **6.28:1** | Timestamps, secondary metadata (`7.89:1` on `--background`) |
-| `--primary` / `--primary-foreground` | `#A31139` / `#FFF5F7` (`oklch(0.455 0.188 14)`) | `#FFF5F7` on `#A31139` | **7.29:1** | Primary CTA, active brand accent |
-| `--primary-disabled` / `-foreground` | `#352429` / `#C9AEB5` (border `#4D353C`) | `#C9AEB5` on `#352429` | **7.11:1** | Clear inactive look while keeping label > 7:1 |
-| `--ring` | `#E11D48` | `#121011` | **4.04:1** | Focus ring visibility on dark surfaces (>= 3:1 UI AA) |
-| `--bubble-sent` / `-foreground` | `#A31139` / `#FFF5F7` | `#FFF5F7` on `#A31139` | **7.29:1** | Outgoing bubbles |
-| `--bubble-sent-muted` | `#FFD4DF` | `#A31139` | **5.84:1** | In-bubble timestamps, "(edited)", ticks on sent |
-| `--bubble-received` / `-foreground` | `#242021` / `#F5F3F2` | `#F5F3F2` on `#242021` | **14.56:1** | Incoming bubbles |
-| `--bubble-received-muted` | `#B3ADAB` | `#242021` | **7.27:1** | In-bubble timestamps & metadata on received |
-| `--bubble-quote-bg` / `--bubble-quote-accent` | `#2D2729` / `#FF7596` | `#FF7596` on `#2D2729` | **5.74:1** | Fixes unreadable dark-crimson-on-charcoal quote sender |
-| `--unread-badge` / `-foreground` | `#34D399` / `#042419` | `#042419` on `#34D399` | **8.59:1** | High-clarity dark-mode unread pill |
-| `--unread-muted-badge` / `-foreground` | `#353133` / `#C6C0C1` | `#C6C0C1` on `#353133` | **7.15:1** | Dimmed unread count for muted conversations |
-| `--online-dot` | `#22C55E` | `#1E1A1B` (`2px` ring) | **7.56:1** | Live presence dot |
-| `--destructive` / `-foreground` | `#B91C1C` / `#FFF5F5` | `#FFF5F5` on `#B91C1C` | **6.05:1** | Solid destructive action |
-| `--destructive-soft` / `-foreground` | `#2B181A` / `#FCA5A5` | `#FCA5A5` on `#2B181A` | **8.86:1** | Dark-mode danger alerts, leave/delete buttons |
+**Note on Destructive vs Brand Primary:** Brand primary stays cool crimson-rose (`#C20E3D` / `#A31139`, OKLCH hue `~14°–17°`), while destructive shifts decisively warm to vermilion orange-red (`#C23B00` / `#BD3900`, OKLCH hue `~35°`) so destructive actions, invalid form borders, and error helper text never read as brand accents—especially in confirmation dialogs and dark mode. Non-dialog destructive controls use soft or outline destructive styling by default; solid `--destructive` is reserved for final confirmation buttons inside dialogs.
 
 ---
 
-## 3. Typography, Spacing, Radii, Shadows & Motion
+### 2.2 Chat Bubbles — Option A vs Option B (Pending Style Tile Selection)
 
-### Typography
-- **Font families (already self-hosted via `@fontsource-variable`):**
-  - Body / UI (`--font-sans`): `'Figtree Variable', sans-serif`
-  - Headings / Brand (`--font-heading`): `'Nunito Sans Variable', sans-serif`
-  - Technical / Code / OTP (`--font-mono`): `'Geist Mono Variable', monospace`
-- **Numeric discipline:** `tabular-nums` applied to timestamps, unread badges, cooldown timers, file sizes, and character counters.
-- **Scale:**
-  - `xs` (`12px` / `16px`): message metadata, badges, helper hints
-  - `sm` (`14px` / `20px`): message body text, conversation preview, form inputs & buttons
-  - `base` (`15px`–`16px` / `22px`–`24px`): mobile composer readability (prevents iOS auto-zoom `>= 16px`), dialog titles
-  - `lg`–`2xl` (`18px`–`24px` / `24px`–`32px`, `font-heading font-bold tracking-tight`): page headers (`Sign in`, `Settings`, conversation hero titles)
+Both sent-bubble candidates appear side-by-side in `docs/style-tile.html` for visual selection before Step 2:
 
-### Spacing, Radii & Elevation
-- **Spacing scale:** Base `4px` Tailwind grid (`1` = `4px`, `2` = `8px`, `3` = `12px`, `4` = `16px`, `5` = `20px`, `6` = `24px`, `8` = `32px`).
-- **Radii (`--radius: 0.5rem` = `8px`):**
-  - Micro chips / quote bars: `rounded-md` (`6px`) – `rounded-lg` (`8px`)
-  - Inputs, nav items, secondary buttons: `rounded-xl` (`12px`)
-  - Message bubbles & settings cards: `rounded-2xl` (`16px`), with subtle `4px` corner tightening (`rounded-br-sm` / `rounded-bl-sm`) on grouped tail bubbles
-  - Auth shell card & modals: `rounded-3xl` (`24px`)
-  - Primary pill buttons / badges / avatars: `rounded-full`
-- **Shadows:**
-  - Light cards & floating controls: `0 1px 2px rgba(0,0,0,0.04)` (`shadow-xs`), Auth card `0 18px 48px -16px rgba(0,0,0,0.12)`
-  - Dark cards: Rely on `1px` border luminance step (`border-border`) with deeper ambient card shadow (`0 24px 60px -18px rgba(0,0,0,0.65)`)
-
-### Motion
-- Micro-interactions (hover, active pill, switch): `150ms cubic-bezier(0.2, 0, 0, 1)`
-- Drawers, panels, lightbox, modals: `200ms cubic-bezier(0.16, 1, 0.3, 1)`
-- Every transition and keyframe uses `motion-reduce:transition-none` / `motion-reduce:animate-none` (`@media (prefers-reduced-motion: reduce)`).
-
----
-
-## 4. Main Screen Layout Grid & Breakpoints
-
-| Zone | Mobile (`< 768px`, tested at `320px` & `390px`) | Tablet / Small Desktop (`768px` – `1023px`, `md:`) | Desktop (`>= 1024px`, `lg:`) |
+| Token | Received Bubble (Shared) | Option A: Solid Brand Crimson Sent | Option B: Soft Rose Tint Sent (Telegram/WhatsApp Style) |
 | --- | --- | --- | --- |
-| **Nav Rail** | Bottom bar (`h-16`) visible **only** on conversation list view (hidden inside open chat thread) | Left vertical rail (`w-[68px]`, `shrink-0`) | Left vertical rail (`w-[72px]`, `shrink-0`) |
-| **Conversation List** | Full viewport (`w-full`) when no chat open | Fixed column (`w-[320px]`, `shrink-0`) | Fixed column (`w-[356px]`, `shrink-0`) |
-| **Chat Area** | Full viewport (`w-full`) when chat is active, back arrow in compact header | Flexible center (`flex-1 min-w-0`) | Flexible center (`flex-1 min-w-0`) |
-| **Details Panel** | Full-screen overlay/sheet (`inset-0 z-50`) | Slide-over drawer (`w-[320px]`) so chat area stays >= `380px` | Docked right column (`w-[348px]`, `shrink-0`) |
+| **Light bg / fg** | `#FFFFFF` / `#1C1917` (**17.49:1**) | `#C20E3D` / `#FFF5F7` (**5.74:1**) | `#FCE7EC` / `#2B0B14` (**15.32:1**) + `1px` `#F3C8D4` |
+| **Light muted (time/edit)** | `#635D58` (**6.49:1**) | `#FFE1E8` (**5.02:1**) | `#6E4450` (**6.82:1**) |
+| **Light link color** | `#0369A1` (**5.93:1**, underlined) | `#FFFFFF` (**6.13:1**, bold underline) | `#880E33` (**8.24:1**, bold underline) |
+| **Light quote box bg** | `#F4F2F1` (bar `#B00B37`) | `#FFF3F5` frosted quote card | `#FFFFFF` card (bar `#C20E3D`) |
+| **Dark bg / fg** | `#242021` / `#F5F3F2` (**14.56:1**) | `#A31139` / `#FFF5F7` (**7.29:1**) | `#3A1A24` / `#FCEEF2` (**13.78:1**) + `1px` `#592937` |
+| **Dark muted (time/edit)** | `#B3ADAB` (**7.27:1**) | `#FFD4DF` (**5.84:1**) | `#D8A6B4` (**7.41:1**) |
+| **Dark link color** | `#60A5FA` (**6.34:1**, underlined) | `#FFFFFF` (**7.79:1**, bold underline) | `#7DD3FC` (**9.31:1**, bold underline) |
+| **Dark quote box bg** | `#2D2729` (bar `#FF7596`) | `#2B131A` dark plum quote card | `#242021` card (bar `#FF7596`) |
 
-- **Zero horizontal overflow rule:** Every horizontal container applies `min-w-0` and `overflow-x-hidden` (checked at `320px`, `390px`, `768px`, `1024px`, and `1440px`).
+---
+
+### 2.3 Message Status Ticks, Group Sender Palette & Avatar Fallbacks
+
+- **Message status ticks (distinct from both sent muted ink and green online dot):**
+  - `--tick-sending`: `--bubble-sent-muted` at clock/pending icon
+  - `--tick-sent` / `--tick-delivered`: `--bubble-sent-muted` (sent bubble) / `--bubble-received-muted` (received bubble)
+  - `--tick-read` (bright azure/cyan):
+    - Light: `#A5F3FC` (**4.91:1** on Option A `#C20E3D`), `#0369A1` (**5.02:1** on Option B `#FCE7EC` & **5.93:1** on received `#FFFFFF`)
+    - Dark: `#7DD3FC` (**4.67:1** on Option A `#A31139`), `#38BDF8` (**7.24:1** on Option B `#3A1A24` & **7.52:1** on received `#242021`)
+
+- **8 Deterministic Group Sender-Name Colors** (`senderIndex = hash(userId) % 8`; every hue tested `>= 5.0:1` AA on received bubble, quote card surfaces, Option A quote card, and Option B bubble):
+
+| Slot | Hue | Light Color (Min CR vs `#FFF` / `#F4F2F1` / Quote / Opt B) | Dark Color (Min CR vs `#242021` / `#2D2729` / Quote / Opt B) |
+| --- | --- | --- | --- |
+| `0` | Berry | `#B01040` (`>= 5.94:1`) | `#FF7A9E` (`>= 5.95:1`) |
+| `1` | Rust | `#B03F00` (`>= 5.00:1`) | `#FF9E6B` (`>= 7.22:1`) |
+| `2` | Amber | `#875500` (`>= 5.34:1`) | `#F5C451` (`>= 9.00:1`) |
+| `3` | Forest | `#0E6B43` (`>= 5.55:1`) | `#56DBA0` (`>= 8.39:1`) |
+| `4` | Teal | `#086972` (`>= 5.43:1`) | `#4DD9E5` (`>= 8.63:1`) |
+| `5` | Cobalt | `#1D54B8` (`>= 5.90:1`) | `#82B8FF` (`>= 7.15:1`) |
+| `6` | Indigo | `#5B35B5` (`>= 6.78:1`) | `#BC9EFF` (`>= 6.61:1`) |
+| `7` | Plum | `#8E2285` (`>= 6.54:1`) | `#EC8CE6` (`>= 6.60:1`) |
+
+- **8 Avatar Initials Fallback Pairs** (`hash(userId) % 8`, `>= 6.15:1` light & `>= 9.57:1` dark; `Deleted user` uses neutral `#E7E5E4` / `#57534E` **6.08:1** light and `#353133` / `#C6C0C1` **7.15:1** dark):
+  - Light (`fg` on `bg`): `#8E0D34/#FFE4EC` (**7.78:1**), `#9A3412/#FFEDD5` (**6.38:1**), `#854D0E/#FEF3C7` (**6.15:1**), `#065F46/#D1FAE5` (**6.78:1**), `#155E75/#CFFAFE` (**6.49:1**), `#1E40AF/#DBEAFE` (**7.15:1**), `#4C1D95/#EDE9FE` (**9.23:1**), `#701A75/#FAE8FF` (**8.62:1**).
+  - Dark (`fg` on `bg`): `#FFC2D2/#4A1828` (**9.57:1**), `#FFD0B0/#45210F` (**10.09:1**), `#FDE68A/#3F2E0A` (**10.50:1**), `#A7F3D0/#0B3B2A` (**9.79:1**), `#A5F3FC/#0D3844` (**10.10:1**), `#BFDBFE/#172D54` (**9.60:1**), `#DDD6FE/#2B1B54` (**10.90:1**), `#F5D0FE/#3D1747` (**10.86:1**).
+
+---
+
+### 2.4 Semantic States, Overlays & Scrollbar Tokens
+
+- **Conversation rows:** `--row-hover` (`#F2EFEE` light / `#231F20` dark); `--row-selected` (`#FCE9EE` light with `2px` `--primary` accent / `#321A22` dark with subtle `#5A2A39` border).
+- **Date separator chip:** Centered floating pill (`Today`, `Yesterday`, `Nov 29, 2026`), `--card` background with `1px solid var(--border)`, `11px`–`12px` `font-medium`, `--muted-foreground` (`shadow-2xs`).
+- **Unread divider:** Horizontal `1px` hairline (`--primary/35`) splitting around a centered pill `"N new messages"` with `color: var(--quote-accent)` (`#B00B37` light / `#FF7596` dark) on tinted pill bg (`#FCE7EC` light / `#351923` dark).
+- **System message:** Centered borderless capsule (`"Bob was added to the group"`), `--muted` background, `12px` `--muted-foreground`, `px-3 py-1 rounded-full`.
+- **Reply-jump highlight flash:** `1.4s` background/ring pulse using `--highlight-flash` (`rgba(194, 14, 61, 0.16)` light / `rgba(255, 117, 150, 0.22)` dark) fading smoothly; under `prefers-reduced-motion`, swaps animation for a steady `1.2s` `2px` ring without pulsing.
+- **Skeleton shimmer:** `--skeleton-base` (`#EAE6E4` light / `#272224` dark) sweeping to `--skeleton-highlight` (`#F7F5F4` light / `#352E31` dark) over `1.4s`; static solid `--skeleton-base` when `prefers-reduced-motion: reduce`.
+- **Overlays & Scrims:**
+  - Modal / drawer scrim (`--scrim`): `oklch(0.10 0.005 15 / 50%)` light, `oklch(0.05 0.005 15 / 72%)` dark + `backdrop-blur-[2px]`.
+  - Lightbox backdrop (`--lightbox-scrim`): `oklch(0.08 0.005 15 / 92%)` with high-contrast `#F7F5F4` icon buttons.
+  - Drag-and-drop overlay: `2px dashed var(--primary)` border over frosted `var(--background)/88` backdrop + centered drop target card.
+- **Inline code / mono:** `font-mono text-[0.875em] rounded-md px-1.5 py-0.5 bg-[var(--code-bg)] border border-[var(--code-border)]` (`#F2EFED` / `#E2DCDA` light; `#2C2628` / `#423A3D` dark — on Option A solid sent bubbles, frosted translucent dark `#7A0826` with `#FFF5F7` text).
+- **Toasts:** `--popover` background with `1px solid var(--border)` (info/default), emerald accent border for success, vermilion `--destructive-soft` for errors.
+- **Scrollbar:** `6px` slim thumb `--scrollbar-thumb` (`#CEC8C5` light / `#433D3F` dark) hovering to `--scrollbar-thumb-hover` (`#9E9692` light / `#686063` dark), transparent track.
+- **Focus rings:**
+  - Controls & links: `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]`.
+  - Inside dark/crimson Option A bubbles (links, reaction chips, inline actions): `focus-visible:ring-[#FFFFFF] focus-visible:ring-offset-[#C20E3D]` (or `--ring-inverse: #FFFFFF` with `2px` offset matching parent bubble).
+  - Image & media thumbnails: high-visibility dual outline `focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-2 focus-visible:outline-[#121011]` (`box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px #FFFFFF` or outer/inner ring so focus stays crisp over both bright white photos and pure black frames).
+
+---
+
+## 3. Typography, Spacing, Radii, Motion & Z-Index Scale
+
+### Typography & Scale
+- **Fonts (`@fontsource-variable`):** `--font-sans: 'Figtree Variable', sans-serif`; `--font-heading: 'Nunito Sans Variable', sans-serif`; `--font-mono: 'Geist Mono Variable', monospace`.
+- **Numeric rule:** `font-variant-numeric: tabular-nums` on timestamps, unread pills, countdowns, file sizes, and character counters.
+- **Type scale:** `11px/16px` (micro chips), `12px/16px` (metadata/errors), `14px/20px` (messages, inputs, buttons), `15px/22px` (chat body), `16px/24px` (mobile composer to prevent iOS zoom), `20px–24px` (`font-heading font-bold tracking-tight` page & dialog headers).
+
+### Spacing, Radii & Motion
+- **Spacing:** `4px` base unit (`4, 8, 12, 16, 20, 24, 32`).
+- **Radii (`--radius: 0.5rem` = `8px`):** `rounded-md` (`6px`) chips, `rounded-xl` (`12px`) inputs/buttons/nav pills, `rounded-2xl` (`16px`) bubbles & settings cards (tightened `4px` inner corner on grouped tails), `rounded-3xl` (`24px`) auth & modal cards, `rounded-full` avatars & primary pills.
+- **Motion:** `150ms cubic-bezier(0.2, 0, 0, 1)` micro states; `200ms cubic-bezier(0.16, 1, 0.3, 1)` drawers/dialogs/lightbox; `motion-reduce:transition-none motion-reduce:animate-none` everywhere.
+
+### Z-Index Scale
+| Layer | Token | Value | Components |
+| --- | --- | --- | --- |
+| Base stream & docked panes | `--z-base` | `0` | Conversation list, message stream, docked details |
+| Sticky stream chrome | `--z-sticky` | `10` | Chat header, date separator chips, settings header |
+| Floating chat overlays | `--z-floating` | `20` | Scroll-to-latest pill, drag-and-drop overlay |
+| Primary navigation | `--z-nav` | `30` | Desktop nav rail, mobile bottom nav bar |
+| Slide-over drawers | `--z-drawer` | `40` | Details slide-over (`768px`–`1279px` & mobile), settings mobile sheet |
+| Menus & pickers | `--z-dropdown` | `50` | Context menus, popovers, calendar, emoji picker |
+| Modal dialogs | `--z-dialog` | `60` | Confirmation & credential dialogs |
+| Full-screen media viewer | `--z-lightbox` | `70` | Image / video lightbox overlay |
+| Notifications | `--z-toast` | `80` | Sonner toast stack |
+
+---
+
+## 4. Layout Grid, Breakpoints & Width Arithmetic
+
+Details panel docks **only at `>= 1280px` (`xl`)**. Between `768px` and `1279px` (`md` and `lg`), opening Group/Contact Info renders as a **`320px` slide-over drawer (`--z-drawer`)** over the chat area so the message thread never narrows below **`400px`**, and stays **>= `528px`** in every docked configuration.
+
+| Viewport Width | Tier | Nav Rail | Conversation List | Details Panel Behavior | Remaining Chat Area Arithmetic |
+| --- | --- | --- | --- | --- | --- |
+| `320px` / `390px` | Mobile (`< 768px`) | Bottom bar `h-16` on list view only (**hidden in open chat**) | Full width (`320px` / `390px`) when active | Full-screen sheet (`inset-0`) | `320px` / `390px` (`100%`) |
+| `768px` | Tablet (`md:`) | `68px` left rail | `300px` | `320px` slide-over drawer | `768 - 68 - 300 =` **`400px`** |
+| `1024px` | Small Desktop (`lg:`) | `72px` left rail | `320px` | `320px` slide-over drawer | `1024 - 72 - 320 =` **`632px`** |
+| `1280px` | Desktop (`xl:`) | `72px` left rail | `340px` | **`340px` docked** (or closed) | Closed: `1280 - 72 - 340 =` **`868px`** / Docked: `1280 - 72 - 340 - 340 =` **`528px`** (**>= 480px**) |
+| `1440px` | Standard Desktop (`xl:`) | `72px` left rail | `340px` | **`340px` docked** (or closed) | Closed: `1440 - 72 - 340 =` **`1028px`** / Docked: `1440 - 72 - 340 - 340 =` **`688px`** (**>= 480px**) |
+| `1920px` | Wide Desktop (`xl:`) | `72px` left rail | `340px` | **`340px` docked** (or closed) | Closed: `1920 - 72 - 340 =` **`1508px`** / Docked: `1920 - 72 - 340 - 340 =` **`1168px`** (**>= 480px**; stream readable column max-width `820px`) |
+
+- **Zero horizontal overflow:** All pane wrappers enforce `min-w-0` and `overflow-x-hidden` across `320px`–`1920px`.
 
 ---
 
 ## 5. Planned Fixes for Baseline Visual Issues (Stops 5a–5f)
 
-The baseline Stop 5.0 screenshots surfaced five concrete visual issues; each maps directly to tokens or stops below:
-
-1. **Washed-out disabled primary buttons (`Auth`, `Settings`, `Dialogs`)** — **Fixed in Stop 5a**:
-   - *Cause:* `Button` in `client/src/components/ui/button.tsx` uses generic `disabled:opacity-50`, diluting crimson `--primary` against white or dark backgrounds and dropping contrast below `2.5:1`.
-   - *Fix:* Replace opacity fading on `variant="default"` disabled state with dedicated opaque `--primary-disabled`, `--primary-disabled-foreground`, and `--primary-disabled-border` tokens (`6.17:1` light, `7.11:1` dark), keeping disabled states clearly inactive yet legible.
-2. **Low-contrast text on dark-mode chat (deleted reply quote sender labels)** — **Fixed in Stop 5d (via Stop 5a token)**:
-   - *Cause:* In dark mode, quoted sender names on received bubbles use `text-primary` (`#A31139`) over dark charcoal (`~2.2:1`).
-   - *Fix:* Introduce `--bubble-quote-accent` (`#B00B37` light, `#FF7596` dark) paired with `--bubble-quote-bg`, raising dark quote label contrast to **5.74:1**.
-3. **Mobile bottom nav staying visible inside an open chat thread** — **Fixed in Stop 5b**:
-   - *Cause:* `AppNav` mobile bar remains mounted below `ChatWindow` when `activeConversationId` is open at `< 768px`, stealing ~64px vertical height above/below the composer.
-   - *Fix:* Hide the mobile bottom bar whenever a conversation route/selection is active below `md:` (`768px`), relying on the chat header Back action to return to Chats/Groups + nav bar.
-4. **Missing mute indicator and un-dimmed unread pill on muted conversations** — **Fixed in Stop 5c**:
-   - *Cause:* `ConversationItem` renders unread counts identically in bright emerald whether muted or unmuted, with no bell-off icon.
-   - *Fix:* Show a subtle `BellOff` icon beside muted conversation names/timestamps and render muted unread counts with `--unread-muted-badge` / `--unread-muted-badge-foreground` instead of `--unread-badge`.
-5. **Timestamps and status ticks sitting outside message bubbles** — **Fixed in Stop 5d**:
-   - *Cause:* Timestamps, `(edited)` labels, and read-receipt double-ticks currently render in a separate row beneath bubbles, inflating vertical rhythm and detaching status from the message.
-   - *Fix:* Tuck timestamps, `(edited)`, and delivery/read ticks inside the bottom-right corner of bubbles using `--bubble-sent-muted` (`5.02:1` / `5.84:1`) and `--bubble-received-muted` (`6.49:1` / `7.27:1`), grouping consecutive same-sender messages cleanly.
+1. **Washed-out disabled primary buttons** — **Stop 5a:** Replace `disabled:opacity-50` fade on `variant="default"` buttons with opaque `--primary-disabled` / `--primary-disabled-foreground` (`6.17:1` light, `7.11:1` dark).
+2. **Low-contrast dark-mode deleted quote text** — **Stop 5d (tokens in 5a):** Replace dark-crimson text on charcoal quotes with `--bubble-quote-accent` (`#FF7596` on `#2D2729`, **5.74:1**), ensuring AA legibility across all 8 group sender hues inside quotes too.
+3. **Mobile bottom nav staying visible inside an open chat** — **Stop 5b:** Hide the `< 768px` bottom nav bar when `activeConversationId` is open, using the chat header back button to return to lists and reclaiming ~64px vertical height for messages and the composer.
+4. **Missing mute icon & un-dimmed unread pill on muted chats** — **Stop 5c:** Render `BellOff` beside muted conversation names and swap bright brand-crimson `--unread-badge` pills to dimmed neutral `--unread-muted-badge` (`6.08:1` light / `7.15:1` dark). Also reserve emerald/green strictly for `--online-dot`.
+5. **Timestamps and status ticks sitting outside bubbles** — **Stop 5d:** Tuck timestamp, `(edited)`, `--tick-sent`, and distinct `--tick-read` double-ticks inside the bottom-right corner of message bubbles, grouping consecutive messages from the same sender cleanly.
+6. **Low-contrast control borders & overlapping destructive hue (new in brief review)** — **Stop 5a:** Introduce `--input-border` (`>= 3:1` in light & dark) on inputs/selects/textareas/checkboxes (with before/after screenshots for Login & Register approval), and shift destructive palette to warm orange-red (`#C23B00` / `#BD3900`).
