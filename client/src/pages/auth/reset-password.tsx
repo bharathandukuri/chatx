@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { AuthLayoutShell } from "@/components/auth/AuthLayoutShell";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
+import useAuth from "@/context/auth.context";
 import { decodeJWT } from "@/utils/jwt";
 import { ArrowLeft, Clock, XCircle } from "lucide-react";
 
@@ -33,6 +34,7 @@ function inspectResetToken(token: string): InitialTokenState {
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
+  const { isAuthenticated, clearAuth } = useAuth();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
 
@@ -47,6 +49,9 @@ export default function ResetPasswordPage() {
     rejectedState?.status ?? initialTokenState;
 
   const handleSuccess = () => {
+    if (isAuthenticated) {
+      clearAuth();
+    }
     navigate("/auth/login", { replace: true });
   };
 

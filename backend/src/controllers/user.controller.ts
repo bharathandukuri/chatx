@@ -7,11 +7,13 @@ import {
   getUsersQuerySchema,
   changePasswordSchema,
   changeEmailSchema,
+  deleteAccountSchema,
   setup2FASchema,
   verify2FASchema,
   disable2FASchema,
   changeUsernameSchema,
 } from "@/schema/user.schema";
+import { BadRequestError } from "@/utils/app-error";
 import { successResponse } from "@/utils/api-response";
 import { clearRefreshCookie } from "@/utils/cookies";
 import {
@@ -113,6 +115,16 @@ export const changeEmailHandler = asyncHandler(async (req, res) => {
 });
 
 export const deleteAccountHandler = asyncHandler(async (req, res) => {
+  const { currentPassword } = (req.validated?.body ??
+    deleteAccountSchema.parse(req.body ?? {})) as { currentPassword?: string };
+
+  if (currentPassword !== undefined) {
+    const isPasswordValid = await req.user!.comparePassword(currentPassword);
+    if (!isPasswordValid) {
+      throw new BadRequestError("Invalid password", "INVALID_CREDENTIALS");
+    }
+  }
+
   await deleteAccount(req.user!._id.toString());
   clearRefreshCookie(req, res);
   return successResponse(res, HTTP_STATUS.OK, "Account permanently deleted");

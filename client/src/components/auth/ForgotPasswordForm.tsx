@@ -21,6 +21,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  Info,
   KeyRound,
   Mail,
   Send,
@@ -28,13 +29,19 @@ import {
 import { Link } from "react-router-dom";
 
 interface ForgotPasswordFormProps {
+  initialEmail?: string;
+  isAuthenticated?: boolean;
   onAnnouncement?: (message: string) => void;
 }
 
 const GENERIC_FORGOT_CONFIRMATION =
   "If an account matches that email address, we've sent a password reset link. Check your inbox and spam folder.";
 
-export function ForgotPasswordForm({ onAnnouncement }: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({
+  initialEmail = "",
+  isAuthenticated = false,
+  onAnnouncement,
+}: ForgotPasswordFormProps) {
   const { mutateAsync: forgotPasswordAsync } = useForgotPassword();
   const { secondsLeft, isCoolingDown, startCooldown } = useCooldown(60);
 
@@ -42,7 +49,7 @@ export function ForgotPasswordForm({ onAnnouncement }: ForgotPasswordFormProps) 
   const [formError, setFormError] = useState<string | null>(null);
 
   const form = useAppForm({
-    defaultValues: { email: "" } satisfies ForgotPasswordSchemaType,
+    defaultValues: { email: initialEmail } satisfies ForgotPasswordSchemaType,
     validators: {
       onSubmit: forgotPasswordSchema,
       onBlur: forgotPasswordSchema,
@@ -82,6 +89,16 @@ export function ForgotPasswordForm({ onAnnouncement }: ForgotPasswordFormProps) 
       </CardHeader>
 
       <CardContent className="space-y-5">
+        {isAuthenticated && (
+          <Alert className="border-amber-500/35 bg-amber-500/10 text-amber-950 dark:text-amber-100">
+            <Info className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            <AlertTitle>Signed-in security notice</AlertTitle>
+            <AlertDescription className="text-amber-900/85 dark:text-amber-100/80">
+              Resetting your password will sign you out of all active devices and sessions.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {formError && (
           <Alert variant="destructive" className="border-destructive/40 bg-destructive/5">
             <AlertCircle className="h-4 w-4" />
@@ -156,10 +173,11 @@ export function ForgotPasswordForm({ onAnnouncement }: ForgotPasswordFormProps) 
 
       <CardFooter className="border-t border-border/50 pt-4">
         <Link
-          to="/auth/login"
+          to={isAuthenticated ? "/settings/account" : "/auth/login"}
           className="inline-flex w-full items-center justify-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to sign in
+          <ArrowLeft className="h-4 w-4" />{" "}
+          {isAuthenticated ? "Back to account settings" : "Back to sign in"}
         </Link>
       </CardFooter>
     </>

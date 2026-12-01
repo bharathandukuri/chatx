@@ -603,6 +603,21 @@ describe("Auth & session security integration", () => {
       });
     expect(changePwdRes.status).toBe(200);
 
+    // Current session stays active while older session was revoked by changePassword
+    const meWithCurrentToken = await request(app)
+      .get("/api/user/me")
+      .set("Authorization", `Bearer ${extraToken}`);
+    expect(meWithCurrentToken.status).toBe(200);
+
+    // Reject wrong currentPassword when supplied to delete-account without deleting user
+    const wrongDeleteRes = await request(app)
+      .delete("/api/user/delete-account")
+      .set("Authorization", `Bearer ${extraToken}`)
+      .send({ currentPassword: "WrongPassword123!" });
+    expect(wrongDeleteRes.status).toBe(400);
+    expect(wrongDeleteRes.body.code).toBe("INVALID_CREDENTIALS");
+    expect(await User.findById(user._id)).not.toBeNull();
+
     // Oldest surviving session from newestToken was revoked by changePassword
     const meWithOldToken = await request(app)
       .get("/api/user/me")

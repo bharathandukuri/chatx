@@ -31,6 +31,7 @@ import {
   changeUsernameSchema,
   checkUsernameQuerySchema,
   completeProfileSchema,
+  deleteAccountSchema,
   disable2FASchema,
   getUsersQuerySchema,
   reportUserSchema,
@@ -82,7 +83,11 @@ userRoutes.patch(
   validate({ body: changeUsernameSchema }),
   changeUsernameHandler,
 );
-userRoutes.delete("/delete-account", deleteAccountHandler);
+userRoutes.delete(
+  "/delete-account",
+  validate({ body: deleteAccountSchema }),
+  deleteAccountHandler,
+);
 
 // 2FA routes
 userRoutes.post(

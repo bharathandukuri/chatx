@@ -3,7 +3,17 @@ import { toast } from "sonner";
 
 type ErrorPayload = {
   message?: unknown;
+  code?: unknown;
 };
+
+/**
+ * Checks whether an API error represents an invalid current-password check.
+ */
+export function isInvalidPasswordError(err: unknown): boolean {
+  if (!(err instanceof AxiosError)) return false;
+  const data = err.response?.data as ErrorPayload | undefined;
+  return data?.code === "INVALID_CREDENTIALS";
+}
 
 /**
  * Extracts a server-provided error message from an AxiosError payload,

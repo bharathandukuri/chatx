@@ -100,3 +100,7 @@ export const disable2FASchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
   method: z.enum(["totp", "email"]).optional(),
 });
+
+export const deleteAccountSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required").optional(),
+});

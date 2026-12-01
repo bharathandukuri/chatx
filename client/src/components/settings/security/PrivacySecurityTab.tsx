@@ -1,22 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ChevronRight, Monitor } from "lucide-react";
 import { useGetMe } from "@/api/hooks/user";
+import { Button } from "@/components/ui/button";
 import { useDialogParam } from "@/hooks/use-dialog-param";
-import { PasswordSection } from "./PasswordSection";
 import { TwoFASection } from "./TwoFASection";
 import { PrivacySection } from "./PrivacySection";
 import { BlockedUsersSection } from "./BlockedUsersSection";
-
-import { ChangePasswordDialog } from "./ChangePasswordDialog";
-import { ForgotPasswordDialog } from "./ForgotPasswordDialog";
 import { TwoFASetupDialog } from "./TwoFASetupDialog";
 import { TwoFADisableDialog } from "./TwoFADisableDialog";
 
-type SecurityDialog =
-  | "password"
-  | "2fa-setup"
-  | "2fa-disable"
-  | "forgot-password";
+type SecurityDialog = "2fa-setup" | "2fa-disable";
 
 export function PrivacySecurityTab() {
   const { data: meData } = useGetMe();
@@ -40,13 +34,12 @@ export function PrivacySecurityTab() {
   return (
     <div className="animate-in space-y-6 duration-300 fade-in">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Privacy & Security</h1>
+        <h1 className="text-xl font-bold tracking-tight">Privacy &amp; Security</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage your password, two-factor authentication, and privacy settings.
+          Manage two-factor authentication, privacy controls, active sessions,
+          and blocked users.
         </p>
       </div>
-
-      <PasswordSection onOpenPasswordDialog={() => openDialog("password")} />
 
       <TwoFASection
         onOpenSetup={handleOpenSetup}
@@ -54,6 +47,32 @@ export function PrivacySecurityTab() {
       />
 
       <PrivacySection currentUser={currentUser} />
+
+      <div>
+        <h2 className="mb-3 px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          Sessions
+        </h2>
+        <div className="rounded-xl border border-border/50 bg-card shadow-xs">
+          <div className="flex items-center justify-between gap-4 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                <Monitor className="h-4.5 w-4.5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-medium">Active Sessions</p>
+                <p className="text-xs text-muted-foreground">
+                  Review signed-in devices and revoke access anytime
+                </p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" className="shrink-0 gap-1.5" asChild>
+              <Link to="/settings/sessions">
+                Manage <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </div>
 
       <BlockedUsersSection />
 
@@ -78,17 +97,6 @@ export function PrivacySecurityTab() {
           .
         </p>
       </div>
-
-      <ChangePasswordDialog
-        open={activeDialog === "password"}
-        onClose={closeDialog}
-      />
-
-      <ForgotPasswordDialog
-        open={activeDialog === "forgot-password"}
-        onClose={closeDialog}
-        email={currentUser?.email}
-      />
 
       <TwoFASetupDialog
         open={activeDialog === "2fa-setup"}

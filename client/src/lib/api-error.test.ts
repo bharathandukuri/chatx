@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AxiosError } from "axios";
-import { getApiErrorMessage, showApiError } from "./api-error.ts";
+import {
+  getApiErrorMessage,
+  isInvalidPasswordError,
+  showApiError,
+} from "./api-error.ts";
 
 test("getApiErrorMessage extracts non-empty server message from AxiosError", () => {
   const axiosErr = new AxiosError("Bad Request", "400", undefined, undefined, {
@@ -48,6 +52,27 @@ test("getApiErrorMessage falls back for non-Axios errors", () => {
     "Request failed"
   );
   assert.equal(getApiErrorMessage(null, "Request failed"), "Request failed");
+});
+
+test("isInvalidPasswordError detects INVALID_CREDENTIALS Axios errors only", () => {
+  const invalidPwdErr = new AxiosError("Bad Request", "400", undefined, undefined, {
+    status: 400,
+    statusText: "Bad Request",
+    headers: {},
+    config: {} as never,
+    data: { code: "INVALID_CREDENTIALS", message: "Invalid password" },
+  });
+  const otherErr = new AxiosError("Bad Request", "400", undefined, undefined, {
+    status: 400,
+    statusText: "Bad Request",
+    headers: {},
+    config: {} as never,
+    data: { code: "USERNAME_TAKEN", message: "Taken" },
+  });
+
+  assert.equal(isInvalidPasswordError(invalidPwdErr), true);
+  assert.equal(isInvalidPasswordError(otherErr), false);
+  assert.equal(isInvalidPasswordError(new Error("INVALID_CREDENTIALS")), false);
 });
 
 test("showApiError always invokes error notification for Axios and non-Axios errors", () => {
