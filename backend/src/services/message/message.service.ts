@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Conversation } from "@/models/conversation.model";
 import { FileSubDocument } from "@/models/file.model";
 import { Message } from "@/models/message.model";
@@ -8,6 +9,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/utils/app-error";
+import { encodeMessageCursor, parseMessageCursor } from "@/utils/message-cursor";
 import { MESSAGE_POPULATE, populateMessage } from "@/utils/message-populate";
 
 /** Verifies that a user belongs to the target conversation and returns the conversation document. */
@@ -183,17 +185,36 @@ export async function getMessages(
   };
 
   if (cursor) {
-    query.createdAt = { $lt: new Date(cursor) };
+    const parsed = parseMessageCursor(cursor);
+    if (!parsed) {
+      throw new BadRequestError("Invalid pagination cursor", "VALIDATION_ERROR");
+    }
+
+    if (parsed.id) {
+      query.$or = [
+        { createdAt: { $lt: parsed.createdAt } },
+        {
+          createdAt: parsed.createdAt,
+          _id: { $lt: new mongoose.Types.ObjectId(parsed.id) },
+        },
+      ];
+    } else {
+      query.createdAt = { $lt: parsed.createdAt };
+    }
   }
 
-  const messages = await Message.find(query)
-    .sort({ createdAt: -1 })
-    .limit(limit)
+  const rawMessages = await Message.find(query)
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(limit + 1)
     .populate([...MESSAGE_POPULATE]);
 
+  const hasMore = rawMessages.length > limit;
+  const messages = hasMore ? rawMessages.slice(0, limit) : rawMessages;
+
+  const oldestMessage = messages[messages.length - 1];
   const nextCursor =
-    messages.length === limit
-      ? messages[messages.length - 1].createdAt.toISOString()
+    hasMore && oldestMessage
+      ? encodeMessageCursor(oldestMessage.createdAt, oldestMessage._id.toString())
       : null;
 
   const { User } = await import("@/models/user.model");

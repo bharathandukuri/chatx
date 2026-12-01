@@ -158,3 +158,39 @@ test("conversation lastMessage preview helpers handle new, edit, and delete even
   assert.equal(afterDelete[0].lastMessage?.isDeleted, true);
   assert.equal(afterDelete[0].lastMessage?.text, "");
 });
+
+test("mergeOlderMessages and mergeRefreshedMessages preserve identical-timestamp page order without gaps or duplicates", () => {
+  const sharedTime = new Date("2026-06-01T12:00:00.000Z");
+  const page3Oldest = [
+    makeMsg("0001", "First", { createdAt: sharedTime }),
+    makeMsg("0002", "Second", { createdAt: sharedTime }),
+  ];
+  const page2Middle = [
+    makeMsg("0003", "Third", { createdAt: sharedTime }),
+    makeMsg("0004", "Fourth", { createdAt: sharedTime }),
+  ];
+  const page1Newest = [
+    makeMsg("0005", "Fifth", { createdAt: sharedTime }),
+    makeMsg("0006", "Sixth", { createdAt: sharedTime }),
+  ];
+
+  const afterOnePrepend = mergeOlderMessages(page2Middle, page1Newest);
+  const afterTwoPrepends = mergeOlderMessages(page3Oldest, afterOnePrepend);
+  assert.deepEqual(
+    afterTwoPrepends.map((m) => m._id),
+    ["0001", "0002", "0003", "0004", "0005", "0006"]
+  );
+
+  // Reconnect refresh carries latest page (edited #6 plus #7 sharing the exact same timestamp)
+  const freshPage = [
+    makeMsg("0005", "Fifth", { createdAt: sharedTime }),
+    makeMsg("0006", "Sixth edited", { createdAt: sharedTime, isEdited: true }),
+    makeMsg("0007", "Seventh", { createdAt: sharedTime }),
+  ];
+  const afterRefresh = mergeRefreshedMessages(afterTwoPrepends, freshPage);
+  assert.deepEqual(
+    afterRefresh.map((m) => m._id),
+    ["0001", "0002", "0003", "0004", "0005", "0006", "0007"]
+  );
+  assert.equal(afterRefresh[5].text, "Sixth edited");
+});

@@ -907,4 +907,80 @@ describe("Conversation lifecycle, cascade delete, and account cleanup", () => {
       carol._id.toString(),
     ]);
   });
+
+  it("pages deterministically across messages with identical createdAt using composite cursor without gaps or duplicates", async () => {
+    const alice = await createVerifiedUser({
+      name: "Alice Cursor",
+      email: "alice-cursor@example.com",
+      username: "alicecursor",
+    });
+    const bob = await createVerifiedUser({
+      name: "Bob Cursor",
+      email: "bob-cursor@example.com",
+      username: "bobcursor",
+    });
+
+    const conv = await Conversation.create({
+      isGroup: false,
+      participants: [alice._id, bob._id],
+    });
+
+    const sharedTimestamp = new Date("2026-06-01T12:00:00.000Z");
+    const olderTimestamp = new Date("2026-06-01T11:59:00.000Z");
+
+    // Create 1 older baseline message plus 7 messages with identical timestamps and monotonic ObjectIds
+    const createdIds: string[] = [];
+    const olderDoc = await Message.create({
+      conversationId: conv._id,
+      senderId: alice._id,
+      text: "Older anchor",
+      createdAt: olderTimestamp,
+      updatedAt: olderTimestamp,
+    });
+    createdIds.push(olderDoc._id.toString());
+
+    for (let i = 1; i <= 7; i++) {
+      const msg = await Message.create({
+        conversationId: conv._id,
+        senderId: i % 2 === 0 ? bob._id : alice._id,
+        text: `Same-ms #${i}`,
+        createdAt: sharedTimestamp,
+        updatedAt: sharedTimestamp,
+      });
+      createdIds.push(msg._id.toString());
+    }
+
+    // Page backwards with limit=3 -> expect [5,6,7], then [2,3,4], then [anchor,1]
+    const collectedPages: string[][] = [];
+    let cursor: string | undefined = undefined;
+    for (let page = 0; page < 5; page++) {
+      const res = await getMessages(
+        conv._id.toString(),
+        alice._id.toString(),
+        cursor,
+        3,
+      );
+      collectedPages.push(res.messages.map((m: any) => m._id.toString()));
+      if (!res.nextCursor) {
+        cursor = undefined;
+        break;
+      }
+      cursor = res.nextCursor;
+    }
+
+    expect(cursor).toBeUndefined();
+    expect(collectedPages).toHaveLength(3);
+    expect(collectedPages[0]).toEqual(createdIds.slice(5, 8));
+    expect(collectedPages[1]).toEqual(createdIds.slice(2, 5));
+    expect(collectedPages[2]).toEqual(createdIds.slice(0, 2));
+
+    // Client prepends older pages onto newer pages cleanly
+    const reassembled = [
+      ...collectedPages[2],
+      ...collectedPages[1],
+      ...collectedPages[0],
+    ];
+    expect(reassembled).toEqual(createdIds);
+    expect(new Set(reassembled).size).toBe(8);
+  });
 });

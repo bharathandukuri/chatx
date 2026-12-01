@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseMessageCursor } from "@/utils/message-cursor";
 import { objectIdSchema } from "./common.schema";
 
 export const conversationIdParamSchema = z.object({
@@ -29,7 +30,7 @@ export const getMessagesQuerySchema = z.object({
     (val) => (val === "" ? undefined : val),
     z
       .string()
-      .refine((val) => !isNaN(Date.parse(val)), "Invalid cursor date")
+      .refine((val) => parseMessageCursor(val) !== null, "Invalid cursor")
       .optional(),
   ),
   limit: z.coerce.number().int().min(1).max(100).default(50),
