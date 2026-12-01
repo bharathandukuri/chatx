@@ -1,0 +1,106 @@
+import { toast } from "sonner";
+import {
+  archiveConversation,
+  deleteConversation,
+  leaveConversation,
+  unarchiveConversation,
+} from "@/api/methods/conversation";
+import { executeLeaveGroup } from "@/lib/conversation-actions";
+import { useChatStore } from "@/store/chat";
+import type { PopulatedConversation } from "@/types/chat";
+
+type DeleteOptions = {
+  onSuccess?: () => void;
+  successMessage?: string;
+  errorMessage?: string;
+};
+
+type LeaveOptions = {
+  onConversationUpdated: (conversation: PopulatedConversation) => void;
+  onClose: () => void;
+};
+
+/**
+ * Encapsulates conversation lifecycle mutations (mark read, archive, delete, leave)
+ * so list items and detail panels avoid calling axios methods directly.
+ */
+export function useConversationActions() {
+  const markConversationRead = useChatStore((s) => s.markConversationRead);
+  const setConversationArchived = useChatStore((s) => s.setConversationArchived);
+  const removeConversationLocally = useChatStore(
+    (s) => s.removeConversationLocally
+  );
+
+  const markAsRead = (conversationId: string) => {
+    markConversationRead(conversationId);
+    toast.success("Conversation marked as read");
+  };
+
+  const toggleArchive = async (
+    conversationId: string,
+    currentlyArchived: boolean
+  ) => {
+    try {
+      if (currentlyArchived) {
+        const res = await unarchiveConversation(conversationId);
+        setConversationArchived(
+          res.data?.conversationId ?? conversationId,
+          res.data?.archived ?? false
+        );
+        toast.success("Conversation unarchived");
+      } else {
+        const res = await archiveConversation(conversationId);
+        setConversationArchived(
+          res.data?.conversationId ?? conversationId,
+          res.data?.archived ?? true
+        );
+        toast.success("Conversation archived");
+      }
+    } catch {
+      toast.error("Failed to update archive status");
+    }
+  };
+
+  const removeConversation = async (
+    conversationId: string,
+    options: DeleteOptions = {}
+  ) => {
+    const {
+      onSuccess,
+      successMessage = "Conversation deleted successfully",
+      errorMessage = "Failed to delete conversation",
+    } = options;
+
+    try {
+      await deleteConversation(conversationId);
+      removeConversationLocally(conversationId);
+      onSuccess?.();
+      toast.success(successMessage);
+    } catch (err) {
+      console.error(err);
+      toast.error(errorMessage);
+    }
+  };
+
+  const leaveGroup = async (
+    conversationId: string,
+    { onConversationUpdated, onClose }: LeaveOptions
+  ) => {
+    await executeLeaveGroup({
+      conversationId,
+      leaveConversationFn: leaveConversation,
+      onConversationUpdated,
+      removeConversationLocally,
+      onClose,
+      onSuccess: (msg) => toast.success(msg),
+      onError: (msg) => toast.error(msg),
+    });
+  };
+
+  return {
+    markAsRead,
+    toggleArchive,
+    removeConversation,
+    leaveGroup,
+  };
+}
