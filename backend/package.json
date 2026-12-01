@@ -11,7 +11,8 @@
         "test:watch": "vitest",
         "migrate:identity": "ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity.ts",
         "migrate:read-cursors": "ts-node --files -r tsconfig-paths/register scripts/migrate-unset-read-cursors.ts",
-        "db:sync-indexes": "ts-node --files -r tsconfig-paths/register scripts/sync-indexes.ts"
+        "db:sync-indexes": "ts-node --files -r tsconfig-paths/register scripts/sync-indexes.ts",
+        "seed:demo": "ts-node --files -r tsconfig-paths/register scripts/seed-demo.ts"
     },
     "keywords": [],
     "author": "",
