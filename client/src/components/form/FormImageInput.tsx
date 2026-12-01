@@ -20,7 +20,7 @@ import {
   ImageIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getFileUrl } from "@/lib/chat-utils";
+import { getFileUrl } from "@/lib/attachment-utils";
 
 type ImageSize = "sm" | "md" | "lg" | "xl";
 

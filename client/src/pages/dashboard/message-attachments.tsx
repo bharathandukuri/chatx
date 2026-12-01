@@ -1,7 +1,10 @@
 import { Download, FileText, Film, Music, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatFileSize, getAttachmentKind } from "@/lib/attachment-utils";
-import { getFileUrl } from "@/lib/chat-utils";
+import {
+  formatFileSize,
+  getAttachmentKind,
+  getFileUrl,
+} from "@/lib/attachment-utils";
 import type { FileDetails } from "@/types/file-details";
 
 type MessageAttachmentsProps = {

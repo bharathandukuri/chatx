@@ -1,4 +1,4 @@
-import { getUploadUrl } from "./api-base.ts";
+import { getAttachmentPreviewLabel, getFileUrl } from "./attachment-utils.ts";
 import type { PopulatedConversation, PopulatedMessage } from "@/types/chat";
 import type { PublicUser, User } from "@/types/user";
 import type { FileDetails } from "@/types/file-details";
@@ -36,10 +36,6 @@ export function normalizeReadBy(rawReadBy?: unknown[]): string[] {
     }
   }
   return result;
-}
-
-export function getFileUrl(url?: string | null): string | undefined {
-  return getUploadUrl(url);
 }
 
 export function getAvatarUrl(avatar?: FileDetails) {
@@ -120,27 +116,6 @@ export function getConversationTitle(
   return others.map((user) => getUserDisplayName(user)).join(", ");
 }
 
-export function getAttachmentPreviewLabel(
-  attachments?: FileDetails[] | null
-): string {
-  if (!attachments || attachments.length === 0) return "";
-  const first = attachments[0];
-  if (isImageAttachment(first?.type, first?.url)) return "📷 Photo";
-  if (
-    first?.type?.startsWith("video/") ||
-    /\.(mp4|webm|mov|avi|mkv)$/i.test(first?.url ?? "")
-  ) {
-    return "🎥 Video";
-  }
-  if (
-    first?.type?.startsWith("audio/") ||
-    /\.(mp3|wav|ogg|m4a|aac)$/i.test(first?.url ?? "")
-  ) {
-    return "🎵 Audio";
-  }
-  return "📎 Attachment";
-}
-
 export function getConversationPreview(
   conversation: PopulatedConversation,
   currentUserId?: string
@@ -206,11 +181,6 @@ export function formatLastSeen(date?: Date | string) {
   if (isToday(value)) return `Last seen ${format(value, "h:mm a")}`;
   if (isYesterday(value)) return "Last seen yesterday";
   return `Last seen ${format(value, "MMM d")}`;
-}
-
-export function isImageAttachment(type?: string, url?: string) {
-  if (type?.startsWith("image/")) return true;
-  return /\.(png|jpe?g|gif|webp|svg)$/i.test(url ?? "");
 }
 
 export function toPublicUser(user: User): PublicUser {

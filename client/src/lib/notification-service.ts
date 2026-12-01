@@ -1,5 +1,6 @@
 import type { PopulatedMessage } from "@/types/chat";
-import { getAttachmentPreviewLabel, getUserDisplayName } from "./chat-utils.ts";
+import { getAttachmentPreviewLabel } from "./attachment-utils.ts";
+import { getUserDisplayName } from "./chat-utils.ts";
 import {
   getNotificationSettings,
   type NotificationSettings,

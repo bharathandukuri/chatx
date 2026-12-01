@@ -1,5 +1,5 @@
 import type { PopulatedMessage } from '@/types/chat';
-import { getAttachmentPreviewLabel } from '@/lib/chat-utils';
+import { getAttachmentPreviewLabel } from '@/lib/attachment-utils';
 import { cn } from '@/lib/utils';
 
 type MessageReplyCardProps = {
