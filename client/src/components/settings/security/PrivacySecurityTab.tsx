@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useGetMe } from "@/api/hooks/user";
+import { useDialogParam } from "@/hooks/use-dialog-param";
 import { PasswordSection } from "./PasswordSection";
 import { TwoFASection } from "./TwoFASection";
 import { PrivacySection } from "./PrivacySection";
@@ -15,29 +16,16 @@ type SecurityDialog =
   | "password"
   | "2fa-setup"
   | "2fa-disable"
-  | "forgot-password"
-  | null;
+  | "forgot-password";
 
 export function PrivacySecurityTab() {
   const { data: meData } = useGetMe();
   const currentUser = meData?.data?.user;
 
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-
-  const activeDialog = (searchParams.get("dialog") as SecurityDialog) ?? null;
+  const { activeDialog, openDialog, closeDialog } =
+    useDialogParam<SecurityDialog>();
 
   const [twoFAMethod, setTwoFAMethod] = useState<"totp" | "email">("totp");
-
-  const openDialog = (d: SecurityDialog) => {
-    if (d) {
-      navigate(`?dialog=${d}`, { replace: true });
-    } else {
-      navigate(".", { replace: true });
-    }
-  };
-
-  const closeDialog = () => navigate(".", { replace: true });
 
   const handleOpenSetup = (method: "totp" | "email") => {
     setTwoFAMethod(method);

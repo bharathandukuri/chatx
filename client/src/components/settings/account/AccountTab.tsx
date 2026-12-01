@@ -1,31 +1,20 @@
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useGetMe } from "@/api/hooks/user";
+import { useDialogParam } from "@/hooks/use-dialog-param";
 import { Button } from "@/components/ui/button";
 import { AtSign, ChevronRight, Mail, Trash2 } from "lucide-react";
 import { ChangeUsernameDialog } from "./ChangeUsernameDialog";
 import { ChangeEmailDialog } from "./ChangeEmailDialog";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
 
-type DialogType = "username" | "email" | "delete" | null;
+type DialogType = "username" | "email" | "delete";
 
 export function AccountTab() {
   const { data: meData } = useGetMe();
   const currentUser = meData?.data?.user;
 
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-
-  const activeDialog = (searchParams.get("dialog") as DialogType) ?? null;
-
-  const openDialog = (dialog: DialogType) => {
-    if (dialog) {
-      navigate(`?dialog=${dialog}`, { replace: true });
-    } else {
-      navigate(".", { replace: true });
-    }
-  };
-
-  const closeDialog = () => navigate(".", { replace: true });
+  const { activeDialog, openDialog, closeDialog } =
+    useDialogParam<DialogType>();
 
   return (
     <div className="animate-in space-y-6 duration-300 fade-in">
