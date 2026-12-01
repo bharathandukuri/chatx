@@ -6,14 +6,18 @@ import {
   FileText,
   Image as ImageIcon,
   Music,
-  Play,
-  Pause,
   Edit,
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  buildPendingAttachment,
+  revokePendingAttachments,
+  type PendingAttachment,
+} from "@/lib/attachment-utils";
 import { revokeBlobUrl } from "@/lib/blob-urls";
+import { PendingAttachments } from "./pending-attachments";
 import { useChatStore } from "@/store/chat";
 import { socket } from "@/lib/socket";
 import { SocketEvent } from "@/lib/socket-events";
@@ -33,109 +37,6 @@ type ChatInputProps = {
 
 const MAX_TOTAL_SIZE_BYTES = 100 * 1024 * 1024;
 
-function AudioPreviewPlayer({ url, name }: { url: string; name: string }) {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    const handleEnded = () => setIsPlaying(false);
-    const handlePause = () => setIsPlaying(false);
-    const handlePlay = () => setIsPlaying(true);
-
-    audio.addEventListener("ended", handleEnded);
-    audio.addEventListener("pause", handlePause);
-    audio.addEventListener("play", handlePlay);
-
-    return () => {
-      audio.removeEventListener("ended", handleEnded);
-      audio.removeEventListener("pause", handlePause);
-      audio.removeEventListener("play", handlePlay);
-    };
-  }, []);
-
-  const togglePlay = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!audioRef.current) return;
-    if (isPlaying) {
-      audioRef.current.pause();
-    } else {
-      void audioRef.current.play();
-    }
-  };
-
-  return (
-    <div className="flex w-56 shrink-0 items-center gap-3 rounded-xl border border-border/80 bg-muted/40 p-2 text-sm shadow-xs transition-colors hover:bg-muted/60">
-      <audio ref={audioRef} src={url} className="hidden" />
-      <Button
-        type="button"
-        variant="secondary"
-        size="icon"
-        onClick={togglePlay}
-        className="h-8 w-8 shrink-0 rounded-lg bg-emerald-500/10 text-emerald-600 shadow-xs transition-all hover:bg-emerald-500 hover:text-white"
-      >
-        {isPlaying ? (
-          <Pause className="h-4 w-4" />
-        ) : (
-          <Play className="ml-0.5 h-4 w-4 fill-current" />
-        )}
-      </Button>
-      <div className="flex min-h-8 min-w-0 flex-1 flex-col justify-center">
-        <span className="truncate text-xs font-medium tracking-tight text-foreground">
-          {name}
-        </span>
-        <span className="text-[10px] font-normal text-muted-foreground/80">
-          {isPlaying ? "Playing preview..." : "Audio attachment"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function VideoPreviewPlayer({ url }: { url: string }) {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  const togglePlay = () => {
-    if (!videoRef.current) return;
-    if (isPlaying) {
-      videoRef.current.pause();
-      setIsPlaying(false);
-    } else {
-      void videoRef.current.play();
-      setIsPlaying(true);
-    }
-  };
-
-  return (
-    <div
-      className="group/video relative h-20 w-20 cursor-pointer overflow-hidden rounded-xl border border-border bg-black shadow-xs transition-all hover:border-muted-foreground/30"
-      onClick={togglePlay}
-    >
-      <video
-        ref={videoRef}
-        src={url}
-        className="h-full w-full object-cover"
-        preload="metadata"
-        playsInline
-      />
-      <div
-        className={`absolute inset-0 flex items-center justify-center bg-black/30 transition-opacity ${isPlaying ? "opacity-0 group-hover/video:opacity-100" : "opacity-100"}`}
-      >
-        <div className="rounded-full bg-background/90 p-1.5 text-foreground shadow-sm transition-transform group-hover/video:scale-105">
-          {isPlaying ? (
-            <Pause className="h-4 w-4 fill-current" />
-          ) : (
-            <Play className="ml-0.5 h-4 w-4 fill-current" />
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ChatInput({
   conversationId,
   currentUser,
@@ -145,25 +46,24 @@ export function ChatInput({
   onClearEdit,
 }: ChatInputProps) {
   const [draft, setDraft] = useState("");
-  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const previewUrlsRef = useRef<string[]>([]);
+  const pendingAttachmentsRef = useRef<PendingAttachment[]>([]);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingEmitRef = useRef(0);
 
   const sendNewMessage = useChatStore((s) => s.sendNewMessage);
 
   useEffect(() => {
-    previewUrlsRef.current = previewUrls;
-  }, [previewUrls]);
+    pendingAttachmentsRef.current = pendingAttachments;
+  }, [pendingAttachments]);
 
   useEffect(() => {
     return () => {
-      previewUrlsRef.current.forEach((url) => revokeBlobUrl(url));
-      previewUrlsRef.current = [];
+      revokePendingAttachments(pendingAttachmentsRef.current);
+      pendingAttachmentsRef.current = [];
     };
   }, []);
 
@@ -233,18 +133,20 @@ export function ChatInput({
 
     // SEND MODE (existing logic)
     const text = draft.trim();
-    if (!text && pendingFiles.length === 0) return;
+    if (!text && pendingAttachments.length === 0) return;
 
     emitTypingStop();
 
     // Clear draft and files state immediately
-    const filesToSend = pendingFiles.length > 0 ? pendingFiles : undefined;
-    previewUrls.forEach((url) => revokeBlobUrl(url));
-    previewUrlsRef.current = [];
+    const filesToSend =
+      pendingAttachments.length > 0
+        ? pendingAttachments.map((item) => item.file)
+        : undefined;
+    revokePendingAttachments(pendingAttachments);
+    pendingAttachmentsRef.current = [];
     setDraft("");
     onClearReply();
-    setPendingFiles([]);
-    setPreviewUrls([]);
+    setPendingAttachments([]);
     if (fileInputRef.current) fileInputRef.current.value = "";
 
     void sendNewMessage(
@@ -299,10 +201,11 @@ export function ChatInput({
     const chosenFiles = Array.from(event.target.files ?? []);
     if (!chosenFiles.length) return;
 
-    let currentTotalSize = pendingFiles.reduce((sum, f) => sum + f.size, 0);
-    const acceptedFiles: File[] = [...pendingFiles];
-    const newPreviewUrls: string[] = [...previewUrls];
-
+    let currentTotalSize = pendingAttachments.reduce(
+      (sum, item) => sum + item.file.size,
+      0
+    );
+    const nextAttachments: PendingAttachment[] = [...pendingAttachments];
     let skippedSizeLimit = false;
 
     for (const file of chosenFiles) {
@@ -311,36 +214,27 @@ export function ChatInput({
         continue;
       }
 
-      acceptedFiles.push(file);
+      nextAttachments.push(buildPendingAttachment(file));
       currentTotalSize += file.size;
-
-      if (
-        file.type.startsWith("image/") ||
-        file.type.startsWith("video/") ||
-        file.type.startsWith("audio/")
-      ) {
-        newPreviewUrls.push(URL.createObjectURL(file));
-      } else {
-        newPreviewUrls.push("");
-      }
     }
 
     if (skippedSizeLimit) {
       toast.error("Total upload batch size cannot exceed 100MB.");
     }
 
-    setPendingFiles(acceptedFiles);
-    setPreviewUrls(newPreviewUrls);
+    setPendingAttachments(nextAttachments);
 
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const removeFile = (indexToRemove: number) => {
-    if (previewUrls[indexToRemove]) {
-      URL.revokeObjectURL(previewUrls[indexToRemove]);
+  const removeAttachment = (idToRemove: string) => {
+    const target = pendingAttachments.find((item) => item.id === idToRemove);
+    if (target) {
+      revokeBlobUrl(target.previewUrl);
     }
-    setPendingFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
-    setPreviewUrls((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    setPendingAttachments((prev) =>
+      prev.filter((item) => item.id !== idToRemove)
+    );
   };
 
   return (
@@ -398,57 +292,11 @@ export function ChatInput({
         )}
 
         {/* Pending files (hidden in edit mode) */}
-        {!editingMessage && pendingFiles.length > 0 && (
-          <div className="no-scrollbar flex w-full items-center gap-3 overflow-x-auto pt-1 pb-2">
-            {pendingFiles.map((file, i) => {
-              const isImage = file.type.startsWith("image/");
-              const isVideo = file.type.startsWith("video/");
-              const isAudio = file.type.startsWith("audio/");
-              const mediaUrl = previewUrls[i];
-
-              return (
-                <div
-                  key={`${file.name}-${i}`}
-                  className="group relative flex shrink-0 items-center select-none"
-                >
-                  {isImage && mediaUrl && (
-                    <div className="h-20 w-20 overflow-hidden rounded-xl border border-border bg-muted shadow-xs transition-all hover:border-muted-foreground/30">
-                      <img
-                        src={mediaUrl}
-                        alt="upload-preview"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  )}
-
-                  {isVideo && mediaUrl && <VideoPreviewPlayer url={mediaUrl} />}
-
-                  {isAudio && mediaUrl && (
-                    <AudioPreviewPlayer url={mediaUrl} name={file.name} />
-                  )}
-
-                  {!isImage && !isVideo && !isAudio && (
-                    <div className="flex w-44 items-center gap-2 rounded-xl border border-border/80 bg-muted/40 p-2 text-sm shadow-xs">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
-                        <FileText className="h-4 w-4" />
-                      </div>
-                      <span className="truncate pr-1 text-xs font-medium text-foreground">
-                        {file.name}
-                      </span>
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => removeFile(i)}
-                    className="absolute -top-1.5 -right-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background/95 text-muted-foreground opacity-100 shadow-xs transition-all hover:scale-105 hover:text-foreground md:opacity-0 md:group-hover:opacity-100"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+        {!editingMessage && (
+          <PendingAttachments
+            items={pendingAttachments}
+            onRemove={removeAttachment}
+          />
         )}
 
         <div className="relative flex items-end gap-2">
@@ -523,7 +371,7 @@ export function ChatInput({
             disabled={
               editingMessage
                 ? !draft.trim()
-                : !draft.trim() && pendingFiles.length === 0
+                : !draft.trim() && pendingAttachments.length === 0
             }
             className={cn(
               "h-11 w-11 shrink-0 rounded-full shadow-md",

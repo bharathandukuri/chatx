@@ -1,3 +1,5 @@
+import { revokeBlobUrl } from "./blob-urls.ts";
+
 export type AttachmentKind = "image" | "video" | "audio" | "file";
 
 export function getAttachmentKind(
@@ -28,9 +30,9 @@ export type PendingAttachment = {
 };
 
 export function buildPendingAttachment(file: File): PendingAttachment {
-  const kind = getAttachmentKind(file.type);
+  const kind = getAttachmentKind(file.type, file.name);
   const previewUrl =
-    kind === "image" || kind === "video"
+    kind === "image" || kind === "video" || kind === "audio"
       ? URL.createObjectURL(file)
       : "";
 
@@ -44,6 +46,6 @@ export function buildPendingAttachment(file: File): PendingAttachment {
 
 export function revokePendingAttachments(items: PendingAttachment[]) {
   for (const item of items) {
-    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    revokeBlobUrl(item.previewUrl);
   }
 }
