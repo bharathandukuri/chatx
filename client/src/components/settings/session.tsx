@@ -1,6 +1,5 @@
 import { useGetSessions, useRevokeSession } from "@/api/hooks/session";
 import useAuth from "@/context/auth.context";
-import { logoutFn } from "@/api/methods/auth";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,7 +41,7 @@ function DeviceIcon({ device }: { device?: string }) {
 function SessionsTab() {
   const { data, isLoading, isError } = useGetSessions();
   const revokeSession = useRevokeSession();
-  const { clearAuth } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
 
   const sessions = data?.data?.sessions ?? [];
@@ -54,12 +53,9 @@ function SessionsTab() {
     revokeSession.mutate(sessionId, {
       onSuccess: () => {
         if (isCurrentSession) {
-          logoutFn()
-            .catch(() => {})
-            .finally(() => {
-              clearAuth();
-              navigate("/auth/login", { replace: true });
-            });
+          void logout().finally(() => {
+            navigate("/auth/login", { replace: true });
+          });
         } else {
           toast.success("Session revoked");
         }

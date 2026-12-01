@@ -10,7 +10,7 @@ import { getUserDisplayName } from "@/lib/chat-utils";
 import { isMessageReadBy } from "@/lib/message-utils";
 import type { MessageWithStatus, PopulatedMessage, PublicUser } from "@/types/chat";
 import { MessageAttachments } from "./message-attachments";
-import { deleteMessage, reactToMessage } from "@/api/methods/messages";
+import { useMessageActions } from "@/hooks/use-message-actions";
 import { toast } from "sonner";
 import { MessageReplyCard } from "@/pages/dashboard/components/message-reply-card";
 import { MessageStatusBar } from "@/pages/dashboard/components/message-status-bar";
@@ -72,35 +72,9 @@ export function MessageBubble({
     }));
   }, [message.reactions]);
 
-  const handleReact = async (emoji: string) => {
-    try {
-      const response = await reactToMessage(message._id, emoji);
-      if (response?.data?.message) {
-        useChatStore.getState().onMessageReacted(response.data.message);
-      }
-    } catch {
-      toast.error("Failed to update reaction");
-    }
-  };
-
-  const handleDelete = async () => {
-    if (status === "error") {
-      useChatStore
-        .getState()
-        .removeLocalMessage(message.conversationId, message.localId);
-      return;
-    }
-
-    try {
-      const response = await deleteMessage(message._id);
-      if (response?.data?.message) {
-        useChatStore.getState().onMessageDeleted(response.data.message);
-      }
-      toast.success("Message deleted successfully");
-    } catch {
-      toast.error("Failed to delete message");
-    }
-  };
+  const { toggleReaction, removeMessage } = useMessageActions();
+  const handleReact = (emoji: string) => toggleReaction(message._id, emoji);
+  const handleDelete = () => removeMessage(message, status);
 
   const handleScrollToReply = () => {
     if (!reply?._id) return;
