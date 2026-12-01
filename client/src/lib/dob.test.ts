@@ -62,6 +62,53 @@ test("YYYY-MM-DD formatting and parsing preserve calendar day without timezone s
 
   assert.equal(normalizeStoredDobToYmd("1996-04-14T00:00:00.000Z"), "1996-04-14");
   assert.equal(normalizeStoredDobToYmd(new Date("1996-04-14T00:00:00.000Z")), "1996-04-14");
+  assert.equal(normalizeStoredDobToYmd("1996/4/7"), "1996-04-07");
+  assert.equal(normalizeStoredDobToYmd("04/14/1996"), "1996-04-14");
+  assert.equal(normalizeStoredDobToYmd("Apr 14, 1996"), "1996-04-14");
+  assert.equal(normalizeStoredDobToYmd("1890-01-01T00:00:00.000Z"), "1890-01-01");
+  assert.equal(normalizeStoredDobToYmd("not-a-date"), "");
+});
+
+test("Profile settings schema preserves untouched legacy DOBs while validating changed DOBs", async () => {
+  const makeProfileSchema = (initialDob: string) =>
+    z.object({
+      name: z.string().min(2),
+      dob: z.string().superRefine((val, ctx) => {
+        if (val.trim() === initialDob.trim()) return;
+        const err = validateDobString(val, FIXED_TODAY);
+        if (err) ctx.addIssue({ code: "custom", message: err });
+      }),
+    });
+
+  // Legacy under-13 DOB stays valid for saving unrelated profile fields
+  const form = new FormApi({
+    defaultValues: { name: "Legacy User", dob: "2018-05-01" },
+    validators: {
+      onChange: makeProfileSchema("2018-05-01"),
+      onBlur: makeProfileSchema("2018-05-01"),
+      onSubmit: makeProfileSchema("2018-05-01"),
+    },
+  });
+  form.mount();
+
+  const nameField = new FieldApi({ form, name: "name" });
+  const dobField = new FieldApi({ form, name: "dob" });
+  nameField.mount();
+  dobField.mount();
+
+  nameField.handleChange("Updated Name");
+  assert.equal(form.state.canSubmit, true);
+
+  // Attempting to change DOB to another invalid/under-13 date fails immediately
+  applyDateFieldChange(dobField, "2020-01-01", true);
+  assert.equal(dobField.state.meta.isValid, false);
+  assert.equal(form.state.canSubmit, false);
+
+  // Restoring or updating to a valid DOB clears the error immediately
+  applyDateFieldChange(dobField, "1996-04-14", true);
+  assert.equal(dobField.state.meta.isValid, true);
+  assert.deepEqual(dobField.state.meta.errors, []);
+  assert.equal(form.state.canSubmit, true);
 });
 
 test("TanStack Form DOB field clears blur and submit errors immediately upon valid change, clear, or pick", async () => {

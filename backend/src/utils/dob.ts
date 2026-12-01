@@ -93,6 +93,10 @@ export function validateDobString(
   return null;
 }
 
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
 /** Converts a validated YYYY-MM-DD string into a UTC-midnight Date without timezone drift. */
 export function parseYmdToUtcDate(rawValue: string): Date {
   const parsed = parseStrictYmd(rawValue.trim());
@@ -100,4 +104,39 @@ export function parseYmdToUtcDate(rawValue: string): Date {
     throw new Error(`Invalid canonical YYYY-MM-DD date: "${rawValue}"`);
   }
   return new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
+}
+
+/** Normalizes a stored/legacy DOB (Date, ISO string, YYYY/MM/DD, MM/DD/YYYY, or text date) into YYYY-MM-DD. */
+export function normalizeStoredDobToYmd(
+  value: string | Date | null | undefined,
+): string {
+  if (!value) return "";
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return "";
+
+    const isoPrefixMatch = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|T|\s)/.exec(
+      trimmed,
+    );
+    if (isoPrefixMatch) {
+      const candidate = `${isoPrefixMatch[1]}-${pad2(Number(isoPrefixMatch[2]))}-${pad2(Number(isoPrefixMatch[3]))}`;
+      return parseStrictYmd(candidate) ? candidate : "";
+    }
+
+    const slashUsMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+    if (slashUsMatch) {
+      const candidate = `${slashUsMatch[3]}-${pad2(Number(slashUsMatch[1]))}-${pad2(Number(slashUsMatch[2]))}`;
+      return parseStrictYmd(candidate) ? candidate : "";
+    }
+
+    const parsedTime = Date.parse(trimmed);
+    if (Number.isNaN(parsedTime)) return "";
+    const d = new Date(parsedTime);
+    const hasExplicitTz = /(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(trimmed);
+    return hasExplicitTz
+      ? `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`
+      : `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+  if (Number.isNaN(value.getTime())) return "";
+  return `${value.getUTCFullYear()}-${pad2(value.getUTCMonth() + 1)}-${pad2(value.getUTCDate())}`;
 }

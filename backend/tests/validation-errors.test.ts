@@ -15,9 +15,12 @@ import { validate } from "@/middlewares/validate";
 import { objectIdSchema } from "@/schema/common.schema";
 import {
   completeProfileSchema,
-  updateProfileSchema,
 } from "@/schema/user.schema";
-import { parseYmdToUtcDate, validateDobString } from "@/utils/dob";
+import {
+  normalizeStoredDobToYmd,
+  parseYmdToUtcDate,
+  validateDobString,
+} from "@/utils/dob";
 import { generateAccessToken } from "@/utils/jwt";
 
 describe("validate middleware & errorHandler mappings", () => {
@@ -381,11 +384,10 @@ describe("Authenticated route validation, reportUser, and search query safety", 
         dob: "04/14/1996",
       }).success,
     ).toBe(false);
-    expect(
-      updateProfileSchema.safeParse({
-        dob: "2023-02-29",
-      }).success,
-    ).toBe(false);
+    expect(normalizeStoredDobToYmd("1996/4/7")).toBe("1996-04-07");
+    expect(normalizeStoredDobToYmd("04/14/1996")).toBe("1996-04-14");
+    expect(normalizeStoredDobToYmd("Apr 14, 1996")).toBe("1996-04-14");
+    expect(normalizeStoredDobToYmd("invalid-legacy-dob")).toBe("");
     expect(
       completeProfileSchema.safeParse({
         name: "Alice",

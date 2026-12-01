@@ -801,4 +801,72 @@ describe("Auth & session security integration", () => {
       (await request(app).delete(`/api/session/${new mongoose.Types.ObjectId().toHexString()}`)).status,
     ).toBe(401);
   });
+
+  it("allows users with legacy or out-of-range stored DOBs to save unrelated profile updates while validating changed DOBs", async () => {
+    const youngLegacyUser = await createVerifiedUser({
+      email: "legacy-young@example.com",
+      username: "legacyyoung",
+      dob: new Date("2020-05-01T00:00:00.000Z"),
+    });
+    const oldLegacyUser = await createVerifiedUser({
+      email: "legacy-old@example.com",
+      username: "legacyold",
+      dob: new Date("1890-01-01T00:00:00.000Z"),
+    });
+
+    const youngLogin = await request(app).post("/api/auth/login").send({
+      email: youngLegacyUser.email,
+      password: "Password123!",
+    });
+    const youngToken = youngLogin.body.data.accessToken as string;
+
+    // 1. Saving name/bio without touching DOB succeeds
+    const saveWithoutDob = await request(app)
+      .patch("/api/user/profile")
+      .set("Authorization", `Bearer ${youngToken}`)
+      .send({ name: "Legacy Young Updated", bio: "Updated bio" });
+    expect(saveWithoutDob.status).toBe(200);
+    expect(saveWithoutDob.body.data.user.name).toBe("Legacy Young Updated");
+    expect(new Date(saveWithoutDob.body.data.user.dob).toISOString()).toBe(
+      "2020-05-01T00:00:00.000Z",
+    );
+
+    // 2. Resending unchanged DOB in a legacy format ("05/01/2020") also succeeds without mutating DOB
+    const saveWithUnchangedLegacy = await request(app)
+      .patch("/api/user/profile")
+      .set("Authorization", `Bearer ${youngToken}`)
+      .send({ name: "Legacy Young Format", dob: "05/01/2020" });
+    expect(saveWithUnchangedLegacy.status).toBe(200);
+    expect(saveWithUnchangedLegacy.body.data.user.name).toBe("Legacy Young Format");
+
+    // 3. Over-120 legacy DOB user can also save unrelated updates
+    const oldLogin = await request(app).post("/api/auth/login").send({
+      email: oldLegacyUser.email,
+      password: "Password123!",
+    });
+    const oldToken = oldLogin.body.data.accessToken as string;
+    const oldSaveRes = await request(app)
+      .patch("/api/user/profile")
+      .set("Authorization", `Bearer ${oldToken}`)
+      .send({ bio: "Centenarian" });
+    expect(oldSaveRes.status).toBe(200);
+
+    // 4. Changing DOB to another invalid/under-13 value is rejected cleanly
+    const invalidChangeRes = await request(app)
+      .patch("/api/user/profile")
+      .set("Authorization", `Bearer ${youngToken}`)
+      .send({ dob: "2021-06-15" });
+    expect(invalidChangeRes.status).toBe(400);
+    expect(invalidChangeRes.body.code).toBe("VALIDATION_ERROR");
+
+    // 5. Changing DOB to a valid YYYY-MM-DD value succeeds
+    const validChangeRes = await request(app)
+      .patch("/api/user/profile")
+      .set("Authorization", `Bearer ${youngToken}`)
+      .send({ dob: "1996-04-14" });
+    expect(validChangeRes.status).toBe(200);
+    expect(new Date(validChangeRes.body.data.user.dob).toISOString()).toBe(
+      "1996-04-14T00:00:00.000Z",
+    );
+  });
 });

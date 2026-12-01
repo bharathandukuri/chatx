@@ -34,7 +34,7 @@ export const updateProfileSchema = z.object({
   bio: z.string().max(160, "Bio cannot exceed 160 characters").optional(),
   removeAvatar: z.enum(["true", "false"]).optional(),
   username: usernameSchema.optional(),
-  dob: dobSchema.optional(),
+  dob: z.string().trim().optional(),
   privacyOnlineStatus: z.enum(["everyone", "conversations", "nobody"]).optional(),
   privacyLastSeen: z.enum(["everyone", "conversations", "nobody"]).optional(),
   privacyReadReceipts: z

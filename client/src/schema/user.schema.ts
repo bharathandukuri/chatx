@@ -29,6 +29,26 @@ export const profileSchema = z.object({
 
 export type ProfileSchemaType = z.infer<typeof profileSchema>;
 
+export function createProfileSettingsSchema(initialDob: string) {
+  const baseline = initialDob.trim();
+  return profileSchema.omit({ username: true }).extend({
+    dob: z.string().superRefine((val, ctx) => {
+      const trimmed = val.trim();
+      // Preserve existing out-of-range/legacy DOBs when the user is saving unrelated fields.
+      if (trimmed === baseline) {
+        return;
+      }
+      const error = validateDobString(trimmed);
+      if (error) {
+        ctx.addIssue({
+          code: "custom",
+          message: error,
+        });
+      }
+    }),
+  });
+}
+
 export const completeProfileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   username: z

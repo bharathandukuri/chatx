@@ -110,21 +110,34 @@ export function parseYmdToLocalDate(value: string | undefined | null): Date | un
   return new Date(parsed.year, parsed.month - 1, parsed.day);
 }
 
-/** Normalizes a stored API DOB (UTC ISO string, Date, or YYYY-MM-DD) into canonical YYYY-MM-DD. */
+/** Normalizes a stored API DOB (UTC ISO string, Date, YYYY-MM-DD, YYYY/MM/DD, MM/DD/YYYY, or text date) into canonical YYYY-MM-DD. */
 export function normalizeStoredDobToYmd(
   value: string | Date | null | undefined
 ): string {
   if (!value) return "";
   if (typeof value === "string") {
     const trimmed = value.trim();
-    const prefixMatch = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
-    if (prefixMatch) {
-      return prefixMatch[1];
+    if (!trimmed) return "";
+
+    const isoPrefixMatch = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|T|\s)/.exec(trimmed);
+    if (isoPrefixMatch) {
+      const candidate = `${isoPrefixMatch[1]}-${pad2(Number(isoPrefixMatch[2]))}-${pad2(Number(isoPrefixMatch[3]))}`;
+      return parseStrictYmd(candidate) ? candidate : "";
     }
+
+    const slashUsMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+    if (slashUsMatch) {
+      const candidate = `${slashUsMatch[3]}-${pad2(Number(slashUsMatch[1]))}-${pad2(Number(slashUsMatch[2]))}`;
+      return parseStrictYmd(candidate) ? candidate : "";
+    }
+
     const parsedTime = Date.parse(trimmed);
     if (Number.isNaN(parsedTime)) return "";
     const d = new Date(parsedTime);
-    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    const hasExplicitTz = /(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(trimmed);
+    return hasExplicitTz
+      ? `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`
+      : formatLocalDateToYmd(d);
   }
   if (Number.isNaN(value.getTime())) return "";
   return `${value.getUTCFullYear()}-${pad2(value.getUTCMonth() + 1)}-${pad2(value.getUTCDate())}`;

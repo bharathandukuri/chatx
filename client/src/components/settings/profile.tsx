@@ -1,7 +1,11 @@
+import { useMemo } from "react";
 import { useGetMe, useUpdateProfile } from "@/api/hooks/user";
 import { useAppForm } from "@/components/form/hooks";
 import { normalizeStoredDobToYmd } from "@/lib/dob";
-import { profileSchema, type ProfileSchemaType } from "@/schema/user.schema";
+import {
+  createProfileSettingsSchema,
+  type ProfileSchemaType,
+} from "@/schema/user.schema";
 import type { User } from "@/types/user";
 import { toast } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
@@ -9,12 +13,14 @@ import { Button } from "@/components/ui/button";
 import { FieldGroup } from "../ui/field";
 import { CheckCircle, Camera } from "lucide-react";
 
-const profileSettingsSchema = profileSchema.omit({ username: true });
-
 function ProfileForm({ user }: { user: User }) {
   const updateProfile = useUpdateProfile();
 
   const dobVal = normalizeStoredDobToYmd(user.dob);
+  const profileSettingsSchema = useMemo(
+    () => createProfileSettingsSchema(dobVal),
+    [dobVal]
+  );
 
   const form = useAppForm({
     defaultValues: {
@@ -31,7 +37,10 @@ function ProfileForm({ user }: { user: User }) {
       const formData = new FormData();
       formData.append("name", value.name);
       formData.append("bio", value.bio || "");
-      if (value.dob) formData.append("dob", value.dob.trim());
+      const trimmedDob = value.dob.trim();
+      if (trimmedDob && trimmedDob !== dobVal) {
+        formData.append("dob", trimmedDob);
+      }
 
       if (value.avatar instanceof File) {
         formData.append("avatar", value.avatar);

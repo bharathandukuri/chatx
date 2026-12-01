@@ -4,7 +4,11 @@ import {
   ConflictError,
   NotFoundError,
 } from "@/utils/app-error";
-import { parseYmdToUtcDate } from "@/utils/dob";
+import {
+  normalizeStoredDobToYmd,
+  parseYmdToUtcDate,
+  validateDobString,
+} from "@/utils/dob";
 import {
   commitAvatarUpdate,
   prepareAvatarUpdate,
@@ -57,7 +61,23 @@ export async function updateProfile(
     if (name) user.name = name;
     if (avatarUpdate.hasChange) user.avatar = avatarUpdate.nextAvatar;
     if (bio !== undefined) user.bio = bio;
-    if (dob) user.dob = parseYmdToUtcDate(dob);
+    if (dob !== undefined) {
+      const trimmedDob = dob.trim();
+      const existingNormalized = normalizeStoredDobToYmd(user.dob);
+      const incomingNormalized = normalizeStoredDobToYmd(trimmedDob);
+      const isUnchangedExisting =
+        Boolean(existingNormalized) &&
+        (trimmedDob === existingNormalized ||
+          incomingNormalized === existingNormalized);
+
+      if (!isUnchangedExisting) {
+        const dobError = validateDobString(trimmedDob);
+        if (dobError) {
+          throw new BadRequestError(dobError, "VALIDATION_ERROR");
+        }
+        user.dob = parseYmdToUtcDate(trimmedDob);
+      }
+    }
 
     if (privacyOnlineStatus !== undefined) {
       user.privacyOnlineStatus = privacyOnlineStatus as any;
