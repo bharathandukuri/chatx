@@ -1,4 +1,4 @@
-import { AlertCircle, Check, CheckCheck, Loader2, X, RotateCcw } from 'lucide-react';
+import { AlertCircle, Check, CheckCheck, Loader2, X, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatMessageTime } from '@/lib/chat-utils';
@@ -11,9 +11,18 @@ type MessageStatusBarProps = {
   isSeen: boolean;
   status: MessageStatus | 'sent';
   progress?: number;
+  onDeleteFailed?: () => void;
 };
 
-export function MessageStatusBar({ message, isOwn, isDm, isSeen, status, progress }: MessageStatusBarProps) {
+export function MessageStatusBar({
+  message,
+  isOwn,
+  isDm,
+  isSeen,
+  status,
+  progress,
+  onDeleteFailed,
+}: MessageStatusBarProps) {
   return (
     <div className={cn('flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground', isOwn && 'flex-row-reverse')}>
       <span>{formatMessageTime(message.createdAt)}</span>
@@ -30,8 +39,9 @@ export function MessageStatusBar({ message, isOwn, isDm, isSeen, status, progres
       )}
 
       {status === 'error' && (
-        <span className="inline-flex items-center gap-1 text-destructive">
+        <span className="inline-flex items-center gap-1 font-medium text-destructive">
           <AlertCircle className="h-3 w-3" />
+          <span>Failed</span>
         </span>
       )}
 
@@ -46,15 +56,48 @@ export function MessageStatusBar({ message, isOwn, isDm, isSeen, status, progres
       )}
 
       {'cancel' in message && message.cancel && status === 'sending' && (
-        <Button type="button" variant="ghost" size="icon-xs" className="h-5 w-5" onClick={message.cancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="h-5 w-5"
+          aria-label="Cancel upload"
+          title="Cancel upload"
+          onClick={message.cancel}
+        >
           <X className="h-3 w-3" />
         </Button>
       )}
 
-      {'retry' in message && message.retry && status === 'error' && (
-        <Button type="button" variant="ghost" size="icon-xs" className="h-5 w-5" onClick={message.retry}>
-          <RotateCcw className="h-3 w-3" />
-        </Button>
+      {status === 'error' && (
+        <span className="inline-flex items-center gap-0.5">
+          {'retry' in message && message.retry && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="h-5 w-5 text-foreground hover:text-primary"
+              aria-label="Retry send"
+              title="Retry send"
+              onClick={message.retry}
+            >
+              <RotateCcw className="h-3 w-3" />
+            </Button>
+          )}
+          {onDeleteFailed && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="h-5 w-5 text-destructive hover:text-destructive"
+              aria-label="Delete failed message"
+              title="Delete failed message"
+              onClick={onDeleteFailed}
+            >
+              <Trash2 className="h-3 w-3" />
+            </Button>
+          )}
+        </span>
       )}
     </div>
   );

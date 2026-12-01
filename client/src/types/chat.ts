@@ -43,6 +43,7 @@ export interface ChatStore {
   onUploadProgress: (data: { localId: string; progress: number }) => void;
   markConversationRead: (conversationId: string) => void;
   applyMessagesRead: (conversationId: string, readerId: string) => void;
+  removeLocalMessage: (conversationId: string, localId: string) => void;
   onMessageEdited: (message: PopulatedMessage) => void;
   onMessageDeleted: (message: PopulatedMessage) => void;
   onMessageReacted: (message: PopulatedMessage) => void;

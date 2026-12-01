@@ -84,6 +84,13 @@ export function MessageBubble({
   };
 
   const handleDelete = async () => {
+    if (status === "error") {
+      useChatStore
+        .getState()
+        .removeLocalMessage(message.conversationId, message.localId);
+      return;
+    }
+
     try {
       const response = await deleteMessage(message._id);
       if (response?.data?.message) {
@@ -197,6 +204,9 @@ export function MessageBubble({
               isSeen={!!isSeen}
               status={status}
               progress={progress}
+              onDeleteFailed={
+                status === "error" ? () => void handleDelete() : undefined
+              }
             />
 
             {reactionCounts.length > 0 && !message.isDeleted && (

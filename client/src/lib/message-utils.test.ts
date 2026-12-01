@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MessageWithStatus, PopulatedMessage, PublicUser } from "../types/chat.ts";
-import { mergeOlderMessages, mergeRefreshedMessages } from "./message-utils.ts";
+import { dedupeMessages, mergeOlderMessages, mergeRefreshedMessages } from "./message-utils.ts";
 
 const alice: PublicUser = {
   _id: "user-alice",
@@ -61,4 +61,21 @@ test("mergeRefreshedMessages preserves loaded older history, updates edited/read
   );
   assert.equal((merged[1] as PopulatedMessage).isEdited, true);
   assert.deepEqual(merged[1].readBy, ["user-bob"]);
+});
+
+test("dedupeMessages keeps a single message entry when retrying or confirming with the same localId", () => {
+  const failedAttempt: MessageWithStatus = {
+    ...makeMsg("loc-retry-1", "Retry me"),
+    _id: "loc-retry-1",
+    localId: "loc-retry-1",
+    status: "error",
+  };
+  const confirmedFromSocket = makeMsg("server-id-99", "Retry me", {
+    localId: "loc-retry-1",
+  });
+
+  const deduplicated = dedupeMessages([failedAttempt, confirmedFromSocket]);
+  assert.equal(deduplicated.length, 1);
+  assert.equal(deduplicated[0]._id, "server-id-99");
+  assert.equal((deduplicated[0] as PopulatedMessage).localId, "loc-retry-1");
 });

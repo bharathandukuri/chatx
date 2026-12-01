@@ -261,10 +261,10 @@ export function MessageContextMenuContent({
         <ContextMenuItem onClick={onCopy}>Copy text</ContextMenuItem>
       )}
 
-      {isOwn && !message.isDeleted && status === 'sent' && (
+      {isOwn && !message.isDeleted && (status === 'sent' || status === 'error') && (
         <>
           <ContextMenuSeparator />
-          {message.text && onEdit && (
+          {status === 'sent' && message.text && onEdit && (
             <ContextMenuItem onClick={onEdit}>
               <Edit className="h-4 w-4 mr-2" />
               Edit message

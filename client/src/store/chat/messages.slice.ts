@@ -38,6 +38,7 @@ export interface MessagesSlice {
   refreshActiveConversation: (conversationId: string) => Promise<void>;
   markConversationRead: (conversationId: string) => void;
   applyMessagesRead: (conversationId: string, readerId: string) => void;
+  removeLocalMessage: (conversationId: string, localId: string) => void;
   sendNewMessage: (
     conversationId: string,
     input: SendMessageInput,
@@ -494,8 +495,36 @@ export const createMessagesSlice: StateCreator<
 
       if (err instanceof AxiosError) {
         toast.error(err.response?.data.message ?? err.message);
+      } else {
+        toast.error(
+          err instanceof Error ? err.message : "Failed to send message"
+        );
       }
     }
+  },
+
+  removeLocalMessage: (conversationId, localId) => {
+    set((state) => {
+      const slice = state.messages[conversationId];
+      if (!slice) return state;
+
+      const nextMessages = slice.messages.filter((m) => {
+        const isMatch =
+          ("localId" in m && m.localId === localId) || m._id === localId;
+        if (isMatch) revokeMessageBlobUrls(m);
+        return !isMatch;
+      });
+
+      return {
+        messages: {
+          ...state.messages,
+          [conversationId]: {
+            ...slice,
+            messages: nextMessages,
+          },
+        },
+      };
+    });
   },
 
   onUploadProgress: (data) => {
