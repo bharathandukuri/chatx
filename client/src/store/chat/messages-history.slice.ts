@@ -1,0 +1,214 @@
+import { getMessages, markMessagesRead } from "@/api/methods/messages";
+import { showApiError } from "@/lib/api-error";
+import {
+  createInitialMessageSlice,
+  isMessageReadBy,
+  mergeOlderMessages,
+  mergeRefreshedMessages,
+} from "@/lib/message-utils";
+import { socket } from "@/lib/socket";
+import { SocketEvent } from "@/lib/socket-events";
+import type { PopulatedMessage } from "@/types/chat";
+import type { MessagesSlice, SliceGet, SliceSet } from "./messages.slice";
+
+export type MessagesHistoryActions = Pick<
+  MessagesSlice,
+  | "setCurrentUserId"
+  | "setActiveConversation"
+  | "refreshActiveConversation"
+  | "loadMoreMessages"
+  | "markConversationRead"
+  | "applyMessagesRead"
+>;
+
+export const createMessagesHistorySlice = (
+  set: SliceSet,
+  get: SliceGet
+): MessagesHistoryActions => ({
+  setCurrentUserId: (id) => set({ currentUserId: id }),
+
+  setActiveConversation: async (conversationId) => {
+    set({ activeConversationId: conversationId });
+    if (!conversationId) return;
+
+    set((state) => ({
+      conversations: state.conversations.map((c) =>
+        c._id === conversationId ? { ...c, unreadCount: 0 } : c
+      ),
+    }));
+
+    socket.emit(SocketEvent.CHAT_JOIN_CONVERSATION, { conversationId });
+
+    const existing = get().messages[conversationId];
+    if (existing?.isLoaded) {
+      get().markConversationRead(conversationId);
+      return;
+    }
+
+    try {
+      const res = await getMessages(conversationId);
+      set((state) => ({
+        messages: {
+          ...state.messages,
+          [conversationId]: createInitialMessageSlice(
+            res.data?.messages ?? [],
+            res.data?.nextCursor ?? null
+          ),
+        },
+      }));
+      get().markConversationRead(conversationId);
+    } catch (err) {
+      showApiError(err, "Failed to load messages");
+      console.error(err);
+    }
+  },
+
+  refreshActiveConversation: async (conversationId) => {
+    try {
+      const res = await getMessages(conversationId);
+      const freshMessages = res.data?.messages ?? [];
+      const nextCursor = res.data?.nextCursor ?? null;
+
+      set((state) => {
+        const current = state.messages[conversationId];
+        if (!current) {
+          return {
+            messages: {
+              ...state.messages,
+              [conversationId]: createInitialMessageSlice(freshMessages, nextCursor),
+            },
+          };
+        }
+
+        return {
+          messages: {
+            ...state.messages,
+            [conversationId]: {
+              ...current,
+              messages: mergeRefreshedMessages(current.messages, freshMessages),
+              isLoaded: true,
+            },
+          },
+        };
+      });
+
+      if (get().activeConversationId === conversationId) {
+        get().markConversationRead(conversationId);
+      }
+    } catch (err) {
+      console.error("Failed to refresh conversation after reconnect:", err);
+    }
+  },
+
+  loadMoreMessages: async (conversationId) => {
+    const slice = get().messages[conversationId];
+    if (!slice || slice.isLoadingMore || !slice.hasMore) return 0;
+
+    set((s) => {
+      const current = s.messages[conversationId];
+      if (!current) return s;
+      return {
+        messages: {
+          ...s.messages,
+          [conversationId]: { ...current, isLoadingMore: true },
+        },
+      };
+    });
+
+    try {
+      const moreRes = await getMessages(conversationId, slice.nextCursor ?? undefined);
+      const older = moreRes.data?.messages ?? [];
+      const nextCursor = moreRes.data?.nextCursor ?? null;
+
+      set((s) => {
+        const current = s.messages[conversationId];
+        if (!current) return s;
+        return {
+          messages: {
+            ...s.messages,
+            [conversationId]: {
+              ...current,
+              messages: mergeOlderMessages(older, current.messages),
+              hasMore: !!nextCursor,
+              nextCursor,
+              isLoadingMore: false,
+            },
+          },
+        };
+      });
+
+      return older.length;
+    } catch (err) {
+      set((s) => {
+        const current = s.messages[conversationId];
+        if (!current) return s;
+        return {
+          messages: {
+            ...s.messages,
+            [conversationId]: { ...current, isLoadingMore: false },
+          },
+        };
+      });
+      console.error(err);
+      return 0;
+    }
+  },
+
+  markConversationRead: (conversationId) => {
+    const state = get();
+    const currentUserId = state.currentUserId;
+    const conv = state.conversations.find((c) => c._id === conversationId);
+    const slice = state.messages[conversationId];
+    const hasUnreadInSlice = Boolean(
+      currentUserId &&
+        slice?.messages.some(
+          (m) =>
+            !m.isDeleted &&
+            m.senderId?._id !== currentUserId &&
+            !isMessageReadBy(m as PopulatedMessage, currentUserId)
+        )
+    );
+
+    if ((conv?.unreadCount ?? 0) === 0 && !hasUnreadInSlice) return;
+
+    markMessagesRead(conversationId).catch(console.error);
+    set((s) => ({
+      conversations: s.conversations.map((c) =>
+        c._id === conversationId ? { ...c, unreadCount: 0 } : c
+      ),
+    }));
+    if (currentUserId) get().applyMessagesRead(conversationId, currentUserId);
+  },
+
+  applyMessagesRead: (conversationId, readerId) => {
+    set((state) => {
+      const isSelfReader =
+        Boolean(state.currentUserId) && readerId === state.currentUserId;
+      const slice = state.messages[conversationId];
+      if (!slice && !isSelfReader) return state;
+
+      return {
+        conversations: isSelfReader
+          ? state.conversations.map((c) =>
+              c._id === conversationId && c.unreadCount !== 0
+                ? { ...c, unreadCount: 0 }
+                : c
+            )
+          : state.conversations,
+        messages: slice
+          ? {
+              ...state.messages,
+              [conversationId]: {
+                ...slice,
+                messages: slice.messages.map((msg) => {
+                  if (msg.senderId?._id && msg.senderId._id === readerId) return msg;
+                  if (msg.readBy.includes(readerId)) return msg;
+                  return { ...msg, readBy: [...msg.readBy, readerId] };
+                }),
+              },
+            }
+          : state.messages,
+      };
+    });
+  },
+});

@@ -1,4 +1,11 @@
-import type { MessageWithStatus, PopulatedMessage } from "@/types/chat";
+import type {
+  ConversationMessages,
+  MessageWithStatus,
+  PopulatedConversation,
+  PopulatedMessage,
+  PublicUser,
+  SendMessageInput,
+} from "@/types/chat";
 
 export type ChatMessage = PopulatedMessage | MessageWithStatus;
 
@@ -60,5 +67,119 @@ export function isMessageReadBy(
           : String(id);
       return idStr === userId;
     }) ?? false
+  );
+}
+
+export function createInitialMessageSlice(
+  messages: PopulatedMessage[],
+  nextCursor: string | null
+): ConversationMessages {
+  return {
+    messages: dedupeMessages(messages),
+    hasMore: !!nextCursor,
+    nextCursor,
+    isLoadingMore: false,
+    isLoaded: true,
+  };
+}
+
+export function buildOptimisticMessage(params: {
+  conversationId: string;
+  localId: string;
+  text?: string;
+  input: SendMessageInput;
+  optimisticUrls: string[];
+  sender: PublicUser;
+}): MessageWithStatus {
+  const { conversationId, localId, text, input, optimisticUrls, sender } =
+    params;
+
+  return {
+    _id: localId,
+    localId,
+    conversationId,
+    text,
+    attachments: input.files?.map((file, index) => ({
+      url: optimisticUrls[index],
+      key: localId,
+      createdAt: new Date(),
+      type: file.type,
+      name: file.name,
+      size: file.size,
+    })),
+    senderId: sender,
+    readBy: [],
+    isDeleted: false,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    replyTo: input.replyPreview,
+    status: "sending",
+    progress: 0,
+  };
+}
+
+export function sortConversationsByLastMessage(
+  conversations: PopulatedConversation[]
+): PopulatedConversation[] {
+  return [...conversations].sort(
+    (a, b) =>
+      new Date(b.lastMessage?.createdAt ?? 0).getTime() -
+      new Date(a.lastMessage?.createdAt ?? 0).getTime()
+  );
+}
+
+export function updateConversationLastMessagePreview(
+  conversations: PopulatedConversation[],
+  conversationId: string,
+  message: PopulatedMessage,
+  incrementUnread: boolean
+): PopulatedConversation[] {
+  const updated = conversations.map((c) => {
+    if (c._id !== conversationId) return c;
+    const unreadCount = incrementUnread
+      ? (c.unreadCount ?? 0) + 1
+      : (c.unreadCount ?? 0);
+    return { ...c, lastMessage: message, unreadCount };
+  });
+
+  return sortConversationsByLastMessage(updated);
+}
+
+export function updateConversationPreviewOnEdit(
+  conversations: PopulatedConversation[],
+  conversationId: string,
+  message: PopulatedMessage
+): PopulatedConversation[] {
+  return conversations.map((c) =>
+    c._id === conversationId && c.lastMessage?._id === message._id
+      ? {
+          ...c,
+          lastMessage: {
+            ...c.lastMessage,
+            text: message.text,
+            isEdited: true,
+          },
+        }
+      : c
+  );
+}
+
+export function updateConversationPreviewOnDelete(
+  conversations: PopulatedConversation[],
+  conversationId: string,
+  messageId: string
+): PopulatedConversation[] {
+  return conversations.map((c) =>
+    c._id === conversationId && c.lastMessage?._id === messageId
+      ? {
+          ...c,
+          lastMessage: {
+            ...c.lastMessage,
+            isDeleted: true,
+            text: "",
+            attachments: [],
+          },
+        }
+      : c
   );
 }
