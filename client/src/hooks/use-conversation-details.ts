@@ -5,6 +5,7 @@ import { useGetBlockedUsers } from "@/api/hooks/user";
 import { editConversationDetails } from "@/api/methods/conversation";
 import { blockUser, unblockUser } from "@/api/methods/user";
 import { useConversationActions } from "@/hooks/use-conversation-actions";
+import { revokeBlobUrl } from "@/lib/blob-urls";
 import { getOtherParticipant } from "@/lib/chat-utils";
 import { useChatStore } from "@/store/chat";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
@@ -78,16 +79,26 @@ export function useConversationDetails({
     setIsEditingDetails(true);
     setEditName(conversation.name || "");
     setEditDesc(conversation.description || "");
+    revokeBlobUrl(avatarPreview);
     setAvatarFile(null);
     setAvatarPreview(null);
     setRemoveAvatar(false);
   };
 
-  const cancelEditing = () => setIsEditingDetails(false);
+  const cancelEditing = () => {
+    revokeBlobUrl(avatarPreview);
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    setRemoveAvatar(false);
+    setEditName(conversation.name || "");
+    setEditDesc(conversation.description || "");
+    setIsEditingDetails(false);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
+      revokeBlobUrl(avatarPreview);
       setAvatarFile(file);
       setAvatarPreview(URL.createObjectURL(file));
       setRemoveAvatar(false);
@@ -96,9 +107,7 @@ export function useConversationDetails({
 
   const handleRemoveAvatar = () => {
     setAvatarFile(null);
-    if (avatarPreview) {
-      URL.revokeObjectURL(avatarPreview);
-    }
+    revokeBlobUrl(avatarPreview);
     setAvatarPreview(null);
     setRemoveAvatar(true);
   };
@@ -119,6 +128,10 @@ export function useConversationDetails({
       const res = await editConversationDetails(conversation._id, formData);
       if (res.data?.conversation) {
         onConversationUpdated(res.data.conversation);
+        revokeBlobUrl(avatarPreview);
+        setAvatarFile(null);
+        setAvatarPreview(null);
+        setRemoveAvatar(false);
         setIsEditingDetails(false);
         toast.success("Group details updated");
       }
