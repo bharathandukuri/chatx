@@ -49,7 +49,12 @@ export function useGroupMembers({
             (res.data?.users || []).filter((u) => !existingIds.has(u._id))
           );
         })
-        .catch(console.error)
+        .catch((err) => {
+          console.error(err);
+          if (!cancelled) {
+            showApiError(err, "Failed to search users");
+          }
+        })
         .finally(() => {
           if (!cancelled) setIsSearching(false);
         });
@@ -87,7 +92,7 @@ export function useGroupMembers({
       }
     } catch (err) {
       console.error(err);
-      toast.error("Failed to remove member");
+      showApiError(err, "Failed to remove member");
     }
   };
 
@@ -100,7 +105,7 @@ export function useGroupMembers({
       }
     } catch (err) {
       console.error(err);
-      toast.error("Failed to promote member");
+      showApiError(err, "Failed to promote member");
     }
   };
 
