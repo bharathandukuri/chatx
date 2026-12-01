@@ -15,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSearchUsersInfinite } from "@/api/hooks/user";
 import { useChatStore } from "@/store/chat";
 import { cn } from "@/lib/utils";
-import { getAvatarUrl, getInitials } from "@/lib/chat-utils";
+import { UserAvatar } from "@/components/UserAvatar";
 import type { User } from "@/types/user";
 
 type NewGroupDialogProps = {
@@ -132,7 +132,6 @@ export function NewGroupDialog({ open, onOpenChange }: NewGroupDialogProps) {
                   const isSelected = selected.some(
                     (item) => item._id === user._id
                   );
-                  const avatarUrl = getAvatarUrl(user.avatar);
 
                   return (
                     <button
@@ -146,17 +145,7 @@ export function NewGroupDialog({ open, onOpenChange }: NewGroupDialogProps) {
                           : "hover:bg-muted"
                       )}
                     >
-                      <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-semibold">
-                        {avatarUrl ? (
-                          <img
-                            src={avatarUrl}
-                            alt={user.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          getInitials(user.name)
-                        )}
-                      </div>
+                      <UserAvatar user={user} size="md" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">
                           {user.name}

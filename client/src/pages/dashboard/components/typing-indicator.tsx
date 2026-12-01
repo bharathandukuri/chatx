@@ -1,5 +1,6 @@
+import { UserAvatar } from '@/components/UserAvatar';
 import type { PublicUser } from '@/types/chat';
-import { getAvatarUrl, getInitials, getUserDisplayName } from '@/lib/chat-utils';
+import { getUserDisplayName } from '@/lib/chat-utils';
 
 type TypingIndicatorProps = {
   typingUsers: PublicUser[];
@@ -12,20 +13,18 @@ export function TypingIndicator({ typingUsers, isGroup }: TypingIndicatorProps) 
     <>
       {typingUsers.map((user) => {
         const displayName = getUserDisplayName(user);
-        const avatarUrl = getAvatarUrl(user?.avatar);
         return (
         <div
           key={`typing-${user._id}`}
           className="flex items-end gap-2 self-start max-w-[70%] animate-in fade-in-0 slide-in-from-bottom-2 duration-200"
         >
           {isGroup && (
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 ring-1 ring-primary/10 mb-1">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-[10px] font-bold text-primary">{getInitials(user?.name)}</span>
-              )}
-            </div>
+            <UserAvatar
+              user={user}
+              size="sm"
+              className="mb-1 ring-1 ring-primary/10"
+              fallbackClassName="bg-primary/10 text-[10px] font-bold text-primary"
+            />
           )}
           <div className="flex flex-col">
             {isGroup && (

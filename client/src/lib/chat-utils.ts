@@ -47,13 +47,38 @@ export function getAvatarUrl(avatar?: FileDetails) {
 }
 
 export function getInitials(name?: string) {
-  if (!name) return "?";
-  return name
-    .split(" ")
+  const trimmed = name?.trim();
+  if (!trimmed) return "?";
+  return trimmed
+    .split(/\s+/)
     .map((part) => part[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
+}
+
+export function resolveAvatarData(options: {
+  user?: Pick<PublicUser, "name" | "avatar"> | null;
+  avatar?: FileDetails | null;
+  src?: string | null;
+  name?: string | null;
+}): { src: string | undefined; alt: string; initials: string } {
+  const explicitName = options.name?.trim();
+  const userName = options.user?.name?.trim();
+  const alt = explicitName || getUserDisplayName(options.user);
+  const initialsSource = explicitName || userName;
+  const initials = initialsSource ? getInitials(initialsSource) : "?";
+
+  let src: string | undefined;
+  if (options.src !== undefined) {
+    src = options.src ?? undefined;
+  } else if (options.avatar !== undefined) {
+    src = getAvatarUrl(options.avatar ?? undefined);
+  } else {
+    src = getAvatarUrl(options.user?.avatar);
+  }
+
+  return { src, alt, initials };
 }
 
 export function formatMessageTime(date: Date | string) {

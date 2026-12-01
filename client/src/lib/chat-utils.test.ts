@@ -9,6 +9,7 @@ import {
   getUserDisplayName,
   normalizeReadBy,
   normalizeSocketMessage,
+  resolveAvatarData,
 } from "./chat-utils.ts";
 
 const alice: PublicUser = {
@@ -177,4 +178,46 @@ test("normalizeReadBy and normalizeSocketMessage safely handle nulls across send
   assert.deepEqual(normalized.replyTo?.readBy, ["user-alice"]);
   assert.equal(normalized.reactions?.[0].userId, null);
   assert.equal(normalized.reactions?.[1].userId?._id, "user-alice");
+});
+
+test("resolveAvatarData handles null users, group overrides, and preview URLs safely", () => {
+  assert.deepEqual(resolveAvatarData({ user: null }), {
+    src: undefined,
+    alt: DELETED_USER_NAME,
+    initials: "?",
+  });
+
+  assert.deepEqual(
+    resolveAvatarData({
+      user: {
+        name: "Alice Smith",
+        avatar: {
+          url: "/uploads/avatars/a.png",
+          key: "avatars/a.png",
+          type: "image/png",
+          name: "a.png",
+          size: 42,
+          createdAt: new Date(),
+        },
+      },
+    }),
+    {
+      src: "/uploads/avatars/a.png",
+      alt: "Alice Smith",
+      initials: "AS",
+    }
+  );
+
+  assert.deepEqual(
+    resolveAvatarData({
+      user: alice,
+      src: null,
+      name: "Core Team",
+    }),
+    {
+      src: undefined,
+      alt: "Core Team",
+      initials: "CT",
+    }
+  );
 });

@@ -1,12 +1,11 @@
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { UserAvatar } from '@/components/UserAvatar';
 import { usePresenceStore } from '@/store/presence';
 import { cn } from '@/lib/utils';
 import {
   formatLastSeen,
-  getAvatarUrl,
   getConversationTitle,
-  getInitials,
   getOtherParticipant,
 } from '@/lib/chat-utils';
 import type { PopulatedConversation, PublicUser } from '@/types/chat';
@@ -40,9 +39,6 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
   );
 
   const title = getConversationTitle(conversation, currentUserId);
-  const headerAvatar = conversation.isGroup
-    ? getAvatarUrl(conversation.groupAvatar)
-    : getAvatarUrl(otherUser?.avatar);
 
   const activeParticipantCount = (conversation.participants ?? []).filter(Boolean).length;
   let statusLine = isDm ? 'Deleted user' : `${activeParticipantCount} members`;
@@ -72,24 +68,15 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
         onClick={onOpenDetail}
         className="flex flex-1 min-w-0 items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
       >
-        <div className="relative">
-          <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary/10 ring-2 ring-primary/15">
-            {headerAvatar ? (
-              <img
-                src={headerAvatar}
-                alt={title}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="text-xs font-bold text-primary">
-                {getInitials(title)}
-              </span>
-            )}
-          </div>
-          {isDm && otherUserId && isOnline && (
-            <span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-card bg-emerald-500" />
-          )}
-        </div>
+        <UserAvatar
+          user={isDm ? otherUser : undefined}
+          avatar={conversation.isGroup ? conversation.groupAvatar : undefined}
+          name={conversation.isGroup ? title : undefined}
+          isOnline={isDm && Boolean(otherUserId) && isOnline}
+          size="lg"
+          className="ring-2 ring-primary/15"
+          fallbackClassName="bg-primary/10 text-xs font-bold text-primary"
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{title}</p>
           <p

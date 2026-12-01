@@ -9,7 +9,8 @@ import {
   removeParticipant,
   makeAdmin,
 } from "@/api/methods/conversation";
-import { DELETED_USER_NAME, getAvatarUrl, getInitials, getUserDisplayName } from "@/lib/chat-utils";
+import { UserAvatar } from "@/components/UserAvatar";
+import { DELETED_USER_NAME, getUserDisplayName } from "@/lib/chat-utils";
 import { toast } from "sonner";
 import { AxiosError } from "axios";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
@@ -169,17 +170,11 @@ export function GroupMembersSection({
                   className="flex items-center justify-between rounded-lg p-2 transition-colors hover:bg-muted/40"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-[10px] font-bold text-primary">
-                      {getAvatarUrl(user.avatar) ? (
-                        <img
-                          src={getAvatarUrl(user.avatar)}
-                          alt={user.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        getInitials(user.name)
-                      )}
-                    </span>
+                    <UserAvatar
+                      user={user}
+                      size="sm"
+                      fallbackClassName="bg-primary/10 text-[10px] font-bold text-primary"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold">
                         {user.name}
@@ -218,9 +213,11 @@ export function GroupMembersSection({
                 className="flex items-center justify-between rounded-xl p-2"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">
-                    {getInitials(undefined)}
-                  </span>
+                  <UserAvatar
+                    user={null}
+                    size="sm"
+                    fallbackClassName="bg-primary/10 font-bold text-primary"
+                  />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-muted-foreground">
                       {DELETED_USER_NAME}
@@ -242,17 +239,11 @@ export function GroupMembersSection({
               className="flex items-center justify-between rounded-xl p-2 transition-all hover:bg-muted/30"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">
-                  {getAvatarUrl(member.avatar) ? (
-                    <img
-                      src={getAvatarUrl(member.avatar)}
-                      alt={displayName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    getInitials(member.name)
-                  )}
-                </span>
+                <UserAvatar
+                  user={member}
+                  size="sm"
+                  fallbackClassName="bg-primary/10 font-bold text-primary"
+                />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold">
                     {displayName}{" "}

@@ -1,13 +1,12 @@
 import { MessageCircle, Users, Archive, ArchiveRestore, Trash2, CheckCircle2, ArrowLeft } from "lucide-react";
 import { usePresenceStore } from "@/store/presence";
 import { Spinner } from "@/components/ui/spinner";
+import { UserAvatar } from "@/components/UserAvatar";
 import { cn } from "@/lib/utils";
 import {
   formatConversationTime,
-  getAvatarUrl,
   getConversationPreview,
   getConversationTitle,
-  getInitials,
   getOtherParticipant,
 } from "@/lib/chat-utils";
 import { useChatStore } from "@/store/chat";
@@ -190,9 +189,6 @@ function ConversationItem({
   const title = getConversationTitle(conversation, currentUserId);
   const preview = getConversationPreview(conversation, currentUserId);
   const time = formatConversationTime(conversation.lastMessage?.createdAt);
-  const avatarUrl = conversation.isGroup
-    ? getAvatarUrl(conversation.groupAvatar)
-    : getAvatarUrl(otherUser?.avatar);
 
   const markConversationRead = useChatStore((s) => s.markConversationRead);
   const setConversationArchived = useChatStore(
@@ -261,26 +257,21 @@ function ConversationItem({
               : "hover:bg-muted/60 border-l-4 border-l-transparent"
           )}
         >
-          <div className="relative shrink-0">
-            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-primary/5 text-sm font-semibold text-primary">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={title}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                getInitials(title)
-              )}
-            </div>
-            {conversation.isGroup ? (
-              <span className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-card bg-muted">
-                <Users className="h-2.5 w-2.5 text-muted-foreground" />
-              </span>
-            ) : showOnline ? (
-              <span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-card bg-emerald-500" />
-            ) : null}
-          </div>
+          <UserAvatar
+            user={conversation.isGroup ? undefined : otherUser}
+            avatar={conversation.isGroup ? conversation.groupAvatar : undefined}
+            name={conversation.isGroup ? title : undefined}
+            isOnline={!conversation.isGroup && showOnline}
+            size="lg"
+            fallbackClassName="bg-linear-to-br from-primary/20 to-primary/5 font-semibold text-primary"
+            badge={
+              conversation.isGroup ? (
+                <span className="absolute -right-0.5 -bottom-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-card bg-muted">
+                  <Users className="h-2.5 w-2.5 text-muted-foreground" />
+                </span>
+              ) : undefined
+            }
+          />
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">

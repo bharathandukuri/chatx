@@ -6,8 +6,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getAvatarUrl } from "@/lib/chat-utils";
+import { UserAvatar } from "@/components/UserAvatar";
 import type { PublicUser } from "@/types/chat";
 import {
   DropdownMenu,
@@ -201,12 +200,12 @@ export function AppNav({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="rounded-full transition-transform hover:scale-105 focus:outline-none">
-              <Avatar className="h-10 w-10 border border-border">
-                <AvatarImage src={getAvatarUrl(currentUser?.avatar)} />
-                <AvatarFallback>
-                  {currentUser?.name?.[0] ?? <User className="h-4 w-4" />}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar
+                user={currentUser}
+                size="lg"
+                className="border border-border"
+                fallback={!currentUser?.name ? <User className="h-4 w-4" /> : undefined}
+              />
             </button>
           </DropdownMenuTrigger>
 

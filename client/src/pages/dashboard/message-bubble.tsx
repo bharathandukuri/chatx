@@ -5,7 +5,8 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
-import { getAvatarUrl, getInitials, getUserDisplayName } from "@/lib/chat-utils";
+import { UserAvatar } from "@/components/UserAvatar";
+import { getUserDisplayName } from "@/lib/chat-utils";
 import { isMessageReadBy } from "@/lib/message-utils";
 import type { MessageWithStatus, PopulatedMessage, PublicUser } from "@/types/chat";
 import { MessageAttachments } from "./message-attachments";
@@ -41,7 +42,6 @@ export function MessageBubble({
   const progress = "progress" in message ? message.progress : undefined;
   const sender = message.senderId;
   const senderName = getUserDisplayName(sender);
-  const avatarUrl = getAvatarUrl(sender?.avatar);
 
   const isSeen =
     isDm &&
@@ -127,17 +127,7 @@ export function MessageBubble({
           className={cn("flex gap-2 scroll-mt-20", isOwn ? "flex-row-reverse" : "flex-row")}
         >
           {!isOwn && (
-            <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-semibold">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={senderName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                getInitials(sender?.name)
-              )}
-            </div>
+            <UserAvatar user={sender} size="sm" className="mt-1" />
           )}
 
           <div

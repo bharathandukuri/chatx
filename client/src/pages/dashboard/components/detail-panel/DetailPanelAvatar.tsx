@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { getInitials } from "@/lib/chat-utils";
+import { UserAvatar } from "@/components/UserAvatar";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,46 +31,29 @@ export function DetailPanelAvatar({
   otherUserAvatarUrl,
   isLoading = false,
 }: DetailPanelAvatarProps) {
+  const activeSrc = isGroup
+    ? (avatarPreview ?? (removeAvatar ? null : groupAvatarUrl))
+    : otherUserAvatarUrl;
+  const resolvedName = name || (isGroup ? "Group" : undefined);
+
   return (
     <div className="relative">
-      <div
+      <UserAvatar
+        src={activeSrc}
+        name={resolvedName}
+        size="2xl"
         className={cn(
-          "relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-primary/5 text-3xl font-semibold text-primary shadow-xs ring-4 ring-card transition-opacity",
+          "shadow-xs ring-4 ring-card transition-opacity",
           isLoading && "opacity-50"
         )}
+        fallbackClassName="bg-linear-to-br from-primary/20 to-primary/5 font-semibold text-primary"
       >
-        {isGroup ? (
-          avatarPreview ? (
-            <img
-              src={avatarPreview}
-              alt={name}
-              className="h-full w-full object-cover"
-            />
-          ) : groupAvatarUrl && !removeAvatar ? (
-            <img
-              src={groupAvatarUrl}
-              alt={name}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            getInitials(name || "Group")
-          )
-        ) : otherUserAvatarUrl ? (
-          <img
-            src={otherUserAvatarUrl}
-            alt={name}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          getInitials(name || "User")
-        )}
-
         {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/10">
+          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/10">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         )}
-      </div>
+      </UserAvatar>
 
       {isGroup && isEditingDetails && (
         <>

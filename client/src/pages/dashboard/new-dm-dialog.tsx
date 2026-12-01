@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useSearchUsersInfinite } from "@/api/hooks/user";
 import { useChatStore } from "@/store/chat";
-import { getAvatarUrl, getInitials } from "@/lib/chat-utils";
+import { UserAvatar } from "@/components/UserAvatar";
 import type { User } from "@/types/user";
 
 type NewDmDialogProps = {
@@ -75,26 +75,14 @@ export function NewDmDialog({ open, onOpenChange }: NewDmDialogProps) {
                   No users found.
                 </p>
               ) : (
-                users.map((user) => {
-                  const avatarUrl = getAvatarUrl(user.avatar);
-                  return (
+                users.map((user) => (
                     <button
                       key={user._id}
                       type="button"
                       onClick={() => handleSelect(user)}
                       className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-primary/10"
                     >
-                      <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-semibold">
-                        {avatarUrl ? (
-                          <img
-                            src={avatarUrl}
-                            alt={user.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          getInitials(user.name)
-                        )}
-                      </div>
+                      <UserAvatar user={user} size="lg" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">
                           {user.name}
@@ -104,8 +92,7 @@ export function NewDmDialog({ open, onOpenChange }: NewDmDialogProps) {
                         </p>
                       </div>
                     </button>
-                  );
-                })
+                  ))
               )}
 
               {hasNextPage && (

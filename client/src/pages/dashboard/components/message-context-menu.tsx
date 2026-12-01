@@ -16,8 +16,8 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { getAvatarUrl, getInitials, getUserDisplayName } from '@/lib/chat-utils';
+import { UserAvatar } from '@/components/UserAvatar';
+import { getUserDisplayName } from '@/lib/chat-utils';
 import type { PopulatedMessage, MessageWithStatus, PublicUser } from '@/types/chat';
 import useAuth from '@/context/auth.context';
 import { cn } from '@/lib/utils';
@@ -298,12 +298,11 @@ export function MessageContextMenuContent({
                 const displayName = getUserDisplayName(user);
                 return (
                   <div key={key} className="flex items-center gap-3">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={getAvatarUrl(user?.avatar)} />
-                      <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                        {getInitials(user?.name)}
-                      </AvatarFallback>
-                    </Avatar>
+                    <UserAvatar
+                      user={user}
+                      size="sm"
+                      fallbackClassName="bg-primary/10 text-primary"
+                    />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{displayName}</p>
                       {user?.username && (
