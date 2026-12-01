@@ -253,7 +253,7 @@ function ConversationItem({
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger>
+      <ContextMenuTrigger asChild>
         <button
           type="button"
           onClick={onSelect}
