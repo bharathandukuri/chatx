@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Mail } from "lucide-react";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface ChangeEmailDialogProps {
   open: boolean;
@@ -52,9 +52,7 @@ export function ChangeEmailDialog({ open, onClose }: ChangeEmailDialogProps) {
       );
       handleClose();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err?.response?.data?.message || "Failed to update email");
-      }
+      showApiError(err, "Failed to update email");
       console.error(err);
     }
   };

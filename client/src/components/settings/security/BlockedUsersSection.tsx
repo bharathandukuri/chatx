@@ -1,8 +1,8 @@
 import { useGetBlockedUsers, useUnblockUser } from "@/api/hooks/user";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { AxiosError } from "axios";
 import { Ban } from "lucide-react";
+import { showApiError } from "@/lib/api-error";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/UserAvatar";
 import { getUserDisplayName } from "@/lib/chat-utils";
@@ -18,9 +18,7 @@ export function BlockedUsersSection() {
       await unblockMutation.mutateAsync(userId);
       toast.success("User unblocked successfully");
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err?.response?.data?.message || "Failed to unblock user");
-      }
+      showApiError(err, "Failed to unblock user");
       console.error(err);
     }
   };

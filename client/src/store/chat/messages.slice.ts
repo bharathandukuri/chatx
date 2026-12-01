@@ -25,8 +25,8 @@ import {
 } from "@/lib/message-utils";
 import { socket } from "@/lib/socket";
 import { SocketEvent } from "@/lib/socket-events";
+import { showApiError } from "@/lib/api-error";
 import { AxiosError } from "axios";
-import { toast } from "sonner";
 
 export interface MessagesSlice {
   messages: Record<string, ConversationMessages>;
@@ -130,9 +130,7 @@ export const createMessagesSlice: StateCreator<
       }));
       get().markConversationRead(conversationId);
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err.response?.data.message ?? err.message);
-      }
+      showApiError(err, "Failed to load messages");
       console.error(err);
     }
   },
@@ -500,13 +498,7 @@ export const createMessagesSlice: StateCreator<
         };
       });
 
-      if (err instanceof AxiosError) {
-        toast.error(err.response?.data.message ?? err.message);
-      } else {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to send message"
-        );
-      }
+      showApiError(err, "Failed to send message");
     }
   },
 

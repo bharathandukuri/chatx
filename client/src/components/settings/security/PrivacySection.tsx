@@ -3,7 +3,7 @@ import { Globe, Eye, MessageSquare, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { User } from "@/types/user";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface PrivacySectionProps {
   currentUser?: User;
@@ -27,11 +27,7 @@ export function PrivacySection({ currentUser }: PrivacySectionProps) {
       await updateProfileMutation.mutateAsync(formData);
       toast.success("Privacy preference updated");
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(
-          err?.response?.data?.message || "Failed to update privacy preference"
-        );
-      }
+      showApiError(err, "Failed to update privacy preference");
       console.error(err);
     }
   };

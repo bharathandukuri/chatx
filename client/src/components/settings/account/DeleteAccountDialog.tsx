@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface DeleteAccountDialogProps {
   open: boolean;
@@ -47,9 +47,7 @@ export function DeleteAccountDialog({
       handleClose();
       clearAuth();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err?.response?.data?.message || "Failed to delete account");
-      }
+      showApiError(err, "Failed to delete account");
       console.error(err);
     }
   };

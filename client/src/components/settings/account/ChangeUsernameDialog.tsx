@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { AtSign } from "lucide-react";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface ChangeUsernameDialogProps {
   open: boolean;
@@ -64,11 +64,7 @@ export function ChangeUsernameDialog({
       toast.success("Username updated successfully");
       handleClose();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(
-          err?.response?.data?.message || "Failed to update username"
-        );
-      }
+      showApiError(err, "Failed to update username");
       console.error(err);
     }
   };

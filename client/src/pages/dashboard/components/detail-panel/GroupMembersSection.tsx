@@ -12,7 +12,7 @@ import {
 import { UserAvatar } from "@/components/UserAvatar";
 import { DELETED_USER_NAME, getUserDisplayName } from "@/lib/chat-utils";
 import { toast } from "sonner";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
 
 type GroupMembersSectionProps = {
@@ -83,9 +83,7 @@ export function GroupMembersSection({
         toast.success("Member added successfully");
       }
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err.response?.data?.message || "Failed to add member");
-      }
+      showApiError(err, "Failed to add member");
     }
   };
 

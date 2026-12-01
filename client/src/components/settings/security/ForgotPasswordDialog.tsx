@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { KeyRound } from "lucide-react";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface ForgotPasswordDialogProps {
   open: boolean;
@@ -36,11 +36,7 @@ export function ForgotPasswordDialog({
       toast.success("Password reset link sent to your email!");
       onClose();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(
-          err?.response?.data?.message || "Failed to send reset link"
-        );
-      }
+      showApiError(err, "Failed to send reset link");
       console.error(err);
     }
   };

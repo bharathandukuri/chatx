@@ -8,8 +8,7 @@ import {
 } from "@/api/methods/conversation";
 import { usePresenceStore } from "@/store/presence";
 import { clearPendingUploads } from "./messages.slice";
-import { AxiosError } from "axios";
-import { toast } from "sonner";
+import { showApiError } from "@/lib/api-error";
 
 export interface ConversationsSlice {
   conversations: PopulatedConversation[];
@@ -47,9 +46,7 @@ export const createConversationsSlice: StateCreator<
       const res = await getMyConversations();
       set({ conversations: res.data?.conversations ?? [] });
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err.response?.data.message ?? err.message);
-      }
+      showApiError(err, "Failed to load conversations");
       console.error(err);
     } finally {
       set({ isLoadingConversations: false });
@@ -70,9 +67,7 @@ export const createConversationsSlice: StateCreator<
         get().setActiveConversation(newConversation._id);
       }
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err.response?.data.message ?? err.message);
-      }
+      showApiError(err, "Failed to create group");
     }
   },
 
@@ -90,9 +85,7 @@ export const createConversationsSlice: StateCreator<
       }));
       get().setActiveConversation(conversation._id);
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err.response?.data.message ?? err.message);
-      }
+      showApiError(err, "Failed to start conversation");
     }
   },
 

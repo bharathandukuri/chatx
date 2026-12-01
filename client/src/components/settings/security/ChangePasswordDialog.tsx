@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { KeyRound, Eye, EyeOff } from "lucide-react";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface ChangePasswordDialogProps {
   open: boolean;
@@ -62,11 +62,7 @@ export function ChangePasswordDialog({
       toast.success("Password changed successfully");
       handleClose();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(
-          err?.response?.data?.message || "Failed to change password"
-        );
-      }
+      showApiError(err, "Failed to change password");
       console.error(err);
     }
   };

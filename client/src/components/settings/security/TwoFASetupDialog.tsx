@@ -15,7 +15,7 @@ import {
 import { toast } from "sonner";
 import { Smartphone, Mail, ShieldCheck, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface TwoFASetupDialogProps {
   open: boolean;
@@ -58,11 +58,7 @@ export function TwoFASetupDialog({
       }
       setTwoFAStep("verify");
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(
-          err?.response?.data?.message || "Failed to initiate 2FA setup"
-        );
-      }
+      showApiError(err, "Failed to initiate 2FA setup");
       console.error(err);
     }
   };
@@ -80,11 +76,7 @@ export function TwoFASetupDialog({
       toast.success("Two-Factor Authentication enabled!");
       handleClose();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(
-          err?.response?.data?.message || "Invalid code, please try again"
-        );
-      }
+      showApiError(err, "Invalid code, please try again");
       console.error(err);
     }
   };

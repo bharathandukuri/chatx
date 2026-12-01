@@ -1,4 +1,4 @@
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "./api-error.ts";
 import type { PopulatedConversation } from "@/types/chat";
 
 export type LeaveConversationResponse = {
@@ -46,11 +46,7 @@ export async function executeLeaveGroup({
     return true;
   } catch (err) {
     logError(err);
-    const serverMessage =
-      err instanceof AxiosError
-        ? (err.response?.data as { message?: string } | undefined)?.message
-        : undefined;
-    onError(serverMessage || "Failed to leave group");
+    onError(getApiErrorMessage(err, "Failed to leave group"));
     return false;
   }
 }
