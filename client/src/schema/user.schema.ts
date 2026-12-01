@@ -1,4 +1,15 @@
-import { z } from "zod"
+import { z } from "zod";
+import { validateDobString } from "@/lib/dob";
+
+export const dobSchema = z.string().superRefine((val, ctx) => {
+  const error = validateDobString(val);
+  if (error) {
+    ctx.addIssue({
+      code: "custom",
+      message: error,
+    });
+  }
+});
 
 export const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -11,12 +22,12 @@ export const profileSchema = z.object({
       "Username can only contain letters, numbers and underscores"
     )
     .optional(),
-  dob: z.string().optional(),
+  dob: dobSchema,
   avatar: z.union([z.instanceof(File), z.string()]).nullish(),
   bio: z.string().max(160, "Bio must be at most 160 characters").optional(),
-})
+});
 
-export type ProfileSchemaType = z.infer<typeof profileSchema>
+export type ProfileSchemaType = z.infer<typeof profileSchema>;
 
 export const completeProfileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -28,11 +39,8 @@ export const completeProfileSchema = z.object({
       /^[a-zA-Z0-9_]+$/,
       "Username can only contain letters, numbers and underscores"
     ),
-  dob: z
-    .string()
-    .min(1, "Date of birth is required")
-    .refine((val) => !isNaN(Date.parse(val)), "Please enter a valid date"),
+  dob: dobSchema,
   avatar: z.union([z.instanceof(File), z.string()]).nullish(),
-})
+});
 
-export type CompleteProfileSchemaType = z.infer<typeof completeProfileSchema>
+export type CompleteProfileSchemaType = z.infer<typeof completeProfileSchema>;

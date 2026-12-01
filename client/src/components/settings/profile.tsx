@@ -1,5 +1,6 @@
 import { useGetMe, useUpdateProfile } from "@/api/hooks/user";
 import { useAppForm } from "@/components/form/hooks";
+import { normalizeStoredDobToYmd } from "@/lib/dob";
 import { profileSchema, type ProfileSchemaType } from "@/schema/user.schema";
 import type { User } from "@/types/user";
 import { toast } from "sonner";
@@ -8,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { FieldGroup } from "../ui/field";
 import { CheckCircle, Camera } from "lucide-react";
 
+const profileSettingsSchema = profileSchema.omit({ username: true });
+
 function ProfileForm({ user }: { user: User }) {
   const updateProfile = useUpdateProfile();
 
-  const dobVal = user.dob
-    ? new Date(user.dob).toISOString().split("T")[0]
-    : "";
+  const dobVal = normalizeStoredDobToYmd(user.dob);
 
   const form = useAppForm({
     defaultValues: {
@@ -30,7 +31,7 @@ function ProfileForm({ user }: { user: User }) {
       const formData = new FormData();
       formData.append("name", value.name);
       formData.append("bio", value.bio || "");
-      if (value.dob) formData.append("dob", value.dob);
+      if (value.dob) formData.append("dob", value.dob.trim());
 
       if (value.avatar instanceof File) {
         formData.append("avatar", value.avatar);
@@ -50,7 +51,9 @@ function ProfileForm({ user }: { user: User }) {
       });
     },
     validators: {
-      onSubmit: profileSchema.omit({ username: true }),
+      onChange: profileSettingsSchema,
+      onBlur: profileSettingsSchema,
+      onSubmit: profileSettingsSchema,
     },
   });
 

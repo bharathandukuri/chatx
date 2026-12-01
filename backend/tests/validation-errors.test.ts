@@ -13,6 +13,11 @@ import { User } from "@/models/user.model";
 import { errorHandler } from "@/middlewares/errorHandler";
 import { validate } from "@/middlewares/validate";
 import { objectIdSchema } from "@/schema/common.schema";
+import {
+  completeProfileSchema,
+  updateProfileSchema,
+} from "@/schema/user.schema";
+import { parseYmdToUtcDate, validateDobString } from "@/utils/dob";
 import { generateAccessToken } from "@/utils/jwt";
 
 describe("validate middleware & errorHandler mappings", () => {
@@ -343,5 +348,50 @@ describe("Authenticated route validation, reportUser, and search query safety", 
       .send({ text: "hello" });
     expect(sendRes.status).toBe(200);
     expect(sendRes.body.data).toEqual({ message: fakePopulated });
+  });
+
+  it("enforces canonical YYYY-MM-DD DOB validation and identical age boundaries on backend schemas", () => {
+    const fixedToday = { year: 2026, month: 12, day: 1 };
+    expect(validateDobString("", fixedToday)).toBe("Date of birth is required");
+    expect(validateDobString("2024-02-30", fixedToday)).toBe(
+      "Please enter a valid calendar date",
+    );
+    expect(validateDobString("2026-12-02", fixedToday)).toBe(
+      "Date of birth cannot be in the future",
+    );
+    expect(validateDobString("2013-12-02", fixedToday)).toBe(
+      "You must be at least 13 years old",
+    );
+    expect(validateDobString("2013-12-01", fixedToday)).toBeNull();
+    expect(parseYmdToUtcDate("1996-04-14").toISOString()).toBe(
+      "1996-04-14T00:00:00.000Z",
+    );
+
+    expect(
+      completeProfileSchema.safeParse({
+        name: "Alice",
+        username: "alice_test",
+        dob: "2099-01-01",
+      }).success,
+    ).toBe(false);
+    expect(
+      completeProfileSchema.safeParse({
+        name: "Alice",
+        username: "alice_test",
+        dob: "04/14/1996",
+      }).success,
+    ).toBe(false);
+    expect(
+      updateProfileSchema.safeParse({
+        dob: "2023-02-29",
+      }).success,
+    ).toBe(false);
+    expect(
+      completeProfileSchema.safeParse({
+        name: "Alice",
+        username: "alice_test",
+        dob: "1996-04-14",
+      }).success,
+    ).toBe(true);
   });
 });

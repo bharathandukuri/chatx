@@ -4,6 +4,7 @@ import {
   ConflictError,
   NotFoundError,
 } from "@/utils/app-error";
+import { parseYmdToUtcDate } from "@/utils/dob";
 import {
   commitAvatarUpdate,
   prepareAvatarUpdate,
@@ -56,7 +57,7 @@ export async function updateProfile(
     if (name) user.name = name;
     if (avatarUpdate.hasChange) user.avatar = avatarUpdate.nextAvatar;
     if (bio !== undefined) user.bio = bio;
-    if (dob) user.dob = new Date(dob);
+    if (dob) user.dob = parseYmdToUtcDate(dob);
 
     if (privacyOnlineStatus !== undefined) {
       user.privacyOnlineStatus = privacyOnlineStatus as any;
@@ -123,7 +124,7 @@ export async function completeProfile(
   try {
     user.name = name.trim();
     user.username = normalizedUsername;
-    user.dob = new Date(dob);
+    user.dob = parseYmdToUtcDate(dob);
     if (bio !== undefined) user.bio = bio;
     if (avatarUpdate.hasChange) user.avatar = avatarUpdate.nextAvatar;
 

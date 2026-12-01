@@ -20,6 +20,7 @@ import {
 } from "@/api/hooks/user";
 import { getAuthErrorMessage } from "@/lib/auth-feedback";
 import { getAvatarUrl } from "@/lib/chat-utils";
+import { normalizeStoredDobToYmd } from "@/lib/dob";
 import {
   completeProfileSchema,
   type CompleteProfileSchemaType,
@@ -51,7 +52,7 @@ export default function CompleteProfilePage() {
     defaultValues: {
       name: user?.name || "",
       username: user?.username || "",
-      dob: user?.dob ? new Date(user.dob).toISOString().split("T")[0] : "",
+      dob: normalizeStoredDobToYmd(user?.dob),
       avatar: getAvatarUrl(user?.avatar) || null,
     } satisfies CompleteProfileSchemaType as CompleteProfileSchemaType,
 
@@ -66,7 +67,7 @@ export default function CompleteProfilePage() {
       const formData = new FormData();
       formData.append("name", value.name.trim());
       formData.append("username", value.username.trim());
-      formData.append("dob", value.dob);
+      formData.append("dob", value.dob.trim());
       if (value.avatar instanceof File) {
         formData.append("avatar", value.avatar);
       } else if (value.avatar === null) {

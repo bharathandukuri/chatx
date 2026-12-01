@@ -1,6 +1,17 @@
 import { z } from "zod";
+import { validateDobString } from "@/utils/dob";
 import { emailSchema, nameSchema, passwordSchema, usernameSchema } from "./auth.schema";
 import { objectIdSchema } from "./common.schema";
+
+export const dobSchema = z.string().superRefine((val, ctx) => {
+  const error = validateDobString(val);
+  if (error) {
+    ctx.addIssue({
+      code: "custom",
+      message: error,
+    });
+  }
+});
 
 export const userIdParamSchema = z.object({
   userId: objectIdSchema,
@@ -23,12 +34,7 @@ export const updateProfileSchema = z.object({
   bio: z.string().max(160, "Bio cannot exceed 160 characters").optional(),
   removeAvatar: z.enum(["true", "false"]).optional(),
   username: usernameSchema.optional(),
-  dob: z
-    .string()
-    .refine((val) => !isNaN(Date.parse(val)), {
-      message: "Invalid date format",
-    })
-    .optional(),
+  dob: dobSchema.optional(),
   privacyOnlineStatus: z.enum(["everyone", "conversations", "nobody"]).optional(),
   privacyLastSeen: z.enum(["everyone", "conversations", "nobody"]).optional(),
   privacyReadReceipts: z
@@ -44,9 +50,7 @@ export const updateProfileSchema = z.object({
 export const completeProfileSchema = z.object({
   name: nameSchema,
   username: usernameSchema,
-  dob: z.string().refine((val) => !isNaN(Date.parse(val)), {
-    message: "Invalid date format",
-  }),
+  dob: dobSchema,
   bio: z.string().max(160, "Bio cannot exceed 160 characters").optional(),
   removeAvatar: z.enum(["true", "false"]).optional(),
 });
