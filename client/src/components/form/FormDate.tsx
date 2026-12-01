@@ -63,7 +63,7 @@ function FormDate(props: FormControlProps) {
         }}
       >
         <div className="flex items-center gap-2">
-          <InputGroup className="h-10 flex-1 rounded-xl border border-border/80 bg-background/75 transition-[color,border-color,box-shadow,background-color] hover:border-border focus-within:border-primary/70 focus-within:ring-3 focus-within:ring-primary/15 motion-reduce:transition-none">
+          <InputGroup className="h-10 flex-1 rounded-xl motion-reduce:transition-none">
             <InputGroupAddon align="inline-start">
               <CalendarIcon className="h-4 w-4 text-muted-foreground" />
             </InputGroupAddon>

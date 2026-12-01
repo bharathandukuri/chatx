@@ -62,7 +62,7 @@ export function PrivacySection({ currentUser }: PrivacySectionProps) {
               handleUpdatePrivacySetting("privacyOnlineStatus", e.target.value)
             }
             disabled={updateProfileMutation.isPending}
-            className="h-8 rounded-md border border-border/50 bg-background px-2 text-xs font-medium focus:ring-1 focus:ring-primary/50 focus:outline-none disabled:opacity-50"
+            className="h-8 rounded-md border border-input-border bg-card px-2 text-xs font-medium focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none disabled:opacity-50"
           >
             {visibilityOptions.map((o) => (
               <option key={o.value} value={o.value}>
@@ -90,7 +90,7 @@ export function PrivacySection({ currentUser }: PrivacySectionProps) {
               handleUpdatePrivacySetting("privacyLastSeen", e.target.value)
             }
             disabled={updateProfileMutation.isPending}
-            className="h-8 rounded-md border border-border/50 bg-background px-2 text-xs font-medium focus:ring-1 focus:ring-primary/50 focus:outline-none disabled:opacity-50"
+            className="h-8 rounded-md border border-input-border bg-card px-2 text-xs font-medium focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none disabled:opacity-50"
           >
             {visibilityOptions.map((o) => (
               <option key={o.value} value={o.value}>
@@ -119,8 +119,8 @@ export function PrivacySection({ currentUser }: PrivacySectionProps) {
             }
             disabled={updateProfileMutation.isPending}
             className={cn(
-              "relative h-6 w-11 rounded-full transition-colors focus:ring-2 focus:ring-primary/30 focus:outline-none disabled:opacity-50",
-              readReceipts ? "bg-primary" : "bg-muted"
+              "relative h-6 w-11 rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 focus:outline-none disabled:opacity-50",
+              readReceipts ? "border-primary bg-primary" : "border-input-border bg-muted"
             )}
             aria-label="Toggle read receipts"
           >
@@ -153,8 +153,8 @@ export function PrivacySection({ currentUser }: PrivacySectionProps) {
             }
             disabled={updateProfileMutation.isPending}
             className={cn(
-              "relative h-6 w-11 rounded-full transition-colors focus:ring-2 focus:ring-primary/30 focus:outline-none disabled:opacity-50",
-              !allowUnknown ? "bg-primary" : "bg-muted"
+              "relative h-6 w-11 rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 focus:outline-none disabled:opacity-50",
+              !allowUnknown ? "border-primary bg-primary" : "border-input-border bg-muted"
             )}
             aria-label="Toggle restrict unknown contacts"
           >

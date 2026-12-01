@@ -68,7 +68,7 @@ export function TwoFADisableDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-xs text-destructive">
+          <div className="rounded-lg border border-destructive/30 bg-destructive-soft/75 px-3 py-2.5 text-xs text-destructive-soft-foreground">
             Disabling:{" "}
             <strong>
               {method === "totp" ? "Authenticator App" : "Email OTP"}
@@ -97,7 +97,7 @@ export function TwoFADisableDialog({
             Cancel
           </Button>
           <Button
-            variant="destructive"
+            variant="destructive-solid"
             onClick={handleDisable2FA}
             disabled={!disablePassword || disable2FAMutation.isPending}
           >

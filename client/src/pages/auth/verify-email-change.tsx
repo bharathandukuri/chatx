@@ -86,7 +86,7 @@ export default function VerifyEmailChangePage() {
 
         {token && isSuccess && (
           <>
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700 dark:text-teal-300">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <CardTitle className="font-heading text-2xl font-bold tracking-tight">

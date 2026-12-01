@@ -129,7 +129,7 @@ export function evaluatePasswordStrength(
   return {
     score: 4,
     label: "Strong",
-    barClassName: "bg-emerald-500",
+    barClassName: "bg-teal-600 dark:bg-teal-400",
     requirements,
   };
 }

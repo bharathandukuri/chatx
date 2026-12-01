@@ -168,10 +168,10 @@ export function MfaVerification({
         )}
 
         {selectedMethod === "email" && otpSentNotice && !errorMessage && (
-          <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <Alert className="border-teal-600/35 bg-teal-500/10 text-teal-950 dark:text-teal-100">
+            <CheckCircle2 className="h-4 w-4 text-teal-700 dark:text-teal-300" />
             <AlertTitle>Code sent</AlertTitle>
-            <AlertDescription className="text-emerald-900/85 dark:text-emerald-100/80">
+            <AlertDescription className="text-teal-900/90 dark:text-teal-100/85">
               {otpSentNotice}
             </AlertDescription>
           </Alert>
@@ -232,7 +232,7 @@ export function MfaVerification({
                       dispatchEmailOtp(mfaToken, { isManual: true });
                     }}
                     disabled={sendMfaOtpMutation.isPending || isCoolingDown}
-                    className="h-auto p-0 text-xs font-medium text-primary"
+                    className="h-auto p-0 text-xs font-medium text-primary-text"
                   >
                     {sendMfaOtpMutation.isPending ? (
                       <>
@@ -269,7 +269,7 @@ export function MfaVerification({
                       <InputOTPSlot
                         key={index}
                         index={index}
-                        className="size-11 rounded-xl border border-input bg-background/80 font-mono text-base font-semibold first:rounded-xl first:border last:rounded-xl sm:size-12"
+                        className="size-11 rounded-xl border border-input-border bg-card font-mono text-base font-semibold first:rounded-xl first:border last:rounded-xl sm:size-12"
                       />
                     ))}
                   </InputOTPGroup>

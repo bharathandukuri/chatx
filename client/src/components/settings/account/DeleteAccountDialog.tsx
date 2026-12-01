@@ -98,7 +98,7 @@ export function DeleteAccountDialog({
           }}
           className="space-y-4"
         >
-          <div className="space-y-2 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-xs text-muted-foreground">
+          <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive-soft/75 p-3 text-xs text-destructive-soft-foreground">
             <p className="font-semibold text-destructive">
               Deleting your account permanently removes:
             </p>
@@ -140,7 +140,7 @@ export function DeleteAccountDialog({
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               disabled={deleteAccountMutation.isPending}
-              className="border-destructive/30 focus-visible:ring-destructive/20"
+              className="border-destructive/55 focus-visible:border-destructive focus-visible:ring-destructive/25"
             />
           </div>
 
@@ -153,7 +153,7 @@ export function DeleteAccountDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" variant="destructive" disabled={!canDelete}>
+            <Button type="submit" variant="destructive-solid" disabled={!canDelete}>
               {deleteAccountMutation.isPending ? (
                 <>
                   <Spinner className="mr-2" /> Deleting...

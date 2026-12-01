@@ -113,10 +113,10 @@ export default function VerifyEmailPendingPage() {
         )}
 
         {confirmationText && (
-          <Alert className="border-emerald-500/35 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <Alert className="border-teal-600/35 bg-teal-500/10 text-teal-950 dark:text-teal-100">
+            <CheckCircle2 className="h-4 w-4 text-teal-700 dark:text-teal-300" />
             <AlertTitle>Check your inbox</AlertTitle>
-            <AlertDescription className="text-emerald-900/85 dark:text-emerald-100/80">
+            <AlertDescription className="text-teal-900/90 dark:text-teal-100/85">
               {confirmationText}
             </AlertDescription>
           </Alert>

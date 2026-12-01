@@ -44,9 +44,9 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
           className={cn(
             "shrink-0 text-[11px] font-semibold",
             score <= 1 && "text-destructive",
-            score === 2 && "text-amber-600 dark:text-amber-400",
-            score === 3 && "text-sky-600 dark:text-sky-400",
-            score === 4 && "text-emerald-600 dark:text-emerald-400"
+            score === 2 && "text-amber-700 dark:text-amber-300",
+            score === 3 && "text-sky-700 dark:text-sky-300",
+            score === 4 && "text-teal-700 dark:text-teal-300"
           )}
         >
           {label}
@@ -60,7 +60,7 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
             className={cn(
               "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors motion-reduce:transition-none",
               req.met
-                ? "border-emerald-500/30 bg-emerald-500/10 font-medium text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-400"
+                ? "border-teal-600/35 bg-teal-500/10 font-medium text-teal-800 dark:border-teal-400/30 dark:text-teal-300"
                 : "border-border/60 bg-muted/40 text-muted-foreground"
             )}
           >

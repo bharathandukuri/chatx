@@ -153,7 +153,7 @@ export function LoginForm({
               </p>
 
               {resendConfirmed && (
-                <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-teal-800 dark:text-teal-300">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   Verification email requested. Check your inbox and spam folder.
                 </p>
@@ -221,7 +221,7 @@ export function LoginForm({
                 <div className="flex justify-end">
                   <Link
                     to="/auth/forgot-password"
-                    className="rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="rounded-sm text-xs font-medium text-primary-text underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     Forgot password?
                   </Link>
@@ -258,7 +258,7 @@ export function LoginForm({
           New to ChatX?{" "}
           <Link
             to="/auth/register"
-            className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             Create an account
           </Link>

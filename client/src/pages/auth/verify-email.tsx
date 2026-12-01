@@ -137,7 +137,7 @@ export default function VerifyEmailPage() {
 
         {token && isSuccess && !isAlreadyVerified && (
           <>
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700 dark:text-teal-300">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <CardTitle className="font-heading text-2xl font-bold tracking-tight">
@@ -218,10 +218,10 @@ export default function VerifyEmailPage() {
             )}
 
             {resendSent && (
-              <Alert className="border-emerald-500/35 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <Alert className="border-teal-600/35 bg-teal-500/10 text-teal-950 dark:text-teal-100">
+                <CheckCircle2 className="h-4 w-4 text-teal-700 dark:text-teal-300" />
                 <AlertTitle>Verification requested</AlertTitle>
-                <AlertDescription className="text-emerald-900/85 dark:text-emerald-100/80">
+                <AlertDescription className="text-teal-900/90 dark:text-teal-100/85">
                   If an unverified account exists for that email, a fresh link has been sent. Returning you to sign in…
                 </AlertDescription>
               </Alert>

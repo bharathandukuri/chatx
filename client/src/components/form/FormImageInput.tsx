@@ -145,7 +145,7 @@ function FormImageInput({
               className={cn(
                 "absolute -top-1.5 -right-1.5 z-10",
                 "flex h-6 w-6 items-center justify-center rounded-full",
-                "text-destructive-foreground bg-destructive shadow-md",
+                "bg-destructive-solid text-destructive-solid-foreground shadow-md ring-2 ring-background",
                 "transition-transform hover:scale-110 active:scale-95"
               )}
               aria-label="Remove image"

@@ -115,13 +115,13 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
                   <Link
                     to="/auth/login"
-                    className="underline underline-offset-4 hover:text-destructive-foreground"
+                    className="underline underline-offset-4 hover:text-foreground"
                   >
                     Sign in instead
                   </Link>
                   <Link
                     to="/auth/forgot-password"
-                    className="underline underline-offset-4 hover:text-destructive-foreground"
+                    className="underline underline-offset-4 hover:text-foreground"
                   >
                     Reset password
                   </Link>
@@ -213,7 +213,7 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
                       return null;
                     }
                     return (
-                      <p className="flex items-center gap-1.5 px-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      <p className="flex items-center gap-1.5 px-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                         Passwords match
                       </p>
@@ -248,14 +248,14 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
               By creating an account, you agree to our{" "}
               <Link
                 to="/terms"
-                className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 Terms of Service
               </Link>{" "}
               and{" "}
               <Link
                 to="/privacy"
-                className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 Privacy Policy
               </Link>
@@ -270,7 +270,7 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
           Already have an account?{" "}
           <Link
             to="/auth/login"
-            className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             Sign in
           </Link>
