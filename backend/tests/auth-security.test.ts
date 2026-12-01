@@ -685,4 +685,120 @@ describe("Auth & session security integration", () => {
       "chatx-test",
     );
   });
+
+  it("enforces server-side password checks across sensitive actions without leaking account existence", async () => {
+    const emailSpy = vi
+      .spyOn(emailUtils, "sendEmail")
+      .mockResolvedValue(undefined);
+
+    const alice = await createVerifiedUser({
+      email: "alice-sec@example.com",
+      username: "alicesec",
+    });
+    const bob = await createVerifiedUser({
+      email: "bob-sec@example.com",
+      username: "bobsec",
+    });
+
+    await User.updateOne(
+      { _id: alice._id },
+      { $set: { twoFactorEnabled: true, twoFactorEmailEnabled: true } },
+    );
+
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: alice.email,
+      password: "Password123!",
+    });
+    // Enable normal login session after temporarily setting 2FA false, or issue via verify setup:
+    expect(loginRes.body.data.mfaRequired).toBe(true);
+
+    await User.updateOne(
+      { _id: alice._id },
+      { $set: { twoFactorEnabled: false, twoFactorEmailEnabled: false } },
+    );
+    const freshLogin = await request(app).post("/api/auth/login").send({
+      email: alice.email,
+      password: "Password123!",
+    });
+    const token = freshLogin.body.data.accessToken as string;
+    await User.updateOne(
+      { _id: alice._id },
+      { $set: { twoFactorEnabled: true, twoFactorEmailEnabled: true } },
+    );
+
+    // 1. delete-account requires currentPassword (rejects missing/empty/wrong without deleting)
+    const missingDeletePwd = await request(app)
+      .delete("/api/user/delete-account")
+      .set("Authorization", `Bearer ${token}`);
+    expect(missingDeletePwd.status).toBe(400);
+    expect(missingDeletePwd.body.code).toBe("VALIDATION_ERROR");
+
+    const wrongDeletePwd = await request(app)
+      .delete("/api/user/delete-account")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "WrongPassword!" });
+    expect(wrongDeletePwd.status).toBe(400);
+    expect(wrongDeletePwd.body.code).toBe("INVALID_CREDENTIALS");
+    expect(await User.findById(alice._id)).not.toBeNull();
+
+    // 2. change-username rejects wrong password identically even for taken username
+    const badUsernamePwd = await request(app)
+      .patch("/api/user/change-username")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ newUsername: bob.username, currentPassword: "WrongPassword!" });
+    expect(badUsernamePwd.status).toBe(400);
+    expect(badUsernamePwd.body.code).toBe("INVALID_CREDENTIALS");
+
+    // 3. change-email checks password first, then returns identical generic 200 without leaking bob's email
+    const badEmailPwd = await request(app)
+      .patch("/api/user/change-email")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ newEmail: bob.email, currentPassword: "WrongPassword!" });
+    expect(badEmailPwd.status).toBe(400);
+    expect(badEmailPwd.body.code).toBe("INVALID_CREDENTIALS");
+
+    const takenEmailAttempt = await request(app)
+      .patch("/api/user/change-email")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ newEmail: bob.email, currentPassword: "Password123!" });
+    const unusedEmailAttempt = await request(app)
+      .patch("/api/user/change-email")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ newEmail: "fresh-unused@example.com", currentPassword: "Password123!" });
+    expect(takenEmailAttempt.status).toBe(200);
+    expect(unusedEmailAttempt.status).toBe(200);
+    expect(takenEmailAttempt.body.message).toBe(unusedEmailAttempt.body.message);
+    // Only the unused address triggered an outbound email
+    expect(emailSpy).toHaveBeenCalledTimes(1);
+    expect(emailSpy).toHaveBeenCalledWith(
+      "fresh-unused@example.com",
+      expect.any(String),
+      expect.any(String),
+    );
+
+    // 4. change-password rejects wrong current password
+    const badChangePwd = await request(app)
+      .patch("/api/user/change-password")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "WrongPassword!", newPassword: "NewStrongPassword1!" });
+    expect(badChangePwd.status).toBe(400);
+    expect(badChangePwd.body.code).toBe("INVALID_CREDENTIALS");
+
+    // 5. disable 2FA rejects wrong password and stays enabled
+    const badDisable2fa = await request(app)
+      .post("/api/user/2fa/disable")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "WrongPassword!", method: "email" });
+    expect(badDisable2fa.status).toBe(400);
+    expect(badDisable2fa.body.code).toBe("INVALID_CREDENTIALS");
+    const aliceAfter = await User.findById(alice._id);
+    expect(aliceAfter?.twoFactorEnabled).toBe(true);
+
+    // 6. Session revocation endpoints require valid authenticated session
+    expect((await request(app).post("/api/auth/logout-all")).status).toBe(401);
+    expect((await request(app).post("/api/session/revoke-others")).status).toBe(401);
+    expect(
+      (await request(app).delete(`/api/session/${new mongoose.Types.ObjectId().toHexString()}`)).status,
+    ).toBe(401);
+  });
 });

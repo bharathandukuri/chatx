@@ -107,7 +107,10 @@ export async function verifyEmail(
   });
 
   if (!user) {
-    throw new BadRequestError("User not found", "USER_NOT_FOUND");
+    throw new BadRequestError(
+      "Invalid verification token",
+      "INVALID_VERIFICATION_TOKEN",
+    );
   }
 
   if (user.isEmailVerified) {
@@ -311,8 +314,8 @@ export async function verifyEmailChange(token: string): Promise<void> {
 
   if (!user) {
     throw new BadRequestError(
-      "User not found or email change request not found",
-      "USER_NOT_FOUND",
+      "Invalid or expired email change request",
+      "INVALID_VERIFICATION_TOKEN",
     );
   }
 

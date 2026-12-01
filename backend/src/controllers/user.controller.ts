@@ -116,13 +116,11 @@ export const changeEmailHandler = asyncHandler(async (req, res) => {
 
 export const deleteAccountHandler = asyncHandler(async (req, res) => {
   const { currentPassword } = (req.validated?.body ??
-    deleteAccountSchema.parse(req.body ?? {})) as { currentPassword?: string };
+    deleteAccountSchema.parse(req.body ?? {})) as { currentPassword: string };
 
-  if (currentPassword !== undefined) {
-    const isPasswordValid = await req.user!.comparePassword(currentPassword);
-    if (!isPasswordValid) {
-      throw new BadRequestError("Invalid password", "INVALID_CREDENTIALS");
-    }
+  const isPasswordValid = await req.user!.comparePassword(currentPassword);
+  if (!isPasswordValid) {
+    throw new BadRequestError("Invalid password", "INVALID_CREDENTIALS");
   }
 
   await deleteAccount(req.user!._id.toString());

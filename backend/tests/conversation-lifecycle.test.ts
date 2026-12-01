@@ -491,7 +491,8 @@ describe("Conversation lifecycle, cascade delete, and account cleanup", () => {
     // Execute account deletion via API
     const deleteRes = await aliceAgent
       .delete("/api/user/delete-account")
-      .set("Authorization", `Bearer ${aliceAccessToken}`);
+      .set("Authorization", `Bearer ${aliceAccessToken}`)
+      .send({ currentPassword: "Password123!" });
 
     expect(deleteRes.status).toBe(200);
     const clearedCookie = extractSetCookieHeader(

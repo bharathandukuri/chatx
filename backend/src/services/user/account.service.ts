@@ -103,6 +103,11 @@ export async function changeUsername(
   return { user };
 }
 
+const GENERIC_EMAIL_CHANGE_RESPONSE = {
+  message:
+    "Verification link sent to your new email. Please verify it to complete the change.",
+};
+
 /** Initiates an email address change by storing a pending verification token and emailing the new address. */
 export async function changeEmail(
   userId: string,
@@ -127,12 +132,10 @@ export async function changeEmail(
     );
   }
 
+  // Return the same generic response when an address is already registered to prevent account enumeration
   const existingUser = await User.findOne({ email: targetEmail });
   if (existingUser) {
-    throw new ConflictError(
-      "Email is already registered",
-      "EMAIL_ALREADY_EXISTS",
-    );
+    return GENERIC_EMAIL_CHANGE_RESPONSE;
   }
 
   const verificationToken = generateVerificationToken(
@@ -154,10 +157,7 @@ export async function changeEmail(
     generateEmailChangeTemplate(user.name, targetEmail, verificationLink),
   );
 
-  return {
-    message:
-      "Verification link sent to your new email. Please verify it to complete the change.",
-  };
+  return GENERIC_EMAIL_CHANGE_RESPONSE;
 }
 
 /**
