@@ -12,7 +12,7 @@ import {
 } from "@/lib/chat-utils";
 import { useChatStore } from "@/store/chat";
 import type { ConversationFilter, PopulatedConversation } from "@/types/chat";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -45,7 +45,9 @@ export function ConversationList({
     (state) => state.setActiveConversation
   );
 
-  const [showArchived, setShowArchived] = useState(false);
+  const [archivedForFilter, setArchivedForFilter] =
+    useState<ConversationFilter | null>(null);
+  const showArchived = archivedForFilter === filter;
 
   // Calculate archived count (filter-aware)
   const archivedCount = useMemo(() => {
@@ -57,11 +59,6 @@ export function ConversationList({
       return true;
     }).length;
   }, [conversations, currentUserId, filter]);
-
-  // Reset showArchived when filter changes
-  useEffect(() => {
-    setShowArchived(false);
-  }, [filter]);
 
   const filtered = useMemo(() => {
     let list = conversations;
@@ -110,7 +107,7 @@ export function ConversationList({
       {showArchived && (
         <div className="px-3 pt-2">
           <button
-            onClick={() => setShowArchived(false)}
+            onClick={() => setArchivedForFilter(null)}
             className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-all"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -122,7 +119,7 @@ export function ConversationList({
       {!showArchived && archivedCount > 0 && (
         <div className="px-2 pt-2 pb-1">
           <button
-            onClick={() => setShowArchived(true)}
+            onClick={() => setArchivedForFilter(filter)}
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all hover:bg-muted/50 text-sm font-semibold text-emerald-600 dark:text-emerald-500"
           >
             <Archive className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-500" />
@@ -246,7 +243,7 @@ function ConversationItem({
       await deleteConversation(conversation._id);
       removeConversationLocally(conversation._id);
       toast.success("Conversation deleted successfully");
-    } catch (err) {
+    } catch {
       toast.error("Failed to delete conversation");
     }
   };
