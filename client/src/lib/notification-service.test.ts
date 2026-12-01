@@ -9,6 +9,8 @@ import {
 } from "./notification-settings.ts";
 import {
   buildNotificationContent,
+  buildTestNotificationContent,
+  getNotificationPermissionMeta,
   isTabHiddenOrUnfocused,
   shouldNotifyIncomingMessage,
 } from "./notification-service.ts";
@@ -149,5 +151,24 @@ test("buildNotificationContent respects preview preference and deleted/attachmen
       title: "Deleted user",
       body: "📷 Photo",
     }
+  );
+});
+
+test("buildTestNotificationContent and getNotificationPermissionMeta reflect permission states and preview preferences", () => {
+  assert.deepEqual(buildTestNotificationContent(false), {
+    title: "New Message",
+    body: "You received a new message",
+  });
+  const withPreview = buildTestNotificationContent(true);
+  assert.equal(withPreview.title, "ChatX");
+  assert.ok(withPreview.body.length > 0);
+
+  assert.equal(getNotificationPermissionMeta("default").canRequest, true);
+  assert.equal(getNotificationPermissionMeta("granted").label, "Allowed");
+  assert.equal(getNotificationPermissionMeta("denied").label, "Blocked");
+  assert.ok(getNotificationPermissionMeta("denied").instructions);
+  assert.equal(
+    getNotificationPermissionMeta("unsupported").label,
+    "Unsupported"
   );
 });

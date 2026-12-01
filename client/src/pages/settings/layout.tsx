@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate, useLocation } from "react-router-do
 import {
   User,
   Mail,
+  Bell,
   Palette,
   ShieldCheck,
   Monitor,
@@ -30,6 +31,7 @@ type SettingsNav = {
 const settingsNav: SettingsNav[] = [
   { to: "/settings/profile", label: "Profile", icon: User },
   { to: "/settings/account", label: "Account", icon: Mail },
+  { to: "/settings/notifications", label: "Notifications", icon: Bell },
   { to: "/settings/appearance", label: "Appearance", icon: Palette },
   { to: "/settings/security", label: "Privacy & Security", icon: ShieldCheck },
   { to: "/settings/sessions", label: "Sessions", icon: Monitor },

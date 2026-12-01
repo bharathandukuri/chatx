@@ -12,6 +12,7 @@ import SettingsLayout from "@/pages/settings/layout";
 import SettingsProfilePage from "@/pages/settings/profile";
 import SettingsSessionsPage from "@/pages/settings/sessions";
 import SettingsAccountPage from "@/pages/settings/account";
+import SettingsNotificationsPage from "@/pages/settings/notifications";
 import SettingsAppearancePage from "@/pages/settings/appearance";
 import SettingsPrivacySecurityPage from "@/pages/settings/security";
 import TermsOfService from "@/pages/legal/terms-of-service";
@@ -51,6 +52,7 @@ export function App() {
           <Route path="profile" element={<SettingsProfilePage />} />
           <Route path="sessions" element={<SettingsSessionsPage />} />
           <Route path="account" element={<SettingsAccountPage />} />
+          <Route path="notifications" element={<SettingsNotificationsPage />} />
           <Route path="appearance" element={<SettingsAppearancePage />} />
           <Route path="security" element={<SettingsPrivacySecurityPage />} />
         </Route>

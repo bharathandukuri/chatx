@@ -26,6 +26,7 @@ const DEFAULT_SCREENS = [
   "chat-group-detail",
   "settings-profile",
   "settings-account",
+  "settings-notifications",
   "settings-security",
   "settings-sessions",
   "settings-appearance",
@@ -413,6 +414,7 @@ async function main() {
       "chat-group-detail",
       "settings-profile",
       "settings-account",
+      "settings-notifications",
       "settings-security",
       "settings-sessions",
       "settings-appearance",
@@ -477,6 +479,7 @@ async function main() {
             const settingsScreens = [
               ["settings-profile", "/settings/profile", "Public Profile"],
               ["settings-account", "/settings/account", "Delete Account"],
+              ["settings-notifications", "/settings/notifications", "Browser Permission"],
               ["settings-security", "/settings/security", "Two-Factor Authentication"],
               ["settings-sessions", "/settings/sessions", "Sessions"],
               ["settings-appearance", "/settings/appearance", "Appearance"],
