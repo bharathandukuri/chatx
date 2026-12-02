@@ -82,10 +82,11 @@ export default function DashboardPage() {
         onLogout={handleLogout}
       />
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
         <aside
+          aria-label="Conversations"
           className={cn(
-            "flex min-h-0 w-full shrink-0 flex-col border-r border-border/50 bg-card/20 md:w-80 lg:w-85",
+            "flex min-h-0 min-w-0 w-full shrink-0 flex-col border-border bg-sidebar md:w-[300px] md:border-r lg:w-80 xl:w-[340px]",
             showChatOnMobile ? "hidden md:flex" : "flex flex-1 md:flex-none"
           )}
         >
@@ -99,7 +100,7 @@ export default function DashboardPage() {
 
         <main
           className={cn(
-            "min-h-0 min-w-0 flex-1 flex-col",
+            "min-h-0 min-w-0 flex-1 flex-col bg-chat-canvas",
             showChatOnMobile ? "flex" : "hidden md:flex"
           )}
         >
@@ -111,14 +112,16 @@ export default function DashboardPage() {
         </main>
       </div>
 
-      <AppNav
-        variant="bottom"
-        filter={filter}
-        setFilter={setFilter}
-        onSettingsClick={handleSettingsClick}
-        currentUser={currentUser}
-        onLogout={handleLogout}
-      />
+      {!showChatOnMobile && (
+        <AppNav
+          variant="bottom"
+          filter={filter}
+          setFilter={setFilter}
+          onSettingsClick={handleSettingsClick}
+          currentUser={currentUser}
+          onLogout={handleLogout}
+        />
+      )}
 
       <NewDmDialog open={newDmOpen} onOpenChange={setNewDmOpen} />
       <NewGroupDialog open={newGroupOpen} onOpenChange={setNewGroupOpen} />
