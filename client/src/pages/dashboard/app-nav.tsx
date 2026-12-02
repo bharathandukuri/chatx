@@ -1,13 +1,5 @@
-import { MessageSquare, Settings, Users, User, LogOut } from "lucide-react";
+import { LogOut, MessageSquare, Settings, User, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import { UserAvatar } from "@/components/UserAvatar";
-import type { PublicUser } from "@/types/chat";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +8,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { UserAvatar } from "@/components/UserAvatar";
+import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
+import type { PopulatedConversation, PublicUser } from "@/types/chat";
 
 export type AppNavAction =
   | "chats"
@@ -37,6 +37,23 @@ type AppNavProps = {
   onLogout?: () => void;
 };
 
+function sumUnread(
+  conversations: PopulatedConversation[],
+  currentUserId: string,
+  mutedIds: string[],
+  isGroup: boolean,
+  unmutedOnly: boolean
+): number {
+  let total = 0;
+  for (const conv of conversations) {
+    if (Boolean(conv.isGroup) !== isGroup) continue;
+    if (conv.archivedBy?.includes(currentUserId)) continue;
+    if (unmutedOnly && mutedIds.includes(conv._id)) continue;
+    total += conv.unreadCount ?? 0;
+  }
+  return total;
+}
+
 export function AppNav({
   filter,
   setFilter,
@@ -48,32 +65,26 @@ export function AppNav({
 }: AppNavProps) {
   const currentUserId = currentUser?._id ?? "";
 
-  const dmUnreadCount = useChatStore((s) =>
-    s.conversations.reduce(
-      (sum, c) =>
-        !c.isGroup && !c.archivedBy?.includes(currentUserId)
-          ? sum + (c.unreadCount ?? 0)
-          : sum,
-      0
-    )
+  const dmUnmutedUnread = useChatStore((s) =>
+    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, false, true)
   );
-
-  const groupUnreadCount = useChatStore((s) =>
-    s.conversations.reduce(
-      (sum, c) =>
-        c.isGroup && !c.archivedBy?.includes(currentUserId)
-          ? sum + (c.unreadCount ?? 0)
-          : sum,
-      0
-    )
+  const dmTotalUnread = useChatStore((s) =>
+    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, false, false)
+  );
+  const groupUnmutedUnread = useChatStore((s) =>
+    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, true, true)
+  );
+  const groupTotalUnread = useChatStore((s) =>
+    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, true, false)
   );
 
   const navItems: {
     id: AppNavAction;
     label: string;
     icon: typeof MessageSquare;
-    filterValue?: ConversationFilter;
-    unreadCount?: number;
+    filterValue: ConversationFilter;
+    badgeCount: number;
+    mutedOnly: boolean;
     onClick: () => void;
   }[] = [
     {
@@ -81,7 +92,8 @@ export function AppNav({
       label: "Chats",
       icon: MessageSquare,
       filterValue: "dm",
-      unreadCount: dmUnreadCount,
+      badgeCount: dmUnmutedUnread > 0 ? dmUnmutedUnread : dmTotalUnread,
+      mutedOnly: dmUnmutedUnread === 0 && dmTotalUnread > 0,
       onClick: () => {
         setFilter("dm");
       },
@@ -91,7 +103,8 @@ export function AppNav({
       label: "Groups",
       icon: Users,
       filterValue: "groups",
-      unreadCount: groupUnreadCount,
+      badgeCount: groupUnmutedUnread > 0 ? groupUnmutedUnread : groupTotalUnread,
+      mutedOnly: groupUnmutedUnread === 0 && groupTotalUnread > 0,
       onClick: () => {
         setFilter("groups");
       },
@@ -101,41 +114,60 @@ export function AppNav({
   if (variant === "bottom") {
     return (
       <nav
+        aria-label="Primary navigation"
         className={cn(
-          "flex h-16 shrink-0 items-center justify-around border-t border-border/60 bg-card/95 px-2 backdrop-blur-md md:hidden",
+          "z-(--z-nav) flex h-16 shrink-0 items-center justify-around gap-1 border-t border-border bg-sidebar/95 px-2 backdrop-blur-md md:hidden",
           className
         )}
         style={{ paddingBottom: "max(0px, env(safe-area-inset-bottom))" }}
       >
-        {navItems.map(({ id, label, icon: Icon, onClick, filterValue, unreadCount }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onClick()}
-            className={cn(
-              "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground active:scale-95",
-              filter === filterValue ? "bg-background text-foreground" : null
-            )}
-          >
-            <div className="relative">
-              <Icon className="h-5 w-5" />
-              {(unreadCount ?? 0) > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[8px] font-bold text-white">
-                  {unreadCount! > 99 ? '99+' : unreadCount}
-                </span>
-              )}
-            </div>
-            <span className="truncate text-[10px] font-medium">{label}</span>
-          </button>
-        ))}
+        {navItems.map(
+          ({ id, label, icon: Icon, onClick, filterValue, badgeCount, mutedOnly }) => {
+            const isActive = filter === filterValue;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={onClick}
+                aria-current={isActive ? "page" : undefined}
+                aria-label={
+                  badgeCount > 0 ? `${label} (${badgeCount} unread)` : label
+                }
+                className={cn(
+                  "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                  isActive
+                    ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border"
+                    : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                )}
+              >
+                <div className="relative">
+                  <Icon className="h-5 w-5" />
+                  {badgeCount > 0 && (
+                    <span
+                      className={cn(
+                        "absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums ring-2 ring-sidebar",
+                        mutedOnly
+                          ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
+                          : "bg-unread-badge text-unread-badge-foreground"
+                      )}
+                    >
+                      {badgeCount > 99 ? "99+" : badgeCount}
+                    </span>
+                  )}
+                </div>
+                <span className="truncate text-[11px] font-medium">{label}</span>
+              </button>
+            );
+          }
+        )}
 
         <button
           type="button"
           onClick={onSettingsClick}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground active:scale-95"
+          className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
         >
           <Settings className="h-5 w-5" />
-          <span className="truncate text-[10px] font-medium">Settings</span>
+          <span className="truncate text-[11px] font-medium">Settings</span>
         </button>
       </nav>
     );
@@ -143,55 +175,78 @@ export function AppNav({
 
   return (
     <nav
+      aria-label="Primary navigation"
       className={cn(
-        "hidden w-18 shrink-0 flex-col border-r border-border/50 bg-card/30 py-4 md:flex",
+        "z-(--z-nav) hidden shrink-0 flex-col border-r border-border bg-sidebar py-4 md:flex md:w-[68px] lg:w-18",
         className
       )}
     >
       <div className="flex flex-col items-center gap-2">
-        <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/25">
-          <MessageSquare className="h-5 w-5 text-primary-foreground" />
+        <div
+          aria-hidden="true"
+          className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20 ring-1 ring-primary/20"
+        >
+          <MessageSquare className="h-5 w-5" />
         </div>
 
-        {navItems.map(({ id, label, icon: Icon, onClick, filterValue, unreadCount }) => (
-          <Tooltip key={id}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "h-11 w-11 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary",
-                  filter === filterValue ? "bg-primary/10 text-primary" : null
-                )}
-                onClick={() => onClick()}
-              >
-                <div className="relative">
-                  <Icon className="h-5 w-5" />
-                  {(unreadCount ?? 0) > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[9px] font-bold text-white">
-                      {unreadCount! > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-                </div>
-                <span className="sr-only">{label}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">{label}</TooltipContent>
-          </Tooltip>
-        ))}
+        {navItems.map(
+          ({ id, label, icon: Icon, onClick, filterValue, badgeCount, mutedOnly }) => {
+            const isActive = filter === filterValue;
+            return (
+              <Tooltip key={id}>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={
+                      badgeCount > 0 ? `${label} (${badgeCount} unread)` : label
+                    }
+                    className={cn(
+                      "h-11 w-11 rounded-xl transition-colors motion-reduce:transition-none",
+                      isActive
+                        ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border hover:bg-row-selected"
+                        : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                    )}
+                    onClick={onClick}
+                  >
+                    <div className="relative">
+                      <Icon className="h-5 w-5" />
+                      {badgeCount > 0 && (
+                        <span
+                          className={cn(
+                            "absolute -top-2 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums ring-2 ring-sidebar",
+                            mutedOnly
+                              ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
+                              : "bg-unread-badge text-unread-badge-foreground"
+                          )}
+                        >
+                          {badgeCount > 99 ? "99+" : badgeCount}
+                        </span>
+                      )}
+                    </div>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="right">{label}</TooltipContent>
+              </Tooltip>
+            );
+          }
+        )}
       </div>
 
-      <div className="mt-auto flex flex-col items-center gap-2">
+      <div className="mt-auto flex flex-col items-center gap-2.5">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              type="button"
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              aria-label="Settings"
+              className="h-11 w-11 rounded-xl text-muted-foreground hover:bg-row-hover hover:text-foreground"
               onClick={onSettingsClick}
             >
               <Settings className="h-5 w-5" />
-              <span className="sr-only">Settings</span>
             </Button>
           </TooltipTrigger>
           <TooltipContent side="right">Settings</TooltipContent>
@@ -199,7 +254,11 @@ export function AppNav({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="rounded-full transition-transform hover:scale-105 focus:outline-none">
+            <button
+              type="button"
+              aria-label="Open account menu"
+              className="rounded-full transition-transform outline-none hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none"
+            >
               <UserAvatar
                 user={currentUser}
                 size="lg"
