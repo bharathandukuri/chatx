@@ -184,7 +184,7 @@ export function MessageList({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 py-4 [overflow-anchor:none]"
+        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain bg-chat-canvas px-4 py-4 [overflow-anchor:none]"
       >
         {messageSlice?.hasMore && (
           <div className="mb-4 flex justify-center">
@@ -213,7 +213,7 @@ export function MessageList({
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
+        <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3">
           {messages.map((message) => (
             <MessageBubble
               key={message.localId || message._id}

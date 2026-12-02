@@ -50,8 +50,8 @@ export function ChatInput({
   });
 
   return (
-    <footer className="shrink-0 border-t border-border/50 bg-card/40 p-3 backdrop-blur-sm md:p-4">
-      <div className="mx-auto max-w-3xl space-y-3">
+    <footer className="shrink-0 border-t border-border bg-sidebar/90 p-3 backdrop-blur-sm md:p-4">
+      <div className="mx-auto max-w-[820px] space-y-3">
         <ReplyEditBanner
           editingMessage={editingMessage}
           replyingTo={replyingTo}
