@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 
 interface MailHeroIllustrationProps {
   variant?: "inbox" | "sent";
+  compact?: boolean;
   className?: string;
 }
 
@@ -11,6 +12,7 @@ interface MailHeroIllustrationProps {
  */
 export function MailHeroIllustration({
   variant = "inbox",
+  compact = false,
   className,
 }: MailHeroIllustrationProps) {
   const isSent = variant === "sent";
@@ -19,14 +21,18 @@ export function MailHeroIllustration({
     <div
       aria-hidden="true"
       className={cn(
-        "relative mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] shadow-xs sm:h-24 sm:w-24",
+        "relative mx-auto flex items-center justify-center rounded-full border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] shadow-xs",
+        compact ? "h-16 w-16 sm:h-18 sm:w-18" : "h-20 w-20 sm:h-24 sm:w-24",
         className
       )}
     >
       <div className="hero-mail-float relative flex items-center justify-center">
         <svg
           viewBox="0 0 88 76"
-          className="h-13 w-15 overflow-visible sm:h-16 sm:w-18"
+          className={cn(
+            "overflow-visible",
+            compact ? "h-11 w-12 sm:h-12 sm:w-14" : "h-13 w-15 sm:h-16 sm:w-18"
+          )}
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >

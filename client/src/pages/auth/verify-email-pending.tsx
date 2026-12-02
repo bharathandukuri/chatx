@@ -21,7 +21,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
-  Inbox,
   Mail,
   RefreshCw,
 } from "lucide-react";
@@ -40,21 +39,9 @@ const GENERIC_RESEND_CONFIRMATION =
   "If an unverified account exists for that email address, a fresh verification link is on its way.";
 
 const INBOX_STEPS = [
-  {
-    step: 1,
-    title: "Open the email",
-    detail: "Look for our message in your inbox.",
-  },
-  {
-    step: 2,
-    title: "Click the link",
-    detail: "Select the link to activate your account.",
-  },
-  {
-    step: 3,
-    title: "You're in",
-    detail: "Return to ChatX and start messaging.",
-  },
+  { step: 1, label: "Open email" },
+  { step: 2, label: "Click link" },
+  { step: 3, label: "You're in" },
 ] as const;
 
 export default function VerifyEmailPendingPage() {
@@ -100,12 +87,9 @@ export default function VerifyEmailPendingPage() {
   };
 
   return (
-    <AuthLayoutShell
-      announcement={announcement}
-      cardClassName="gap-3.5 py-5 sm:gap-5 sm:py-6"
-    >
-      <CardHeader className="space-y-2.5 pb-2 text-center sm:space-y-3 sm:pb-3">
-        <MailHeroIllustration variant="inbox" />
+    <AuthLayoutShell announcement={announcement}>
+      <CardHeader className="space-y-3 pb-2 text-center">
+        <MailHeroIllustration variant="inbox" compact />
 
         <div className="space-y-1.5">
           <CardTitle className="font-heading text-2xl font-bold tracking-tight">
@@ -113,14 +97,14 @@ export default function VerifyEmailPendingPage() {
           </CardTitle>
           <CardDescription>
             {routerEmail
-              ? "We sent a verification link to confirm your account:"
-              : "Enter the email address you registered with to request a new verification link."}
+              ? "Click the verification link we sent to:"
+              : "Enter your email to request a new verification link."}
           </CardDescription>
         </div>
 
         {routerEmail && (
-          <div className="flex flex-col items-center gap-1.5 pt-0.5">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] px-3.5 py-1.5 text-sm font-medium text-[var(--bubble-sent-foreground)]">
+          <div className="flex flex-col items-center gap-1 pt-0.5">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] px-3 py-1 text-sm font-medium text-[var(--bubble-sent-foreground)]">
               <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--bubble-quote-accent)]" />
               <span className="break-all">{routerEmail}</span>
             </div>
@@ -137,23 +121,22 @@ export default function VerifyEmailPendingPage() {
         )}
       </CardHeader>
 
-      <CardContent className="space-y-3 sm:space-y-4">
+      <CardContent className="space-y-4">
         <ol
           aria-label="Verification steps"
-          className="space-y-2 rounded-2xl border border-border bg-muted/55 p-3 text-left sm:space-y-2.5 sm:p-3.5"
+          className="grid grid-cols-3 gap-2 rounded-xl bg-muted/50 px-2.5 py-2.5 text-center"
         >
           {INBOX_STEPS.map((item) => (
-            <li key={item.step} className="flex items-start gap-3">
+            <li key={item.step} className="flex flex-col items-center gap-1">
               <span
                 aria-hidden="true"
-                className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] text-xs font-bold tabular-nums text-[var(--bubble-sent-foreground)]"
+                className="flex h-5 w-5 items-center justify-center rounded-full border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] text-[11px] font-bold tabular-nums text-[var(--bubble-sent-foreground)]"
               >
                 {item.step}
               </span>
-              <div className="min-w-0 text-xs leading-relaxed">
-                <p className="font-semibold text-foreground">{item.title}</p>
-                <p className="text-muted-foreground">{item.detail}</p>
-              </div>
+              <span className="text-xs font-medium text-foreground">
+                {item.label}
+              </span>
             </li>
           ))}
         </ol>
@@ -169,7 +152,6 @@ export default function VerifyEmailPendingPage() {
         {confirmationText && (
           <Alert className="border-teal-600/35 bg-teal-500/10 text-teal-950 dark:text-teal-100">
             <CheckCircle2 className="h-4 w-4 text-teal-700 dark:text-teal-300" />
-            <AlertTitle>Verification link sent</AlertTitle>
             <AlertDescription className="text-teal-900/90 dark:text-teal-100/85">
               {confirmationText}
             </AlertDescription>
@@ -188,26 +170,32 @@ export default function VerifyEmailPendingPage() {
               </a>
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              onClick={() => void handleResend()}
-              disabled={isPending || isCoolingDown}
-              className="h-10 w-full rounded-xl tabular-nums focus-visible:ring-2 focus-visible:ring-ring disabled:border-border disabled:bg-muted/45 disabled:text-muted-foreground disabled:opacity-100 motion-reduce:transition-none"
-            >
-              {isPending ? (
-                <>
-                  <Spinner className="h-4 w-4" /> Sending…
-                </>
-              ) : isCoolingDown ? (
-                `Resend verification email in ${secondsLeft}s`
-              ) : (
-                <>
-                  <RefreshCw className="h-4 w-4" /> Resend verification email
-                </>
-              )}
-            </Button>
+            <div className="flex flex-col items-center gap-1.5 pt-0.5 text-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleResend()}
+                disabled={isPending || isCoolingDown}
+                className="h-9 w-full rounded-xl tabular-nums focus-visible:ring-2 focus-visible:ring-ring disabled:border-border disabled:bg-muted/45 disabled:text-muted-foreground disabled:opacity-100 motion-reduce:transition-none"
+              >
+                {isPending ? (
+                  <>
+                    <Spinner className="h-3.5 w-3.5" /> Sending…
+                  </>
+                ) : isCoolingDown ? (
+                  `Resend in ${secondsLeft}s`
+                ) : (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5" /> Resend verification email
+                  </>
+                )}
+              </Button>
+
+              <p className="text-xs text-muted-foreground">
+                Can&apos;t see it? Check your spam folder.
+              </p>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleResend} className="space-y-3">
@@ -232,59 +220,40 @@ export default function VerifyEmailPendingPage() {
               </div>
             </div>
 
-            <div className="space-y-2.5">
-              <Button
-                type="submit"
-                size="lg"
-                disabled={isPending || isCoolingDown}
-                className="h-10 w-full rounded-xl tabular-nums shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
-              >
-                {isPending ? (
-                  <>
-                    <Spinner className="h-4 w-4" /> Sending…
-                  </>
-                ) : isCoolingDown ? (
-                  `Resend again in ${secondsLeft}s`
-                ) : (
-                  <>
-                    <RefreshCw className="h-4 w-4" /> Send verification link
-                  </>
-                )}
-              </Button>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={isPending || isCoolingDown}
+              className="h-10 w-full rounded-xl tabular-nums shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+            >
+              {isPending ? (
+                <>
+                  <Spinner className="h-4 w-4" /> Sending…
+                </>
+              ) : isCoolingDown ? (
+                `Resend in ${secondsLeft}s`
+              ) : (
+                <>
+                  <RefreshCw className="h-4 w-4" /> Send verification link
+                </>
+              )}
+            </Button>
 
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-10 w-full rounded-xl focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-muted-foreground">
+              <span>Check your spam folder</span>
+              <span aria-hidden="true">·</span>
+              <a
+                href="mailto:"
+                className="font-medium text-primary-text underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
-                <a href="mailto:">
-                  <ExternalLink className="h-4 w-4" /> Open your email app
-                </a>
-              </Button>
-            </div>
+                Open your email app
+              </a>
+            </p>
           </form>
         )}
-
-        <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-          <Inbox className="h-3.5 w-3.5 shrink-0" />
-          <span>Can&apos;t see it? Check your spam or junk folder.</span>
-        </p>
       </CardContent>
 
-      <CardFooter className="flex-col gap-2 border-t border-border/50 pt-4">
-        {!routerEmail && (
-          <p className="text-center text-xs text-muted-foreground">
-            Wrong email?{" "}
-            <Link
-              to="/auth/register"
-              className="rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              Use a different one
-            </Link>
-          </p>
-        )}
-
+      <CardFooter className="border-t border-border/50 pt-4">
         <Link
           to="/auth/login"
           className="inline-flex w-full items-center justify-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
