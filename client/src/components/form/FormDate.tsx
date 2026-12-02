@@ -124,7 +124,7 @@ function FormDate(props: FormControlProps) {
               size="icon"
               disabled={form.state.isSubmitting}
               aria-label="Pick date from calendar"
-              className="h-10 w-10 shrink-0 rounded-xl border-border/80 bg-background/75"
+              className="h-10 w-10 shrink-0 rounded-xl"
             >
               <CalendarIcon className="h-4 w-4" />
             </Button>

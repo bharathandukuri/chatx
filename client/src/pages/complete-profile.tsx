@@ -9,7 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { useAppForm } from "@/components/form/hooks";
 import { AuthLayoutShell } from "@/components/auth/AuthLayoutShell";
@@ -37,6 +36,31 @@ import {
 import { toast } from "sonner";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
+
+function SectionHeader({
+  step,
+  title,
+  subtitle,
+}: {
+  step: number;
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span
+        aria-hidden="true"
+        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] text-xs font-bold tabular-nums text-[var(--bubble-sent-foreground)]"
+      >
+        {step}
+      </span>
+      <div className="min-w-0">
+        <h2 className="font-heading text-sm font-bold text-foreground">{title}</h2>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function CompleteProfilePage() {
   const navigate = useNavigate();
@@ -112,6 +136,8 @@ export default function CompleteProfilePage() {
 
   const usernameAvailable =
     isOwnUsername || Boolean(usernameCheck?.data?.available);
+  const isCheckingAvailability =
+    checkingUsername || (isFormatValid && !isOwnUsername && isDebouncePending);
   const showAvailabilityStatus =
     isFormatValid &&
     !isOwnUsername &&
@@ -123,22 +149,28 @@ export default function CompleteProfilePage() {
     <AuthLayoutShell
       announcement={announcement}
       tagline="Set up your display name, handle, and photo so friends recognize you right away."
+      containerClassName="max-w-[660px]"
+      cardClassName="gap-3.5 py-5 sm:gap-4 sm:py-5"
     >
-      <CardHeader className="space-y-2 pb-4 text-left">
-        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Sparkles className="h-5 w-5" />
+      <CardHeader className="pb-0 text-left">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3.5">
+          <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] text-[var(--bubble-quote-accent)] shadow-xs">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div className="space-y-0.5">
+            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+              Welcome to ChatX
+            </CardTitle>
+            <CardDescription className="leading-snug">
+              Finish these three quick sections to set up your profile before jumping in.
+            </CardDescription>
+          </div>
         </div>
-        <CardTitle className="font-heading text-2xl font-bold tracking-tight">
-          Complete your profile
-        </CardTitle>
-        <CardDescription>
-          A few quick details before you join the conversation.
-        </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-3.5">
         {formError && (
-          <Alert variant="destructive" className="border-destructive/40 bg-destructive/5">
+          <Alert variant="destructive" className="border-destructive/40 bg-destructive-soft/80">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Couldn&apos;t save profile</AlertTitle>
             <AlertDescription>{formError}</AlertDescription>
@@ -151,90 +183,149 @@ export default function CompleteProfilePage() {
               e.preventDefault();
               form.handleSubmit();
             }}
-            className="space-y-5"
+            onChange={() => {
+              if (formError) setFormError(null);
+            }}
+            className="space-y-3.5"
           >
-            <FieldGroup className="gap-4">
-              <div className="flex flex-col items-center gap-2 pb-1">
-                <form.AppField name="avatar">
-                  {(field) => (
-                    <field.Image
-                      label="Profile Photo"
-                      circular
-                      aspect={1}
-                      size="lg"
-                      align="center"
-                      showHelperText
-                      helperText="Click to upload and crop your avatar"
-                      placeholder={<Camera className="h-7 w-7 opacity-40" />}
-                    />
-                  )}
-                </form.AppField>
-              </div>
+            {/* Section 1: Photo */}
+            <section
+              aria-label="Profile photo"
+              className="space-y-2 rounded-2xl border border-border bg-muted/35 p-3 sm:p-3.5"
+            >
+              <SectionHeader
+                step={1}
+                title="Photo"
+                subtitle="Optional — upload and crop a circular picture."
+              />
 
-              <form.AppField
-                name="name"
-                children={(field) => (
-                  <field.Input
-                    label="Full Name"
-                    autoComplete="name"
-                    icon={User}
-                    placeholder="Your display name"
+              <form.AppField name="avatar">
+                {(field) => (
+                  <field.Image
+                    label="Profile photo"
+                    hideLabel
+                    layout="responsive"
+                    circular
+                    aspect={1}
+                    size="md"
+                    align="center"
+                    showActionButtons
+                    showHelperText
+                    helperText="JPG, PNG, or WEBP · square crop"
+                    placeholder={
+                      <div className="flex flex-col items-center gap-1">
+                        <Camera className="h-6 w-6 opacity-60" />
+                        <span className="text-[11px] font-medium">Add photo</span>
+                      </div>
+                    }
                   />
                 )}
+              </form.AppField>
+            </section>
+
+            {/* Section 2: About you */}
+            <section
+              aria-label="About you"
+              className="space-y-2.5 rounded-2xl border border-border bg-muted/35 p-3 sm:p-3.5"
+            >
+              <SectionHeader
+                step={2}
+                title="About you"
+                subtitle="Your display name and date of birth."
+              />
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <form.AppField
+                  name="name"
+                  children={(field) => (
+                    <field.Input
+                      label="Full Name"
+                      autoComplete="name"
+                      icon={User}
+                      placeholder="Alex Morgan"
+                    />
+                  )}
+                />
+
+                <form.AppField
+                  name="dob"
+                  children={(field) => <field.Date label="Date of Birth" />}
+                />
+              </div>
+            </section>
+
+            {/* Section 3: Username */}
+            <section
+              aria-label="Choose username"
+              className="space-y-2 rounded-2xl border border-border bg-muted/35 p-3 sm:p-3.5"
+            >
+              <SectionHeader
+                step={3}
+                title="Username"
+                subtitle="Pick a unique @handle so people can find you."
               />
 
               <form.AppField name="username">
-                {(field) => (
-                  <div className="space-y-1.5">
-                    <field.Input
-                      label="Username"
-                      autoComplete="username"
-                      maxLength={20}
-                      icon={AtSign}
-                      placeholder="your_handle"
-                    />
-                    <div className="flex min-h-4 items-center justify-between px-1 text-xs">
-                      <div>
-                        {(checkingUsername || (isFormatValid && !isOwnUsername && isDebouncePending)) && (
-                          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                            <Spinner className="h-3 w-3" /> Checking availability…
-                          </span>
-                        )}
-                        {showAvailabilityStatus && (
-                          <span
-                            className={
-                              usernameAvailable
-                                ? "inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-300"
-                                : "inline-flex items-center gap-1 font-medium text-destructive"
-                            }
-                          >
-                            {usernameAvailable ? (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Available
-                              </>
-                            ) : (
-                              <>
-                                <XCircle className="h-3.5 w-3.5" />
-                                {usernameCheck?.data?.reason ??
-                                  "Username is already taken"}
-                              </>
-                            )}
-                          </span>
-                        )}
-                      </div>
-                      <span className="tabular-nums text-muted-foreground">
-                        {trimmedUsername.length}/20
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </form.AppField>
+                {(field) => {
+                  const isUsernameTaken = showAvailabilityStatus && !usernameAvailable;
+                  const isFormatError =
+                    field.state.meta.isTouched && !field.state.meta.isValid;
 
-              <form.AppField
-                name="dob"
-                children={(field) => <field.Date label="Date of Birth" />}
-              />
-            </FieldGroup>
+                  return (
+                    <div className="space-y-1.5">
+                      <field.Input
+                        label="Username"
+                        autoComplete="username"
+                        maxLength={20}
+                        icon={AtSign}
+                        placeholder="alex_morgan"
+                        invalid={isUsernameTaken}
+                      />
+
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-0.5 text-xs">
+                        <div className="min-w-0 flex-1" aria-live="polite">
+                          {isCheckingAvailability ? (
+                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                              <Spinner className="h-3 w-3 shrink-0" />
+                              Checking availability…
+                            </span>
+                          ) : showAvailabilityStatus ? (
+                            <span
+                              className={
+                                usernameAvailable
+                                  ? "inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-300"
+                                  : "inline-flex items-center gap-1 font-medium text-destructive"
+                              }
+                            >
+                              {usernameAvailable ? (
+                                <>
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                  Available
+                                </>
+                              ) : (
+                                <>
+                                  <XCircle className="h-3.5 w-3.5 shrink-0" />
+                                  {usernameCheck?.data?.reason ??
+                                    "Username is already taken"}
+                                </>
+                              )}
+                            </span>
+                          ) : !isFormatError ? (
+                            <span className="text-muted-foreground">
+                              3–20 characters: letters, numbers, underscores
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <span className="shrink-0 tabular-nums text-muted-foreground">
+                          {trimmedUsername.length}/20
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }}
+              </form.AppField>
+            </section>
 
             <form.Subscribe
               selector={(s) => [
@@ -258,7 +349,7 @@ export default function CompleteProfilePage() {
                   <Button
                     type="submit"
                     size="lg"
-                    className="h-10 w-full rounded-xl shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+                    className="h-10.5 w-full rounded-xl font-semibold shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
                     disabled={
                       !hasRequired ||
                       !canSubmit ||

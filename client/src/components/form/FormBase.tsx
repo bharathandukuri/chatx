@@ -11,6 +11,7 @@ import {
 export type FormControlProps = {
   label: string;
   description?: string;
+  invalid?: boolean;
 };
 
 export type FormBaseProps = FormControlProps & {
@@ -22,13 +23,15 @@ export type FormBaseProps = FormControlProps & {
 function FormBase({
   label,
   description,
+  invalid,
   children,
   horizantal,
   controlFirst,
 }: FormBaseProps) {
   const field = useFieldContext();
 
-  const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  const isInvalid =
+    Boolean(invalid) || (field.state.meta.isTouched && !field.state.meta.isValid);
   const errorId = `${field.name}-error`;
 
   const labelElement = (

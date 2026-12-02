@@ -10,6 +10,7 @@ interface AuthLayoutShellProps {
   announcement?: string | null;
   tagline?: string;
   cardClassName?: string;
+  containerClassName?: string;
 }
 
 export function AuthLayoutShell({
@@ -17,6 +18,7 @@ export function AuthLayoutShell({
   announcement,
   tagline,
   cardClassName,
+  containerClassName,
 }: AuthLayoutShellProps) {
   const { theme, setTheme } = useTheme();
 
@@ -62,7 +64,7 @@ export function AuthLayoutShell({
       </div>
 
       {/* Centered single-column container */}
-      <main className="relative z-10 w-full max-w-[436px] space-y-6">
+      <main className={cn("relative z-10 w-full max-w-[436px] space-y-6", containerClassName)}>
         <header className="flex flex-col items-center text-center">
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20">
             <MessageSquare className="h-5 w-5" />

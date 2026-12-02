@@ -34,7 +34,9 @@ function FormInput({
   const field = useFieldContext<string | number>();
   const form = useFormContext();
 
-  const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  const isInvalid =
+    Boolean(props.invalid) ||
+    (field.state.meta.isTouched && !field.state.meta.isValid);
   const [show, setShow] = useState(false);
 
   const effectiveType = type === "password" && show ? "text" : type;
