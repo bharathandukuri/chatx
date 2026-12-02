@@ -119,7 +119,7 @@ All ratios below are computed from exact sRGB hex equivalents via WCAG 2.1 relat
 
 ### Spacing, Radii & Motion
 - **Spacing:** `4px` base unit (`4, 8, 12, 16, 20, 24, 32`).
-- **Radii (`--radius: 0.5rem` = `8px`):** `rounded-md` (`6px`) chips, `rounded-xl` (`12px`) inputs/buttons/nav pills, `rounded-2xl` (`16px`) bubbles & settings cards (tightened `4px` inner corner on grouped tails), `rounded-3xl` (`24px`) auth & modal cards, `rounded-full` avatars & primary pills.
+- **Radii (`--radius: 0.45rem` = `7.2px`, preserving existing auth card/control corners):** `rounded-md`, `rounded-xl`, `rounded-2xl` (bubbles & settings cards; tightened `4px` inner corner on grouped tails), `rounded-3xl` (auth & modal cards), `rounded-full` avatars & primary pills.
 - **Motion:** `150ms cubic-bezier(0.2, 0, 0, 1)` micro states; `200ms cubic-bezier(0.16, 1, 0.3, 1)` drawers/dialogs/lightbox; `motion-reduce:transition-none motion-reduce:animate-none` everywhere.
 
 ### Z-Index Scale
