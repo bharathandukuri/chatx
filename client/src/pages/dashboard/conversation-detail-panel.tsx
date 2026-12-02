@@ -46,7 +46,10 @@ export function ConversationDetailPanel({
   } = useConversationDetails({ conversation, currentUser, onClose });
 
   return (
-    <div className="absolute inset-y-0 right-0 z-50 flex h-full w-full flex-col overflow-hidden border-border/50 bg-background md:static md:z-auto md:w-80 md:border-l lg:w-85">
+    <aside
+      aria-label={isGroup ? "Group details" : "Contact details"}
+      className="absolute inset-0 z-(--z-drawer) flex h-full w-full flex-col overflow-hidden bg-sidebar md:left-auto md:right-0 md:w-80 md:border-l md:border-border md:shadow-2xl xl:static xl:z-auto xl:w-[340px] xl:shrink-0 xl:shadow-none"
+    >
       <DetailPanelHeader isGroup={isGroup} onClose={onClose} />
 
       <div className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5">
@@ -109,7 +112,7 @@ export function ConversationDetailPanel({
           onDeleteGroup={handleDeleteGroup}
         />
       </div>
-    </div>
+    </aside>
   );
 }
 

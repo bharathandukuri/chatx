@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EmptyChat } from "@/pages/dashboard/components/empty-chat";
 import { getOtherParticipant } from "@/lib/chat-utils";
 import { ChatHeader } from "@/pages/dashboard/components/chat-header";
@@ -27,6 +27,17 @@ export function ChatWindow({
     useState<PopulatedMessage | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isDetailOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsDetailOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isDetailOpen]);
+
   if (!conversation || !currentUser) {
     return <EmptyChat />;
   }
@@ -39,13 +50,13 @@ export function ChatWindow({
   const otherUserId = otherUser?._id;
 
   return (
-    <div className="relative flex h-full min-h-0 flex-1 flex-row overflow-hidden bg-background">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-row overflow-hidden bg-chat-canvas">
       <div className="flex h-full min-w-0 flex-1 flex-col">
         <ChatHeader
           conversation={conversation}
           currentUser={currentUser}
           onBack={onBack}
-          onOpenDetail={() => setIsDetailOpen(true)}
+          onOpenDetail={() => setIsDetailOpen((prev) => !prev)}
         />
 
         <MessageList
@@ -71,11 +82,18 @@ export function ChatWindow({
       </div>
 
       {isDetailOpen && (
-        <ConversationDetailPanel
-          onClose={() => setIsDetailOpen(false)}
-          conversation={conversation}
-          currentUser={currentUser}
-        />
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setIsDetailOpen(false)}
+            className="absolute inset-0 z-(--z-drawer) bg-scrim backdrop-blur-[1px] xl:hidden"
+          />
+          <ConversationDetailPanel
+            onClose={() => setIsDetailOpen(false)}
+            conversation={conversation}
+            currentUser={currentUser}
+          />
+        </>
       )}
     </div>
   );
