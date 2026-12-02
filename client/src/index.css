@@ -395,6 +395,16 @@
   }
 }
 
+@keyframes chatx-hero-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
@@ -431,6 +441,10 @@
     animation: chatx-reply-flash 1.4s cubic-bezier(0.2, 0, 0, 1);
   }
 
+  .hero-mail-float {
+    animation: chatx-hero-float 3.2s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .skeleton-shimmer {
       animation: none;
@@ -439,6 +453,9 @@
     .reply-highlight-flash {
       animation: none;
       box-shadow: 0 0 0 2px var(--ring);
+    }
+    .hero-mail-float {
+      animation: none;
     }
   }
 }
