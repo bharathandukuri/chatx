@@ -248,6 +248,10 @@ export function setEmailTransportForTests(
 }
 
 /** Clears the cached singleton transporter (for test isolation). */
+export function clearTestEmailObservers(): void {
+  testEmailObservers.clear();
+}
+
 export function resetEmailTransporterForTests(): void {
   testTransportOverride = null;
   if (cachedTransporter?.close) {

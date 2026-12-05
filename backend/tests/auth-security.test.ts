@@ -82,6 +82,8 @@ describe("Auth & session security integration", () => {
 
   afterEach(() => {
     delete process.env.RATE_LIMIT_ENABLED;
+    emailUtils.clearTestEmailObservers();
+    emailUtils.resetEmailTransporterForTests();
     vi.restoreAllMocks();
   });
 
@@ -196,10 +198,7 @@ describe("Auth & session security integration", () => {
   });
 
   it("verifies login password before revealing unverified status and normalizes case-insensitive identity", async () => {
-    const sentEmails: Array<{ to: string; html: string }> = [];
-    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (to, _sub, html) => {
-      sentEmails.push({ to, html });
-    });
+    const { emails: sentEmails } = emailUtils.captureTestEmails();
 
     const regRes = await request(app).post("/api/auth/register").send({
       name: "Alice Smith",
@@ -348,7 +347,14 @@ describe("Auth & session security integration", () => {
   });
 
   it("rolls back created user if verification email delivery fails during registration", async () => {
-    vi.spyOn(emailUtils, "sendEmail").mockRejectedValue(new Error("SMTP down"));
+    emailUtils.setEmailTransportForTests({
+      sendMail: vi.fn().mockRejectedValue(
+        Object.assign(new Error("SMTP authentication failed"), {
+          code: "EAUTH",
+          responseCode: 535,
+        }),
+      ),
+    });
 
     const res = await request(app).post("/api/auth/register").send({
       name: "Rollback User",
@@ -363,10 +369,7 @@ describe("Auth & session security integration", () => {
   });
 
   it("returns generic responses on forgot-password and resend-verification and hashes reset tokens", async () => {
-    const sentEmails: Array<{ to: string; html: string }> = [];
-    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (to, _sub, html) => {
-      sentEmails.push({ to, html });
-    });
+    const { emails: sentEmails } = emailUtils.captureTestEmails();
 
     // Unknown addresses still return 200 without leaking existence
     const ghostResend = await request(app).get("/api/auth/resend-verification/nobody@example.com");
@@ -420,11 +423,7 @@ describe("Auth & session security integration", () => {
   });
 
   it("enforces MFA email OTP 10m expiry, 5-attempt lockout, and TOTP time-step replay rejection", async () => {
-    const sentOtps: string[] = [];
-    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (_to, _sub, html) => {
-      const match = html.match(/class="otp-box">(\d{6})</);
-      if (match) sentOtps.push(match[1]);
-    });
+    const { emails: capturedEmails } = emailUtils.captureTestEmails();
 
     const user = await createVerifiedUser({ email: "mfa@example.com" });
     const secret = speakeasy.generateSecret({ length: 20 });
@@ -444,10 +443,13 @@ describe("Auth & session security integration", () => {
     // Send OTP -> stored hashed with ~10m TTL
     const otpRes = await request(app).post("/api/auth/2fa/send-otp").send({ mfaToken });
     expect(otpRes.status).toBe(200);
-    expect(sentOtps).toHaveLength(1);
+    expect(capturedEmails).toHaveLength(1);
+    const otpMatch = capturedEmails[0].html.match(/class="otp-box">(\d{6})</);
+    expect(otpMatch).not.toBeNull();
+    const realOtp = otpMatch![1];
+    expect(capturedEmails[0].text).toContain(realOtp);
 
     const userWithOtp = await User.findById(user._id);
-    const realOtp = sentOtps[0];
     expect(userWithOtp?.twoFactorEmailOtp).toBe(hashToken(realOtp));
     expect(userWithOtp?.twoFactorEmailOtpExpiry).toBeDefined();
     const ttlMs = userWithOtp!.twoFactorEmailOtpExpiry!.getTime() - Date.now();
@@ -493,10 +495,7 @@ describe("Auth & session security integration", () => {
   });
 
   it("enforces email-change expiry, HTML escaping, and conflict re-check", async () => {
-    const sentEmails: Array<{ to: string; html: string }> = [];
-    vi.spyOn(emailUtils, "sendEmail").mockImplementation(async (to, _sub, html) => {
-      sentEmails.push({ to, html });
-    });
+    const { emails: sentEmails } = emailUtils.captureTestEmails();
 
     const user = await createVerifiedUser({
       name: "<script>alert(1)</script>",
@@ -687,9 +686,7 @@ describe("Auth & session security integration", () => {
   });
 
   it("enforces server-side password checks across sensitive actions without leaking account existence", async () => {
-    const emailSpy = vi
-      .spyOn(emailUtils, "sendEmail")
-      .mockResolvedValue(undefined);
+    const { emails: capturedSensitiveEmails } = emailUtils.captureTestEmails();
 
     const alice = await createVerifiedUser({
       email: "alice-sec@example.com",
@@ -769,12 +766,8 @@ describe("Auth & session security integration", () => {
     expect(unusedEmailAttempt.status).toBe(200);
     expect(takenEmailAttempt.body.message).toBe(unusedEmailAttempt.body.message);
     // Only the unused address triggered an outbound email
-    expect(emailSpy).toHaveBeenCalledTimes(1);
-    expect(emailSpy).toHaveBeenCalledWith(
-      "fresh-unused@example.com",
-      expect.any(String),
-      expect.any(String),
-    );
+    expect(capturedSensitiveEmails).toHaveLength(1);
+    expect(capturedSensitiveEmails[0].to).toEqual(["fresh-unused@example.com"]);
 
     // 4. change-password rejects wrong current password
     const badChangePwd = await request(app)

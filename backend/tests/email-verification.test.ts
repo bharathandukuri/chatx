@@ -32,13 +32,7 @@ interface InMemoryUserRecord {
 
 function setupInMemoryAuthMocks() {
   const users: InMemoryUserRecord[] = [];
-  const sentEmails: Array<{ to: string; subject: string; html: string }> = [];
-
-  vi.spyOn(emailUtils, "sendEmail").mockImplementation(
-    async (to: string, subject: string, html: string) => {
-      sentEmails.push({ to, subject, html });
-    },
-  );
+  const { emails: sentEmails } = emailUtils.captureTestEmails();
 
   function wrapRecord(raw: {
     _id: mongoose.Types.ObjectId;
@@ -139,6 +133,8 @@ function extractVerificationUrl(html: string): string {
 
 describe("Email verification flow", () => {
   afterEach(() => {
+    emailUtils.clearTestEmailObservers();
+    emailUtils.resetEmailTransporterForTests();
     vi.restoreAllMocks();
   });
 
@@ -153,8 +149,11 @@ describe("Email verification flow", () => {
 
     expect(registerRes.status).toBe(201);
     expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].to).toEqual(["alice@example.com"]);
+    expect(sentEmails[0].from).toBe(env.EMAIL.EMAIL_FROM);
 
     const verificationUrl = extractVerificationUrl(sentEmails[0].html);
+    expect(sentEmails[0].text).toContain(verificationUrl);
     const parsedUrl = new URL(verificationUrl);
     expect(parsedUrl.origin).toBe(env.FRONTEND_URL);
     expect(parsedUrl.pathname).toBe("/auth/verify-email");
