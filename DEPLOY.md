@@ -117,6 +117,16 @@ server {
 }
 ```
 
+## Self-Hosted Emoji Assets
+
+ChatX renders emoji pickers via pinned **`frimousse@0.4.0`** paired with self-hosted English data from pinned **`emojibase-data@16.0.3`** (`devDependencies` in `client/package.json`). No third-party CDN (such as `jsDelivr`) is contacted at runtime.
+
+- **Build & dev generation:** `client/public/emoji/` is git-ignored; `client/scripts/sync-emoji-data.mjs` runs automatically via `predev`, `prebuild`, and the Vite `buildStart` hook (`client/vite.config.ts`) to copy both required files from `node_modules/emojibase-data/en/` into `client/public/emoji/en/`. `postbuild` (`npm run check:emoji-dist`) verifies the assets exist and parse cleanly in `client/dist/emoji/en/`.
+- **Served URL & path on disk:** `/var/www/chatx/dist/emoji/en/` served from the same origin under `/emoji/en/`:
+  - `data.json`: `735,588 bytes` (~718 KiB)
+  - `messages.json`: `6,499 bytes` (~6.3 KiB)
+- **Caching:** Nginx serves `/emoji/` with `expires 30d` and `Cache-Control "public, max-age=2592000, must-revalidate"` so browsers cache long-term, support offline reopens via Frimousse's local cache, and still revalidate ETags cleanly after an `emojibase-data` upgrade.
+
 ## Cross-Origin Assumptions & Notes
 
 - **Trust Proxy**: Express sets `app.set("trust proxy", 1)` so `req.ip` and rate limiters read nginx's `X-Forwarded-For` header cleanly.
@@ -147,6 +157,26 @@ npx ts-node -r tsconfig-paths/register scripts/migrate-case-insensitive-identity
 ```
 
 **Rollback note**: To restore the pre-migration emails, usernames, and legacy indexes after running `--apply`, restore from the `mongodump` archive with `mongorestore --uri="$MONGO_URI" --drop <backup-dir>`.
+
+## Deduplicate Message Reactions Migration (One Reaction Per User)
+
+Before deploying or running against an existing database that may contain legacy multi-reaction entries per user, keep only each user's most recent reaction per message using these steps:
+
+1. Create a full MongoDB backup before touching production data:
+   ```bash
+   mongodump --uri="$MONGO_URI" --out="/var/backups/chatx-pre-reaction-dedupe-$(date +%Y%m%d%H%M%S)"
+   ```
+2. Run the read-only dry run first (default mode; inspects all messages with `reactions.1` existing and prints exact duplicate counts without modifying any document):
+   ```bash
+   cd backend
+   npm run migrate:dedupe-reactions
+   ```
+3. Once ready, apply the deduplication cleanly in idempotent batches (`200` bulk writes per batch):
+   ```bash
+   cd backend
+   npm run migrate:dedupe-reactions -- --apply
+   ```
+4. **Rollback note**: To restore pre-migration `reactions` arrays after running `--apply`, restore from the `mongodump` snapshot with `mongorestore --uri="$MONGO_URI" --drop <backup-dir>`.
 
 ## Database Indexes & `autoIndex`
 
