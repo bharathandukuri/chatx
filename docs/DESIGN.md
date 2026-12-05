@@ -94,6 +94,8 @@ All ratios below are computed from exact sRGB hex equivalents via WCAG 2.1 relat
 - **Messenger-style reaction chips (`10px` bottom-edge overlap):**
   - Default chip: `--reaction-chip-bg` (`#FFFFFF` light / `#272224` dark), `--reaction-chip-border` (`#E7E3E1` light / `oklch(1 0 0 / 16%)` dark), `--reaction-chip-foreground` (`#1C1917` **17.49:1** light / `#F7F5F4` **14.41:1** dark).
   - Own-reacted highlight: `--reaction-chip-own-bg` (`#FCE9EE` light / `#441D29` dark), `--reaction-chip-own-border` (`#C20E3D` light **6.13:1** vs `#FFF` & **5.19:1** vs `--bubble-sent` / `#E11D48` dark **4.04:1** vs `#121011`), `--reaction-chip-own-foreground` (`#9E0B32` **7.08:1** light / `#FFB3C6` **8.61:1** dark).
+- **Emoji picker (Frimousse, self-hosted Emojibase `en` data):**
+  - Surface `--popover` / `--popover-foreground`, `--input-border` on search & skin-tone selector (`>= 3:1`), sticky category headers `bg-popover/95` with `--muted-foreground`, active grid cell (`data-active`) `--emoji-active` (`#EDE9E7` light / `#352E31` dark) + subtle `--ring` outline, and `--destructive-soft` / `--destructive-soft-foreground` for load error retry banner.
   - Chip pop-in (`160ms`) and pop-out (`130ms`) micro-animations disable cleanly under `prefers-reduced-motion: reduce`.
 - **Date separator chip:** Centered floating pill (`Today`, `Yesterday`, `Nov 29, 2026`), `--card` background with `1px solid var(--border)`, `11px`–`12px` `font-medium`, `--muted-foreground` (`shadow-2xs`).
 - **Unread divider:** Horizontal `1px` hairline (`--primary/35`) splitting around a centered pill `"N new messages"` with `color: var(--quote-accent)` (`#B00B37` light / `#FF7596` dark) on tinted pill bg (`#FCE7EC` light / `#351923` dark).

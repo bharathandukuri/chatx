@@ -99,6 +99,7 @@
   --reaction-chip-own-bg: #fce9ee;
   --reaction-chip-own-border: #c20e3d;
   --reaction-chip-own-foreground: #9e0b32;
+  --emoji-active: #ede9e7;
   --highlight-flash: rgba(194, 14, 61, 0.16);
   --skeleton-base: #eae6e4;
   --skeleton-highlight: #f7f5f4;
@@ -251,6 +252,7 @@
   --reaction-chip-own-bg: #441d29;
   --reaction-chip-own-border: #e11d48;
   --reaction-chip-own-foreground: #ffb3c6;
+  --emoji-active: #352e31;
   --highlight-flash: rgba(255, 117, 150, 0.22);
   --skeleton-base: #272224;
   --skeleton-highlight: #352e31;
@@ -366,6 +368,7 @@
   --color-reaction-chip-own-bg: var(--reaction-chip-own-bg);
   --color-reaction-chip-own-border: var(--reaction-chip-own-border);
   --color-reaction-chip-own-foreground: var(--reaction-chip-own-foreground);
+  --color-emoji-active: var(--emoji-active);
   --color-skeleton-base: var(--skeleton-base);
   --color-skeleton-highlight: var(--skeleton-highlight);
   --color-scrim: var(--scrim);
