@@ -11,6 +11,7 @@ export interface Message {
   replyTo?: string;
   isDeleted: boolean;
   isEdited?: boolean;
+  isSystem?: boolean;
   reactions?: MessageReaction[];
   createdAt: Date;
   updatedAt: Date;

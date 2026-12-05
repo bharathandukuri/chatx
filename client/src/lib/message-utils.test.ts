@@ -8,6 +8,7 @@ import type {
 } from "../types/chat.ts";
 import {
   buildOptimisticMessage,
+  createInitialMessageSlice,
   dedupeMessages,
   mergeOlderMessages,
   mergeRefreshedMessages,
@@ -193,4 +194,26 @@ test("mergeOlderMessages and mergeRefreshedMessages preserve identical-timestamp
     ["0001", "0002", "0003", "0004", "0005", "0006", "0007"]
   );
   assert.equal(afterRefresh[5].text, "Sixth edited");
+});
+
+test("createInitialMessageSlice snapshots unread divider before markConversationRead clears read state", () => {
+  const bob: PublicUser = {
+    _id: "user-bob",
+    name: "Bob",
+    email: "bob@example.com",
+    username: "bob",
+  };
+  const slice = createInitialMessageSlice(
+    [
+      makeMsg("m1", "Read peer", { senderId: bob, readBy: ["user-alice"] }),
+      makeMsg("m2", "Own msg", { senderId: alice, readBy: ["user-alice"] }),
+      makeMsg("m3", "First unread", { senderId: bob, readBy: [] }),
+      makeMsg("m4", "Deleted unread", { senderId: bob, isDeleted: true, readBy: [] }),
+      makeMsg("m5", "Second unread", { senderId: bob, readBy: [] }),
+    ],
+    null,
+    "user-alice"
+  );
+
+  assert.deepEqual(slice.unreadDivider, { firstUnreadId: "m3", count: 2 });
 });

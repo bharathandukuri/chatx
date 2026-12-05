@@ -28,7 +28,23 @@ export const createMessagesHistorySlice = (
   setCurrentUserId: (id) => set({ currentUserId: id }),
 
   setActiveConversation: async (conversationId) => {
-    set({ activeConversationId: conversationId });
+    const prevConversationId = get().activeConversationId;
+    set((state) => {
+      if (!prevConversationId || prevConversationId === conversationId) {
+        return { activeConversationId: conversationId };
+      }
+      const prevSlice = state.messages[prevConversationId];
+      if (!prevSlice?.unreadDivider) {
+        return { activeConversationId: conversationId };
+      }
+      return {
+        activeConversationId: conversationId,
+        messages: {
+          ...state.messages,
+          [prevConversationId]: { ...prevSlice, unreadDivider: null },
+        },
+      };
+    });
     if (!conversationId) return;
 
     set((state) => ({
@@ -47,12 +63,14 @@ export const createMessagesHistorySlice = (
 
     try {
       const res = await getMessages(conversationId);
+      const currentUserId = get().currentUserId ?? undefined;
       set((state) => ({
         messages: {
           ...state.messages,
           [conversationId]: createInitialMessageSlice(
             res.data?.messages ?? [],
-            res.data?.nextCursor ?? null
+            res.data?.nextCursor ?? null,
+            currentUserId
           ),
         },
       }));
@@ -75,7 +93,11 @@ export const createMessagesHistorySlice = (
           return {
             messages: {
               ...state.messages,
-              [conversationId]: createInitialMessageSlice(freshMessages, nextCursor),
+              [conversationId]: createInitialMessageSlice(
+                freshMessages,
+                nextCursor,
+                get().currentUserId ?? undefined
+              ),
             },
           };
         }

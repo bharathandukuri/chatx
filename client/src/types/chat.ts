@@ -2,9 +2,21 @@ import type { PopulatedConversation } from '@/types/conversation';
 import type { PopulatedMessage, MessageWithStatus, SendMessageInput, MessageStatus } from '@/types/message';
 import type { PublicUser } from '@/types/user';
 
-export type { PublicUser, PopulatedConversation, PopulatedMessage, MessageWithStatus, SendMessageInput, MessageStatus };
+export type {
+  PublicUser,
+  PopulatedConversation,
+  PopulatedMessage,
+  MessageWithStatus,
+  SendMessageInput,
+  MessageStatus,
+};
 
 export type ConversationFilter = "all" | "unread" | "dm" | "groups" | "archived";
+
+export type UnreadDividerAnchor = {
+  firstUnreadId: string;
+  count: number;
+};
 
 export type ConversationMessages = {
   messages: (PopulatedMessage | MessageWithStatus)[];
@@ -12,6 +24,7 @@ export type ConversationMessages = {
   hasMore: boolean;
   nextCursor: string | null;
   isLoaded?: boolean;
+  unreadDivider?: UnreadDividerAnchor | null;
 };
 
 export interface ChatStore {

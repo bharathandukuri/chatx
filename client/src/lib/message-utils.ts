@@ -70,16 +70,43 @@ export function isMessageReadBy(
   );
 }
 
+export function computeUnreadDividerAnchor(
+  messages: ChatMessage[],
+  currentUserId?: string
+): { firstUnreadId: string; count: number } | null {
+  if (!currentUserId) return null;
+
+  let firstUnreadId: string | null = null;
+  let count = 0;
+
+  for (const msg of messages) {
+    if (msg.isDeleted || msg.isSystem) continue;
+    const senderId = msg.senderId?._id;
+    if (!senderId || senderId === currentUserId) continue;
+    if (isMessageReadBy(msg as PopulatedMessage, currentUserId)) continue;
+
+    if (!firstUnreadId) {
+      firstUnreadId = msg._id || msg.localId;
+    }
+    count += 1;
+  }
+
+  return firstUnreadId && count > 0 ? { firstUnreadId, count } : null;
+}
+
 export function createInitialMessageSlice(
   messages: PopulatedMessage[],
-  nextCursor: string | null
+  nextCursor: string | null,
+  currentUserId?: string
 ): ConversationMessages {
+  const deduped = dedupeMessages(messages);
   return {
-    messages: dedupeMessages(messages),
+    messages: deduped,
     hasMore: !!nextCursor,
     nextCursor,
     isLoadingMore: false,
     isLoaded: true,
+    unreadDivider: computeUnreadDividerAnchor(deduped, currentUserId),
   };
 }
 
