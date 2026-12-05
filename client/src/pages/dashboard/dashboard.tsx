@@ -148,6 +148,7 @@ export default function DashboardPage() {
           <ChatsPanel
             currentUserId={currentUser?._id}
             filter={filter}
+            setFilter={setFilter}
             setNewGroupOpen={setNewGroupOpen}
             setNewDmOpen={setNewDmOpen}
             onSelectConversation={(id) => navigate(getChatPath(id))}

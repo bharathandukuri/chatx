@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
-import { Archive, ArrowLeft, MessageCircle } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner";
+import { useMemo } from "react";
 import {
-  getConversationPreview,
-  getConversationTitle,
-} from "@/lib/chat-utils";
+  Archive,
+  CheckCheck,
+  MessageCircle,
+  MessageSquarePlus,
+  SearchX,
+  Users,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { filterConversations } from "@/lib/conversation-list-utils";
 import { useChatStore } from "@/store/chat";
 import type { ConversationFilter } from "@/types/chat";
 import { ConversationItem } from "./components/conversation-item";
@@ -14,143 +18,226 @@ type ConversationListProps = {
   searchQuery?: string;
   filter: ConversationFilter;
   onSelectConversation?: (conversationId: string) => void;
+  onClearSearch?: () => void;
+  onResetFilter?: () => void;
+  onStartDm?: () => void;
+  onCreateGroup?: () => void;
 };
+
+function ConversationListSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading conversations"
+      className="flex-1 space-y-1 p-2"
+    >
+      {Array.from({ length: 7 }).map((_, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-3 rounded-xl px-3 py-2.5"
+        >
+          <div className="skeleton-shimmer size-10 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="skeleton-shimmer h-3.5 w-2/5 rounded-full" />
+              <div className="skeleton-shimmer h-2.5 w-10 rounded-full" />
+            </div>
+            <div className="skeleton-shimmer h-3 w-3/4 rounded-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function ConversationList({
   currentUserId,
   searchQuery = "",
   filter,
   onSelectConversation,
+  onClearSearch,
+  onResetFilter,
+  onStartDm,
+  onCreateGroup,
 }: ConversationListProps) {
   const conversations = useChatStore((state) => state.conversations);
   const isLoading = useChatStore((state) => state.isLoadingConversations);
+  const hasLoaded = useChatStore((state) => state.hasLoadedConversations);
   const activeId = useChatStore((state) => state.activeConversationId);
   const setActiveConversation = useChatStore(
     (state) => state.setActiveConversation
   );
 
-  const [archivedForFilter, setArchivedForFilter] =
-    useState<ConversationFilter | null>(null);
-  const showArchived = archivedForFilter === filter;
+  const filtered = useMemo(
+    () =>
+      filterConversations({
+        conversations,
+        currentUserId,
+        filter,
+        searchQuery,
+      }),
+    [conversations, currentUserId, filter, searchQuery]
+  );
 
-  const archivedCount = useMemo(() => {
-    return conversations.filter((c) => {
-      const isArchived = c.archivedBy?.includes(currentUserId ?? "");
-      if (!isArchived) return false;
-      if (filter === "dm") return !c.isGroup;
-      if (filter === "groups") return c.isGroup;
-      return true;
-    }).length;
-  }, [conversations, currentUserId, filter]);
+  if (isLoading && (!hasLoaded || conversations.length === 0)) {
+    return <ConversationListSkeleton />;
+  }
 
-  const filtered = useMemo(() => {
-    let list = conversations;
+  const trimmedQuery = searchQuery.trim();
 
-    if (filter === "dm") {
-      list = list.filter((c) => !c.isGroup);
-    } else if (filter === "groups") {
-      list = list.filter((c) => c.isGroup);
+  if (filtered.length === 0) {
+    if (trimmedQuery) {
+      return (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-2xs">
+            <SearchX className="h-5 w-5" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-heading text-sm font-semibold text-foreground">
+              No results for &ldquo;{trimmedQuery}&rdquo;
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Try a different name, @handle, or keyword.
+            </p>
+          </div>
+          {onClearSearch && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClearSearch}
+            >
+              Clear search
+            </Button>
+          )}
+        </div>
+      );
     }
 
-    if (showArchived) {
-      list = list.filter((c) => c.archivedBy?.includes(currentUserId ?? ""));
-    } else {
-      list = list.filter((c) => !c.archivedBy?.includes(currentUserId ?? ""));
-    }
+    const emptyCopy: Record<
+      ConversationFilter,
+      {
+        title: string;
+        subtitle: string;
+        Icon: typeof MessageCircle;
+        showAllBtn?: boolean;
+        showCtas?: boolean;
+      }
+    > = {
+      all: {
+        title: "No conversations yet",
+        subtitle: "Start a direct chat or create a group to begin messaging.",
+        Icon: MessageCircle,
+        showCtas: true,
+      },
+      unread: {
+        title: "You're all caught up",
+        subtitle: "No unread messages in your inbox.",
+        Icon: CheckCheck,
+        showAllBtn: true,
+      },
+      dm: {
+        title: "No direct chats yet",
+        subtitle: "Find someone by name or @username to start chatting.",
+        Icon: MessageCircle,
+        showCtas: true,
+      },
+      groups: {
+        title: "No groups yet",
+        subtitle: "Create a group to collaborate with multiple people.",
+        Icon: Users,
+        showCtas: true,
+      },
+      archived: {
+        title: "No archived chats",
+        subtitle: "Archived conversations will appear here when you hide them.",
+        Icon: Archive,
+        showAllBtn: true,
+      },
+    };
 
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return list;
+    const meta = emptyCopy[filter];
+    const EmptyIcon = meta.Icon;
 
-    return list.filter((conversation) => {
-      const title = getConversationTitle(
-        conversation,
-        currentUserId
-      ).toLowerCase();
-      const preview = getConversationPreview(
-        conversation,
-        currentUserId
-      ).toLowerCase();
-      return title.includes(q) || preview.includes(q);
-    });
-  }, [conversations, filter, searchQuery, currentUserId, showArchived]);
-
-  if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner className="size-6 text-muted-foreground" />
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-2xs">
+          <EmptyIcon className="h-5 w-5" />
+        </div>
+        <div className="space-y-1">
+          <p className="font-heading text-sm font-semibold text-foreground">
+            {meta.title}
+          </p>
+          <p className="max-w-56 text-xs text-muted-foreground">
+            {meta.subtitle}
+          </p>
+        </div>
+
+        {meta.showAllBtn && onResetFilter && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onResetFilter}
+          >
+            Back to all chats
+          </Button>
+        )}
+
+        {meta.showCtas && (onStartDm || onCreateGroup) && (
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            {onStartDm && filter !== "groups" && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onStartDm}
+                className="gap-1.5"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5" />
+                New chat
+              </Button>
+            )}
+            {onCreateGroup && (
+              <Button
+                type="button"
+                variant={filter === "groups" ? "default" : "outline"}
+                size="sm"
+                onClick={onCreateGroup}
+                className="gap-1.5"
+              >
+                <Users className="h-3.5 w-3.5" />
+                Create group
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {showArchived && (
-        <div className="px-3 pt-2">
-          <button
-            onClick={() => setArchivedForFilter(null)}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted-foreground transition-all hover:bg-muted/80 hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Chats</span>
-          </button>
-        </div>
-      )}
-
-      {!showArchived && archivedCount > 0 && (
-        <div className="px-2 pt-2 pb-1">
-          <button
-            onClick={() => setArchivedForFilter(filter)}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-emerald-600 transition-all hover:bg-muted/50 dark:text-emerald-500"
-          >
-            <Archive className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-500" />
-            <span className="flex-1">Archived Chats</span>
-            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 px-1 text-[10px] font-bold text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
-              {archivedCount}
-            </span>
-          </button>
-        </div>
-      )}
-
-      {filtered.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
-            <MessageCircle className="h-7 w-7 text-muted-foreground" />
+    <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div role="list" aria-label="Conversations" className="space-y-0.5 p-2">
+        {filtered.map((conversation) => (
+          <div key={conversation._id} role="listitem">
+            <ConversationItem
+              conversation={conversation}
+              currentUserId={currentUserId}
+              isActive={conversation._id === activeId}
+              onSelect={() => {
+                if (onSelectConversation) {
+                  onSelectConversation(conversation._id);
+                } else {
+                  setActiveConversation(conversation._id);
+                }
+              }}
+              isArchived={conversation.archivedBy?.includes(
+                currentUserId ?? ""
+              )}
+            />
           </div>
-          <div>
-            <p className="text-sm font-medium">
-              {showArchived ? "No archived chats" : "No chats here"}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {showArchived
-                ? "Conversations you archive will appear here."
-                : "Start a DM or create a group from the navigation."}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="space-y-0.5 p-2">
-            {filtered.map((conversation) => (
-              <ConversationItem
-                key={conversation._id}
-                conversation={conversation}
-                currentUserId={currentUserId}
-                isActive={conversation._id === activeId}
-                onSelect={() => {
-                  if (onSelectConversation) {
-                    onSelectConversation(conversation._id);
-                  } else {
-                    setActiveConversation(conversation._id);
-                  }
-                }}
-                isArchived={conversation.archivedBy?.includes(
-                  currentUserId ?? ""
-                )}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }
