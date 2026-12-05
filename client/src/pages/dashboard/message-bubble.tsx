@@ -141,6 +141,7 @@ function MessageBubbleComponent({
 
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressNextClickRef = useRef(false);
 
   const isSeen =
     isDm &&
@@ -240,17 +241,27 @@ function MessageBubbleComponent({
   };
 
   const handleTouchStart = (event: React.TouchEvent) => {
+    suppressNextClickRef.current = false;
     if (message.isDeleted || status === "sending") return;
     if (event.touches.length !== 1) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest("a, button, audio, video")) return;
+    if (target?.closest("input, audio, video, [data-no-longpress]")) return;
 
     const touch = event.touches[0];
     touchOriginRef.current = { x: touch.clientX, y: touch.clientY };
     longPressTimerRef.current = setTimeout(() => {
       longPressTimerRef.current = null;
+      suppressNextClickRef.current = true;
       setMobileSheetOpen(true);
     }, 450);
+  };
+
+  const handleClickCapture = (event: React.MouseEvent) => {
+    if (suppressNextClickRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      suppressNextClickRef.current = false;
+    }
   };
 
   const handleTouchMove = (event: React.TouchEvent) => {
@@ -287,6 +298,7 @@ function MessageBubbleComponent({
           <div
             id={`msg-${message._id}`}
             data-message-id={message._id}
+            onClickCapture={handleClickCapture}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={clearLongPress}
