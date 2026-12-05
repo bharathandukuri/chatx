@@ -3,6 +3,10 @@ import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModalFocusTrap } from "@/hooks/use-focus-trap";
 import { formatFileSize } from "@/lib/attachment-utils";
+import {
+  registerActiveMedia,
+  releaseActiveMedia,
+} from "@/lib/media-playback-controller";
 import type { LightboxMediaItem } from "@/lib/message-stream-utils";
 
 type MediaLightboxProps = {
@@ -159,6 +163,14 @@ export function MediaLightbox({
             controls
             autoPlay
             playsInline
+            onPlay={(e) => {
+              const video = e.currentTarget;
+              registerActiveMedia(`lightbox-${current.id}`, () => {
+                video.pause();
+              });
+            }}
+            onPause={() => releaseActiveMedia(`lightbox-${current.id}`)}
+            onEnded={() => releaseActiveMedia(`lightbox-${current.id}`)}
             className="max-h-[calc(100dvh-7rem)] max-w-full rounded-xl bg-black shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-white"
           />
         ) : (
