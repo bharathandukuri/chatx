@@ -5,7 +5,7 @@ import {
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
 import type { MessageWithStatus, PopulatedMessage } from "@/types/chat";
-import { MessageReactionBar } from "./message-reaction-bar";
+import { ReactionPicker } from "./reaction-picker";
 
 type MessageContextMenuContentProps = {
   message: PopulatedMessage | MessageWithStatus;
@@ -35,12 +35,14 @@ export function MessageContextMenuContent({
   onCopy,
 }: MessageContextMenuContentProps) {
   return (
-    <ContextMenuContent className="w-60">
-      {status !== "sending" && !message.isDeleted && (
-        <MessageReactionBar
+    <ContextMenuContent className="w-auto min-w-56">
+      {status !== "sending" && !message.isDeleted && !message.isSystem && (
+        <ReactionPicker
           reactions={message.reactions}
           currentUserId={currentUserId}
           onReact={onReact}
+          variant="context"
+          showSeparator
         />
       )}
 

@@ -48,15 +48,13 @@ import {
   type MessageGroupPosition,
 } from "@/lib/message-stream-utils";
 import { isMessageReadBy } from "@/lib/message-utils";
+import { summarizeMessageReactions } from "@/lib/reaction-utils";
 import { cn } from "@/lib/utils";
 import { MessageContextMenuContent } from "@/pages/dashboard/components/message-context-menu";
-import { MessageReactionBar } from "@/pages/dashboard/components/message-reaction-bar";
 import { MessageReplyCard } from "@/pages/dashboard/components/message-reply-card";
 import { MessageStatusBar } from "@/pages/dashboard/components/message-status-bar";
-import {
-  ReactionBadges,
-  type ReactionCount,
-} from "@/pages/dashboard/components/reaction-badges";
+import { ReactionChip } from "@/pages/dashboard/components/reaction-chip";
+import { ReactionPicker } from "@/pages/dashboard/components/reaction-picker";
 import { SeenByModal } from "@/pages/dashboard/components/seen-by-modal";
 import { useChatStore } from "@/store/chat";
 import type {
@@ -73,6 +71,7 @@ export type OpenMediaRequest = {
 
 type MessageBubbleProps = {
   message: PopulatedMessage | MessageWithStatus;
+  currentUser?: PublicUser;
   currentUserId?: string;
   isOwn: boolean;
   showSender?: boolean;
@@ -116,6 +115,7 @@ function getBubbleCornerClasses(
 
 function MessageBubbleComponent({
   message,
+  currentUser,
   currentUserId = "",
   isOwn,
   showSender = false,
@@ -133,13 +133,26 @@ function MessageBubbleComponent({
   const sender = message.senderId;
   const senderName = getUserDisplayName(sender);
   const isDeletedSender = !sender || senderName === DELETED_USER_NAME;
+  const resolvedUserId = currentUser?._id ?? currentUserId;
+  const effectiveCurrentUser: PublicUser | null =
+    currentUser ??
+    (resolvedUserId
+      ? {
+          _id: resolvedUserId,
+          name: "You",
+          email: "",
+          username: "",
+        }
+      : null);
 
   const [reactPopoverOpen, setReactPopoverOpen] = useState(false);
+  const [reactPickerExpanded, setReactPickerExpanded] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [seenByOpen, setSeenByOpen] = useState(false);
 
   const msgRowRef = useRef<HTMLDivElement | null>(null);
+  const reactTriggerRef = useRef<HTMLButtonElement | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointerEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clickGuardCleanupRef = useRef<(() => void) | null>(null);
@@ -148,9 +161,22 @@ function MessageBubbleComponent({
     x: number;
     y: number;
   } | null>(null);
+  const lastTouchTapRef = useRef<{
+    time: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const touchTapStartRef = useRef<{
+    pointerId: number;
+    time: number;
+    canDoubleTap: boolean;
+  } | null>(null);
+  const pendingDoubleTapRef = useRef<{ pointerId: number } | null>(null);
   const suppressNextClickRef = useRef(false);
   const touchLongPressActiveRef = useRef(false);
-  const isLongPressDisabled = Boolean(message.isDeleted || status === "sending");
+  const isLongPressDisabled = Boolean(
+    message.isDeleted || message.isSystem || status === "sending"
+  );
   const longPressStateRef = useRef({
     disabled: isLongPressDisabled,
     mobileSheetOpen,
@@ -177,36 +203,32 @@ function MessageBubbleComponent({
     [message.text]
   );
 
-  const reactionCounts: ReactionCount[] = useMemo(() => {
-    if (!message.reactions || message.reactions.length === 0) return [];
-    const map: Record<
-      string,
-      { count: number; users: string[]; hasOwnReacted: boolean }
-    > = {};
-    for (const r of message.reactions) {
-      if (!map[r.emoji]) {
-        map[r.emoji] = { count: 0, users: [], hasOwnReacted: false };
-      }
-      map[r.emoji].count += 1;
-      const reactionUser = typeof r.userId === "object" ? r.userId : null;
-      if (currentUserId && reactionUser?._id === currentUserId) {
-        map[r.emoji].hasOwnReacted = true;
-      }
-      map[r.emoji].users.push(getUserDisplayName(reactionUser));
-    }
-    return Object.entries(map).map(([emoji, details]) => ({
-      emoji,
-      ...details,
-    }));
-  }, [message.reactions, currentUserId]);
+  const reactionSummary = useMemo(
+    () => summarizeMessageReactions(message.reactions, resolvedUserId),
+    [message.reactions, resolvedUserId]
+  );
+  const hasVisibleReactions =
+    reactionSummary.totalCount > 0 && !message.isDeleted && !message.isSystem;
 
   const { toggleReaction, removeMessage } = useMessageActions();
 
   const handleReact = (emoji: string) => {
     setReactPopoverOpen(false);
+    setReactPickerExpanded(false);
     setMobileSheetOpen(false);
-    void toggleReaction(message._id, emoji);
+    if (!effectiveCurrentUser || message.isDeleted || message.isSystem) return;
+    void toggleReaction({
+      conversationId: message.conversationId,
+      messageId: message._id,
+      emoji,
+      currentUser: effectiveCurrentUser,
+    });
   };
+
+  const handleReactRef = useRef(handleReact);
+  useEffect(() => {
+    handleReactRef.current = handleReact;
+  });
 
   const handleDelete = () => {
     setActionsMenuOpen(false);
@@ -308,6 +330,32 @@ function MessageBubbleComponent({
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, audio, video, [data-no-longpress]")) return;
 
+      const isDoubleTapBlocked = Boolean(
+        target?.closest("a, button, audio, video, input, [role='slider'], [data-no-longpress]")
+      );
+      const isTouchInput = event.pointerType === "touch";
+
+      if (isTouchInput && !isDoubleTapBlocked && lastTouchTapRef.current) {
+        const prev = lastTouchTapRef.current;
+        const dt = Date.now() - prev.time;
+        const dist = Math.hypot(event.clientX - prev.x, event.clientY - prev.y);
+        if (dt <= 280 && dist <= 24) {
+          clearLongPress();
+          touchTapStartRef.current = null;
+          pendingDoubleTapRef.current = { pointerId: event.pointerId };
+          return;
+        }
+      }
+
+      pendingDoubleTapRef.current = null;
+      touchTapStartRef.current = isTouchInput
+        ? {
+            pointerId: event.pointerId,
+            time: Date.now(),
+            canDoubleTap: !isDoubleTapBlocked,
+          }
+        : null;
+
       clearLongPress();
       pointerOriginRef.current = {
         pointerId: event.pointerId,
@@ -316,6 +364,8 @@ function MessageBubbleComponent({
       };
       longPressTimerRef.current = setTimeout(() => {
         longPressTimerRef.current = null;
+        touchTapStartRef.current = null;
+        lastTouchTapRef.current = null;
         suppressNextClickRef.current = true;
         armPostLongPressClickGuard();
         setMobileSheetOpen(true);
@@ -329,11 +379,50 @@ function MessageBubbleComponent({
       const dy = Math.abs(event.clientY - origin.y);
       if (dx > 10 || dy > 10) {
         clearLongPress();
+        touchTapStartRef.current = null;
+        pendingDoubleTapRef.current = null;
+        lastTouchTapRef.current = null;
       }
     };
 
-    const onPointerEnd = () => {
+    const onPointerEnd = (event: PointerEvent) => {
       clearLongPress();
+      if (
+        event.type === "pointerup" &&
+        pendingDoubleTapRef.current?.pointerId === event.pointerId
+      ) {
+        pendingDoubleTapRef.current = null;
+        lastTouchTapRef.current = null;
+        touchTapStartRef.current = null;
+        suppressNextClickRef.current = true;
+        handleReactRef.current("❤️");
+      } else if (
+        event.type === "pointerup" &&
+        touchTapStartRef.current?.pointerId === event.pointerId
+      ) {
+        const tapStart = touchTapStartRef.current;
+        touchTapStartRef.current = null;
+        if (
+          tapStart.canDoubleTap &&
+          !longPressStateRef.current.mobileSheetOpen &&
+          Date.now() - tapStart.time < 260
+        ) {
+          lastTouchTapRef.current = {
+            time: Date.now(),
+            x: event.clientX,
+            y: event.clientY,
+          };
+        } else {
+          lastTouchTapRef.current = null;
+        }
+      } else {
+        touchTapStartRef.current = null;
+        pendingDoubleTapRef.current = null;
+        if (event.type === "pointercancel") {
+          lastTouchTapRef.current = null;
+        }
+      }
+
       if (clickGuardCleanupRef.current) {
         const disarmTimer = setTimeout(() => {
           clearClickGuard();
@@ -457,7 +546,7 @@ function MessageBubbleComponent({
               >
                 <div
                   className={cn(
-                    "msg-bubble-card relative min-w-0 overflow-hidden border shadow-2xs transition-shadow duration-150 motion-reduce:transition-none",
+                    "msg-bubble-card relative min-w-0 touch-manipulation overflow-hidden border shadow-2xs transition-shadow duration-150 motion-reduce:transition-none",
                     getBubbleCornerClasses(isOwn, groupPosition),
                     status === "error"
                       ? "border-destructive/60 bg-destructive-soft/30 text-foreground"
@@ -544,7 +633,12 @@ function MessageBubbleComponent({
                       )}
 
                       {useOverlayTimestamp ? (
-                        <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-10">
+                        <div
+                          className={cn(
+                            "pointer-events-auto absolute right-2.5 z-10",
+                            hasVisibleReactions ? "bottom-4" : "bottom-2.5"
+                          )}
+                        >
                           <MessageStatusBar
                             message={message}
                             isOwn={isOwn}
@@ -559,7 +653,12 @@ function MessageBubbleComponent({
                           />
                         </div>
                       ) : (
-                        <div className="px-3.5 pb-1.5 pt-0.5">
+                        <div
+                          className={cn(
+                            "px-3.5 pt-0.5",
+                            hasVisibleReactions ? "pb-3.5" : "pb-1.5"
+                          )}
+                        >
                           <MessageStatusBar
                             message={message}
                             isOwn={isOwn}
@@ -613,10 +712,14 @@ function MessageBubbleComponent({
                   >
                     <Popover
                       open={reactPopoverOpen}
-                      onOpenChange={setReactPopoverOpen}
+                      onOpenChange={(open) => {
+                        setReactPopoverOpen(open);
+                        if (!open) setReactPickerExpanded(false);
+                      }}
                     >
                       <PopoverTrigger asChild>
                         <Button
+                          ref={reactTriggerRef}
                           type="button"
                           variant="ghost"
                           size="icon-xs"
@@ -629,14 +732,27 @@ function MessageBubbleComponent({
                       <PopoverContent
                         side="top"
                         align={isOwn ? "end" : "start"}
-                        className="w-72 p-1.5"
+                        sideOffset={8}
+                        collisionPadding={{ top: 72, left: 12, right: 12, bottom: 16 }}
+                        onCloseAutoFocus={(event) => {
+                          event.preventDefault();
+                          reactTriggerRef.current?.focus();
+                        }}
+                        aria-label="React to message"
+                        className={cn(
+                          "border border-border shadow-lg transition-[border-radius,width] duration-150 motion-reduce:transition-none",
+                          reactPickerExpanded
+                            ? "w-[min(22rem,calc(100vw-24px))] rounded-2xl p-2"
+                            : "w-auto rounded-full px-1.5 py-1"
+                        )}
                       >
-                        <MessageReactionBar
+                        <ReactionPicker
                           reactions={message.reactions}
-                          currentUserId={currentUserId}
+                          currentUserId={resolvedUserId}
                           onReact={handleReact}
-                          mode="inline"
-                          showSeparator={false}
+                          variant="pill"
+                          expanded={reactPickerExpanded}
+                          onExpandedChange={setReactPickerExpanded}
                         />
                       </PopoverContent>
                     </Popover>
@@ -726,11 +842,11 @@ function MessageBubbleComponent({
                 )}
               </div>
 
-              {reactionCounts.length > 0 && !message.isDeleted && (
-                <ReactionBadges
-                  reactions={reactionCounts}
+              {!message.isDeleted && !message.isSystem && (
+                <ReactionChip
+                  summary={reactionSummary}
                   isOwn={isOwn}
-                  onReact={handleReact}
+                  onToggleOwnReaction={handleReact}
                 />
               )}
             </div>
@@ -739,7 +855,7 @@ function MessageBubbleComponent({
 
         <MessageContextMenuContent
           message={message}
-          currentUserId={currentUserId}
+          currentUserId={resolvedUserId}
           isOwn={isOwn}
           isDm={isDm}
           status={status}
@@ -774,12 +890,11 @@ function MessageBubbleComponent({
               </SheetDescription>
             </SheetHeader>
 
-            <MessageReactionBar
+            <ReactionPicker
               reactions={message.reactions}
-              currentUserId={currentUserId}
+              currentUserId={resolvedUserId}
               onReact={handleReact}
-              mode="inline"
-              showSeparator={false}
+              variant="sheet"
             />
 
             <div className="mt-2 space-y-1 border-t border-border pt-2">

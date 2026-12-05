@@ -319,6 +319,7 @@ export function MessageList({
               >
                 <MessageBubble
                   message={entry.message}
+                  currentUser={currentUser}
                   currentUserId={currentUser._id}
                   isOwn={isOwn}
                   showSender={entry.showSender}
