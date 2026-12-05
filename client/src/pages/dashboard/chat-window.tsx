@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useIsXlViewport } from "@/hooks/use-media-query";
+import { shouldCloseDetailsOnResize } from "@/lib/layout-utils";
 import { EmptyChat } from "@/pages/dashboard/components/empty-chat";
 import { getOtherParticipant } from "@/lib/chat-utils";
 import { ChatHeader } from "@/pages/dashboard/components/chat-header";
@@ -34,6 +36,15 @@ export function ChatWindow({
   const [editingMessage, setEditingMessage] =
     useState<PopulatedMessage | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const isXlViewport = useIsXlViewport();
+  const prevIsXlRef = useRef(isXlViewport);
+
+  useEffect(() => {
+    if (shouldCloseDetailsOnResize(prevIsXlRef.current, isXlViewport)) {
+      setIsDetailOpen(false);
+    }
+    prevIsXlRef.current = isXlViewport;
+  }, [isXlViewport]);
 
   useEffect(() => {
     if (!isDetailOpen) return;
