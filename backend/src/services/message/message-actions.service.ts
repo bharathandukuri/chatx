@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Message } from "@/models/message.model";
 import { emitToConversation, SocketEvent, SocketEventType } from "@/socket";
 import { getFileStorageKey, storage } from "@/storage";
@@ -6,6 +7,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/utils/app-error";
+import { isSingleValidEmoji } from "@/utils/emoji-validation";
 import { populateMessage } from "@/utils/message-populate";
 import { assertParticipant } from "./message.service";
 
@@ -97,49 +99,120 @@ export async function deleteMessage(
   );
 }
 
-/** Toggles or updates a user's emoji reaction on a message in a conversation they belong to. */
+/**
+ * Atomically toggles or replaces a user's single emoji reaction on a non-deleted,
+ * non-system message in a conversation they belong to, and emits the full
+ * populated reactions list.
+ */
 export async function reactToMessage(
   messageId: string,
   userId: string,
   emoji: string,
 ): Promise<{ message: any }> {
-  if (!emoji) {
-    throw new BadRequestError("Emoji reaction is required", "VALIDATION_ERROR");
+  if (!isSingleValidEmoji(emoji)) {
+    throw new BadRequestError(
+      "Reaction must be a single valid emoji",
+      "VALIDATION_ERROR",
+    );
   }
 
-  const message = await Message.findById(messageId);
-  if (!message) {
+  const meta = await Message.findById(messageId)
+    .select("conversationId isDeleted isSystem")
+    .lean();
+  if (!meta) {
     throw new NotFoundError("Message not found", "MESSAGE_NOT_FOUND");
   }
 
-  await assertParticipant(message.conversationId.toString(), userId);
+  await assertParticipant(meta.conversationId.toString(), userId);
 
-  if (!message.reactions) message.reactions = [];
-
-  const existingIndex = message.reactions.findIndex(
-    (r) => r.userId?.toString() === userId,
-  );
-
-  if (existingIndex > -1) {
-    const existing = message.reactions[existingIndex];
-    if (existing.emoji === emoji) {
-      message.reactions.splice(existingIndex, 1);
-    } else {
-      message.reactions[existingIndex].emoji = emoji;
-    }
-  } else {
-    message.reactions.push({
-      userId: userId as any,
-      emoji,
-    });
+  if (meta.isDeleted) {
+    throw new BadRequestError("Cannot react to a deleted message", "BAD_REQUEST");
+  }
+  if (meta.isSystem) {
+    throw new BadRequestError("Cannot react to a system message", "BAD_REQUEST");
   }
 
-  message.markModified("reactions");
-  await message.save();
+  const userObjectId = new mongoose.Types.ObjectId(userId);
+  const updated = await Message.findOneAndUpdate(
+    {
+      _id: messageId,
+      isDeleted: { $ne: true },
+      isSystem: { $ne: true },
+    },
+    [
+      {
+        $set: {
+          reactions: {
+            $let: {
+              vars: {
+                safeReactions: { $ifNull: ["$reactions", []] },
+              },
+              in: {
+                $let: {
+                  vars: {
+                    hasSameEmoji: {
+                      $gt: [
+                        {
+                          $size: {
+                            $filter: {
+                              input: "$$safeReactions",
+                              as: "r",
+                              cond: {
+                                $and: [
+                                  { $eq: ["$$r.userId", userObjectId] },
+                                  { $eq: ["$$r.emoji", emoji] },
+                                ],
+                              },
+                            },
+                          },
+                        },
+                        0,
+                      ],
+                    },
+                    withoutUser: {
+                      $filter: {
+                        input: "$$safeReactions",
+                        as: "r",
+                        cond: { $ne: ["$$r.userId", userObjectId] },
+                      },
+                    },
+                  },
+                  in: {
+                    $cond: {
+                      if: "$$hasSameEmoji",
+                      then: "$$withoutUser",
+                      else: {
+                        $concatArrays: [
+                          "$$withoutUser",
+                          [{ userId: userObjectId, emoji }],
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          updatedAt: "$$NOW",
+        },
+      },
+    ],
+    {
+      returnDocument: "after",
+      updatePipeline: true,
+    },
+  );
+
+  if (!updated) {
+    throw new BadRequestError(
+      "Cannot react to a deleted or system message",
+      "BAD_REQUEST",
+    );
+  }
 
   return populateAndEmitMessageUpdate(
-    message._id.toString(),
-    message.conversationId.toString(),
+    updated._id.toString(),
+    updated.conversationId.toString(),
     SocketEvent.CHAT_MESSAGE_REACTED,
   );
 }

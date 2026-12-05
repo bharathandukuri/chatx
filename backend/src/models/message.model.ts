@@ -10,6 +10,7 @@ export interface MessageDocument extends Document {
   replyTo?: mongoose.Types.ObjectId;
   isDeleted: boolean;
   isEdited?: boolean;
+  isSystem?: boolean;
   reactions?: {
     userId: mongoose.Types.ObjectId;
     emoji: string;
@@ -50,6 +51,10 @@ const messageSchema = new Schema<MessageDocument>(
       default: false,
     },
     isEdited: {
+      type: Boolean,
+      default: false,
+    },
+    isSystem: {
       type: Boolean,
       default: false,
     },

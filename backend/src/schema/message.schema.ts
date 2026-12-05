@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  isSingleValidEmoji,
+  MAX_REACTION_EMOJI_LENGTH,
+} from "@/utils/emoji-validation";
 import { parseMessageCursor } from "@/utils/message-cursor";
 import { objectIdSchema } from "./common.schema";
 
@@ -47,7 +51,10 @@ export const editMessageSchema = z.object({
 export const reactToMessageSchema = z.object({
   emoji: z
     .string("Emoji reaction is required")
-    .trim()
     .min(1, "Emoji reaction is required")
-    .max(32, "Emoji reaction is too long"),
+    .max(MAX_REACTION_EMOJI_LENGTH, "Emoji reaction is too long")
+    .refine(
+      (val) => isSingleValidEmoji(val),
+      "Reaction must be a single valid emoji",
+    ),
 });
