@@ -4,7 +4,7 @@ import type { PublicUser } from '@/types/user';
 
 export type { PublicUser, PopulatedConversation, PopulatedMessage, MessageWithStatus, SendMessageInput, MessageStatus };
 
-export type ConversationFilter = 'dm' | 'groups';
+export type ConversationFilter = "all" | "unread" | "dm" | "groups" | "archived";
 
 export type ConversationMessages = {
   messages: (PopulatedMessage | MessageWithStatus)[];

@@ -13,6 +13,7 @@ import {
 type ChatsPanelProps = {
   currentUserId?: string;
   filter: ConversationFilter;
+  setFilter?: (filter: ConversationFilter) => void;
   setNewGroupOpen: (open: boolean) => void;
   setNewDmOpen: (open: boolean) => void;
   onSelectConversation?: (conversationId: string) => void;
@@ -21,13 +22,15 @@ type ChatsPanelProps = {
 export function ChatsPanel({
   currentUserId,
   filter,
+  setFilter,
   setNewDmOpen,
   setNewGroupOpen,
   onSelectConversation,
 }: ChatsPanelProps) {
   const [query, setQuery] = useState("");
+  void setFilter;
 
-  const title = filter === "dm" ? "Chats" : "Groups";
+  const title = filter === "groups" ? "Groups" : "Chats";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -39,11 +42,12 @@ export function ChatsPanel({
               <Button
                 variant="ghost"
                 size="icon"
+                aria-label={filter === "groups" ? "Create group" : "New message"}
                 onClick={() => {
-                  if (filter === "dm") {
-                    setNewDmOpen(true);
-                  } else {
+                  if (filter === "groups") {
                     setNewGroupOpen(true);
+                  } else {
+                    setNewDmOpen(true);
                   }
                 }}
               >
@@ -51,7 +55,7 @@ export function ChatsPanel({
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              New {title.toLowerCase().substring(0, title.length - 1)}
+              {filter === "groups" ? "New group" : "New message"}
             </TooltipContent>
           </Tooltip>
         </div>

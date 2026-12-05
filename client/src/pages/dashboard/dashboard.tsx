@@ -16,11 +16,11 @@ import { NewDmDialog } from "@/pages/dashboard/new-dm-dialog";
 import { NewGroupDialog } from "@/pages/dashboard/new-group-dialog";
 import { useChatStore } from "@/store/chat";
 import useAuth from "@/context/auth.context";
-import type { PublicUser } from "@/types/chat";
+import type { ConversationFilter, PublicUser } from "@/types/chat";
 import { useNavigate, useParams } from "react-router-dom";
 
 export default function DashboardPage() {
-  const [filter, setFilter] = useState<"dm" | "groups">("dm");
+  const [filter, setFilter] = useState<ConversationFilter>("all");
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [newDmOpen, setNewDmOpen] = useState(false);
   const [isDetailOverlayOpen, setIsDetailOverlayOpen] = useState(false);
@@ -94,7 +94,7 @@ export default function DashboardPage() {
       if (syncedRouteIdRef.current !== routeState.conversation._id) {
         syncedRouteIdRef.current = routeState.conversation._id;
         setFilter((current) =>
-          resolveTabForConversation(current, routeState.conversation)
+          resolveTabForConversation(current, routeState.conversation, "all")
         );
       }
       return;

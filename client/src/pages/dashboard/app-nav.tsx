@@ -16,7 +16,11 @@ import {
 import { UserAvatar } from "@/components/UserAvatar";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
-import type { PopulatedConversation, PublicUser } from "@/types/chat";
+import type {
+  ConversationFilter,
+  PopulatedConversation,
+  PublicUser,
+} from "@/types/chat";
 
 export type AppNavAction =
   | "chats"
@@ -24,8 +28,6 @@ export type AppNavAction =
   | "new-dm"
   | "new-group"
   | "settings";
-
-export type ConversationFilter = "dm" | "groups";
 
 type AppNavProps = {
   filter: ConversationFilter;
@@ -84,7 +86,7 @@ export function AppNav({
     id: AppNavAction;
     label: string;
     icon: typeof MessageSquare;
-    filterValue: ConversationFilter;
+    isActive: boolean;
     badgeCount: number;
     mutedOnly: boolean;
     onClick: () => void;
@@ -93,18 +95,18 @@ export function AppNav({
       id: "chats",
       label: "Chats",
       icon: MessageSquare,
-      filterValue: "dm",
+      isActive: filter !== "groups",
       badgeCount: dmUnmutedUnread > 0 ? dmUnmutedUnread : dmTotalUnread,
       mutedOnly: dmUnmutedUnread === 0 && dmTotalUnread > 0,
       onClick: () => {
-        setFilter("dm");
+        setFilter("all");
       },
     },
     {
       id: "groups",
       label: "Groups",
       icon: Users,
-      filterValue: "groups",
+      isActive: filter === "groups",
       badgeCount: groupUnmutedUnread > 0 ? groupUnmutedUnread : groupTotalUnread,
       mutedOnly: groupUnmutedUnread === 0 && groupTotalUnread > 0,
       onClick: () => {
@@ -126,8 +128,7 @@ export function AppNav({
         style={{ paddingBottom: "max(0px, env(safe-area-inset-bottom))" }}
       >
         {navItems.map(
-          ({ id, label, icon: Icon, onClick, filterValue, badgeCount, mutedOnly }) => {
-            const isActive = filter === filterValue;
+          ({ id, label, icon: Icon, onClick, isActive, badgeCount, mutedOnly }) => {
             return (
               <button
                 key={id}
@@ -196,8 +197,7 @@ export function AppNav({
         </div>
 
         {navItems.map(
-          ({ id, label, icon: Icon, onClick, filterValue, badgeCount, mutedOnly }) => {
-            const isActive = filter === filterValue;
+          ({ id, label, icon: Icon, onClick, isActive, badgeCount, mutedOnly }) => {
             return (
               <Tooltip key={id}>
                 <TooltipTrigger asChild>
