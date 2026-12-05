@@ -13,7 +13,8 @@
         "migrate:read-cursors": "ts-node --files -r tsconfig-paths/register scripts/migrate-unset-read-cursors.ts",
         "migrate:dedupe-reactions": "ts-node --files -r tsconfig-paths/register scripts/migrate-dedupe-reactions.ts",
         "db:sync-indexes": "ts-node --files -r tsconfig-paths/register scripts/sync-indexes.ts",
-        "seed:demo": "ts-node --files -r tsconfig-paths/register scripts/seed-demo.ts"
+        "seed:demo": "ts-node --files -r tsconfig-paths/register scripts/seed-demo.ts",
+        "email:test": "ts-node --files -r tsconfig-paths/register scripts/test-email.ts"
     },
     "keywords": [],
     "author": "",
