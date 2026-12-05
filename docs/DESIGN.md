@@ -139,12 +139,13 @@ All ratios below are computed from exact sRGB hex equivalents via WCAG 2.1 relat
 
 ## 4. Layout Grid, Breakpoints & Width Arithmetic
 
-Details panel docks **only at `>= 1280px` (`xl`)**. Between `768px` and `1279px` (`md` and `lg`), opening Group/Contact Info renders as a **`320px` slide-over drawer (`--z-drawer`)** over the chat area so the message thread never narrows below **`400px`**, and stays **>= `528px`** in every docked configuration.
+Details panel docks **only at `>= 1280px` (`xl`)**. Between `768px` and `1279px` (`md` and `lg`), opening Group/Contact Info renders as a **`320px` slide-over drawer (`--z-drawer`)** over the chat area so the message thread never narrows below **`420px`**, and stays **>= `528px`** in every docked configuration.
 
 | Viewport Width | Tier | Nav Rail | Conversation List | Details Panel Behavior | Remaining Chat Area Arithmetic |
 | --- | --- | --- | --- | --- | --- |
 | `320px` / `390px` | Mobile (`< 768px`) | Bottom bar `h-16` on list view only (**hidden in open chat**) | Full width (`320px` / `390px`) when active | Full-screen sheet (`inset-0`) | `320px` / `390px` (`100%`) |
-| `768px` | Tablet (`md:`) | `68px` left rail | `300px` | `320px` slide-over drawer | `768 - 68 - 300 =` **`400px`** |
+| `768px` | Tablet (`md:`) | `68px` left rail | `280px` (`280px` at `768–899px`) | `320px` slide-over drawer | `768 - 68 - 280 =` **`420px`** |
+| `900px` | Wide Tablet (`min-[900px]:`) | `68px` left rail | `300px` | `320px` slide-over drawer | `900 - 68 - 300 =` **`532px`** |
 | `1024px` | Small Desktop (`lg:`) | `72px` left rail | `320px` | `320px` slide-over drawer | `1024 - 72 - 320 =` **`632px`** |
 | `1280px` | Desktop (`xl:`) | `72px` left rail | `340px` | **`340px` docked** (or closed) | Closed: `1280 - 72 - 340 =` **`868px`** / Docked: `1280 - 72 - 340 - 340 =` **`528px`** (**>= 480px**) |
 | `1440px` | Standard Desktop (`xl:`) | `72px` left rail | `340px` | **`340px` docked** (or closed) | Closed: `1440 - 72 - 340 =` **`1028px`** / Docked: `1440 - 72 - 340 - 340 =` **`688px`** (**>= 480px**) |
