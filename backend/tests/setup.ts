@@ -8,7 +8,7 @@ process.env.BASE_PATH ??= "/api";
 process.env.MONGO_URI ??= "mongodb://127.0.0.1:27017/chatx-test";
 process.env.JWT_ACCESS_SECRET ??= "test-access-secret";
 process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret";
-process.env.RESEND_API_KEY ??= "re_test_123456789";
+process.env.EMAIL_FROM ??= "ChatX <no-reply@chatx-test.local>";
 process.env.VERIFICATION_TOKEN_SECRET ??= "test-verification-secret";
 process.env.UPLOAD_DIR ??= path.join(os.tmpdir(), "chatx-vitest-uploads");
 

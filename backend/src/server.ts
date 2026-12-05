@@ -9,6 +9,7 @@ import {
 } from "@/services/presence.service";
 import { initSocket } from "@/socket";
 import { storage } from "@/storage";
+import { verifyEmailTransport } from "@/utils/email";
 import connectDB from "./config/database.config";
 
 async function startServer() {
@@ -51,6 +52,7 @@ async function startServer() {
 
   httpServer.listen(env.PORT, () => {
     console.log(`Server is running on port ${env.PORT}`);
+    void verifyEmailTransport();
   });
 }
 
