@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "sync:emoji": "node scripts/sync-emoji-data.mjs",
+    "check:emoji": "node scripts/sync-emoji-data.mjs --check",
+    "check:emoji-dist": "node scripts/sync-emoji-data.mjs --check-dist",
     "predev": "npm run sync:emoji",
     "dev": "vite",
     "prebuild": "npm run sync:emoji",
     "build": "tsc -b && vite build",
+    "postbuild": "npm run check:emoji-dist",
     "test": "node --test src/**/*.test.ts",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
