@@ -8,6 +8,7 @@ import {
 } from "@/lib/media-playback-controller";
 import {
   getNextPlaybackRate,
+  isFiniteMediaDuration,
   probeInfinityMediaDuration,
   resolveDisplayDurationState,
   type PlaybackSpeed,
@@ -86,9 +87,7 @@ export function AudioPlayerCard({
     };
 
     const handleDurationChange = () => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        setDuration(audio.duration);
-      }
+      setDuration(isFiniteMediaDuration(audio.duration) ? audio.duration : 0);
     };
 
     const handleTimeUpdate = () => {
@@ -144,7 +143,9 @@ export function AudioPlayerCard({
     audio.addEventListener("canplay", handleReady);
     audio.addEventListener("error", handleError);
 
-    if (audio.readyState >= 1) {
+    if (audio.error) {
+      handleError();
+    } else if (audio.readyState >= 1) {
       handleLoadedMetadata();
     }
 
@@ -320,31 +321,42 @@ export function AudioPlayerCard({
             {file.size ? formatFileSize(file.size) : "Audio"}
           </p>
 
-          {!isSending && (
-            <button
-              type="button"
-              onClick={handleCycleSpeed}
-              aria-label={`Playback speed ${playbackRate}x`}
-              className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input-border bg-background/80 px-2 text-[11px] font-semibold text-foreground tabular-nums transition-colors outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:min-h-7 md:min-w-9"
-            >
-              {playbackRate}x
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-0.5">
+            {!isSending && (
+              <button
+                type="button"
+                onClick={handleCycleSpeed}
+                aria-label={`Playback speed ${playbackRate}x`}
+                className="-my-2 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:min-h-7 md:min-w-9"
+              >
+                <span
+                  className={cn(
+                    "inline-flex items-center justify-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums transition-colors motion-reduce:transition-none",
+                    playbackRate !== 1
+                      ? "border-primary/40 bg-primary/15 text-primary"
+                      : "border-input-border bg-background/80 text-foreground hover:bg-row-hover"
+                  )}
+                >
+                  {playbackRate}x
+                </span>
+              </button>
+            )}
+
+            {!isSending && fileUrl && (
+              <a
+                href={fileUrl}
+                download={fileName}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Download ${fileName}`}
+                className="-my-2 -mr-1.5 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:my-0 md:mr-0 md:min-h-7 md:min-w-7"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
-
-      {!isSending && fileUrl && (
-        <a
-          href={fileUrl}
-          download={fileName}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Download ${fileName}`}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:min-h-8 md:min-w-8"
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-        </a>
-      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
 } from "@/lib/media-playback-controller";
 import {
   computeBufferedPercent,
+  isFiniteMediaDuration,
   probeInfinityMediaDuration,
   resolveDisplayDurationState,
   stepSeekTime,
@@ -177,9 +178,12 @@ export function VideoPlayerCard({
     };
 
     const handleDurationChange = () => {
-      if (Number.isFinite(video.duration) && video.duration > 0) {
+      if (isFiniteMediaDuration(video.duration)) {
         setDuration(video.duration);
         updateBuffered();
+      } else {
+        setDuration(0);
+        setBufferedPercent(0);
       }
     };
 
@@ -260,7 +264,9 @@ export function VideoPlayerCard({
     video.addEventListener("canplay", handleReady);
     video.addEventListener("error", handleError);
 
-    if (video.readyState >= 1) {
+    if (video.error) {
+      handleError();
+    } else if (video.readyState >= 1) {
       handleLoadedMetadata();
     }
 
