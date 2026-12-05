@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { MessageSquare, MessagesSquare, Settings } from "lucide-react";
+import { MessageSquare, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -8,7 +8,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/UserAvatar";
-import { computeInboxUnreadBadge } from "@/lib/nav-utils";
+import {
+  computeInboxUnreadBadge,
+  formatInboxDocumentTitle,
+} from "@/lib/nav-utils";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
 import type { PublicUser } from "@/types/chat";
@@ -17,26 +20,23 @@ import { AccountMenu } from "./components/account-menu";
 type AppNavProps = {
   onChatsClick?: () => void;
   className?: string;
-  variant?: "sidebar" | "bottom";
   currentUser: PublicUser | null;
-  onSettingsClick?: () => void;
   onLogout?: () => void;
   inert?: boolean;
 };
 
 const ACTIVE_RAIL_INDICATOR_CLASS =
-  "before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary";
+  "before:pointer-events-none before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary";
 
 /**
- * Primary navigation surface: slim icon-only rail on tablet/desktop (`md+`)
- * and bottom bar (`Chats`, `Settings`, `Account`) on mobile.
+ * Primary navigation rail for tablet/desktop (`md+`) containing the brand tile,
+ * unified Chats trigger, and bottom Account menu trigger (active on `/settings`),
+ * while keeping the browser document title synced with inbox unread counts.
  */
 export function AppNav({
   onChatsClick,
   className,
-  variant = "sidebar",
   currentUser,
-  onSettingsClick,
   onLogout,
   inert = false,
 }: AppNavProps) {
@@ -58,94 +58,15 @@ export function AppNav({
     [conversations, currentUserId, mutedConversationIds]
   );
 
+  useEffect(() => {
+    document.title = formatInboxDocumentTitle(badge);
+    return () => {
+      document.title = "ChatX";
+    };
+  }, [badge]);
+
   const isSettingsActive = pathname.startsWith("/settings");
   const isChatsActive = !isSettingsActive;
-
-  if (variant === "bottom") {
-    return (
-      <nav
-        aria-label="Main navigation"
-        inert={inert}
-        aria-hidden={inert || undefined}
-        className={cn(
-          "z-(--z-nav) flex min-h-16 shrink-0 items-center justify-around gap-1 border-t border-border bg-sidebar/95 px-2 py-1 backdrop-blur-md md:hidden",
-          className
-        )}
-        style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}
-      >
-        <button
-          type="button"
-          onClick={onChatsClick}
-          aria-current={isChatsActive ? "page" : undefined}
-          aria-label={badge.navAriaLabel}
-          className={cn(
-            "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-            isChatsActive
-              ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border"
-              : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
-          )}
-        >
-          <div className="relative flex h-7 w-7 items-center justify-center">
-            <MessagesSquare className="h-5 w-5" aria-hidden="true" />
-            {badge.count > 0 && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute -top-0.5 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold tabular-nums ring-2 ring-sidebar",
-                  badge.mutedOnly
-                    ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
-                    : "bg-unread-badge text-unread-badge-foreground"
-                )}
-              >
-                {badge.displayText}
-              </span>
-            )}
-          </div>
-          <span className="truncate text-[11px] font-medium">Chats</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onSettingsClick}
-          aria-current={isSettingsActive ? "page" : undefined}
-          className={cn(
-            "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-            isSettingsActive
-              ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border"
-              : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
-          )}
-        >
-          <div className="flex h-7 w-7 items-center justify-center">
-            <Settings className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <span className="truncate text-[11px] font-medium">Settings</span>
-        </button>
-
-        <AccountMenu
-          variant="mobile"
-          currentUser={currentUser}
-          onLogout={onLogout}
-          trigger={
-            <button
-              type="button"
-              aria-label="Account menu"
-              className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-            >
-              <div className="flex h-7 w-7 items-center justify-center">
-                <UserAvatar
-                  user={currentUser}
-                  size="sm"
-                  isOnline
-                  className="ring-1 ring-border"
-                />
-              </div>
-              <span className="truncate text-[11px] font-medium">Account</span>
-            </button>
-          }
-        />
-      </nav>
-    );
-  }
 
   return (
     <nav
@@ -217,55 +138,39 @@ export function AppNav({
         </div>
       </div>
 
-      <div className="mt-auto flex w-full flex-col items-center gap-2.5">
+      <div className="mt-auto flex w-full flex-col items-center">
         <div
           className={cn(
             "relative flex w-full justify-center",
             isSettingsActive && ACTIVE_RAIL_INDICATOR_CLASS
           )}
         >
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
+          <AccountMenu
+            variant="desktop"
+            currentUser={currentUser}
+            onLogout={onLogout}
+            trigger={
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Settings"
+                aria-label="Account menu"
                 aria-current={isSettingsActive ? "page" : undefined}
                 className={cn(
-                  "h-11 w-11 rounded-xl transition-colors motion-reduce:transition-none",
+                  "flex h-11 w-11 items-center justify-center rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none",
                   isSettingsActive
                     ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border hover:bg-row-selected"
                     : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
                 )}
-                onClick={onSettingsClick}
               >
-                <Settings className="h-5 w-5" aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">Settings</TooltipContent>
-          </Tooltip>
+                <UserAvatar
+                  user={currentUser}
+                  size="sm"
+                  isOnline
+                  className="ring-1 ring-border"
+                />
+              </button>
+            }
+          />
         </div>
-
-        <AccountMenu
-          variant="desktop"
-          currentUser={currentUser}
-          onLogout={onLogout}
-          trigger={
-            <button
-              type="button"
-              aria-label="Account menu"
-              className="flex h-11 w-11 items-center justify-center rounded-full transition-colors outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none"
-            >
-              <UserAvatar
-                user={currentUser}
-                size="lg"
-                isOnline
-                className="ring-1 ring-border"
-              />
-            </button>
-          }
-        />
       </div>
     </nav>
   );

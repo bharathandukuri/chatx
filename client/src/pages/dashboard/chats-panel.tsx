@@ -7,14 +7,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { UserAvatar } from "@/components/UserAvatar";
 import { computeConversationFilterCounts } from "@/lib/conversation-list-utils";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "@/pages/dashboard/components/account-menu";
 import { ConversationList } from "@/pages/dashboard/conversation-list";
 import { useChatStore } from "@/store/chat";
-import type { ConversationFilter } from "@/types/chat";
+import type { ConversationFilter, PublicUser } from "@/types/chat";
 
 type ChatsPanelProps = {
   currentUserId?: string;
+  currentUser?: PublicUser | null;
+  onLogout?: () => void;
   filter: ConversationFilter;
   setFilter?: (filter: ConversationFilter) => void;
   setNewGroupOpen: (open: boolean) => void;
@@ -40,6 +44,8 @@ const PANEL_TITLES: Record<ConversationFilter, string> = {
 
 export function ChatsPanel({
   currentUserId,
+  currentUser = null,
+  onLogout,
   filter,
   setFilter,
   setNewDmOpen,
@@ -76,7 +82,7 @@ export function ChatsPanel({
                   size="icon-sm"
                   aria-label="New message"
                   onClick={() => setNewDmOpen(true)}
-                  className="rounded-lg text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                  className="h-9 w-9 rounded-lg text-muted-foreground hover:bg-row-hover hover:text-foreground md:h-8 md:w-8"
                 >
                   <MessageSquarePlus className="size-4.5" />
                 </Button>
@@ -92,13 +98,33 @@ export function ChatsPanel({
                   size="icon-sm"
                   aria-label="Create group"
                   onClick={() => setNewGroupOpen(true)}
-                  className="rounded-lg text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                  className="h-9 w-9 rounded-lg text-muted-foreground hover:bg-row-hover hover:text-foreground md:h-8 md:w-8"
                 >
                   <Users className="size-4.5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Create group</TooltipContent>
             </Tooltip>
+
+            <AccountMenu
+              variant="mobile"
+              currentUser={currentUser}
+              onLogout={onLogout}
+              trigger={
+                <button
+                  type="button"
+                  aria-label="Account menu"
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:hidden"
+                >
+                  <UserAvatar
+                    user={currentUser}
+                    size="sm"
+                    isOnline
+                    className="ring-1 ring-border"
+                  />
+                </button>
+              }
+            />
           </div>
         </div>
 

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useGetMe } from "@/api/hooks/user";
+import useAuth from "@/context/auth.context";
 import { getChatPath } from "@/lib/chat-routes";
+import { toPublicUser } from "@/lib/chat-utils";
+import { AppNav } from "@/pages/dashboard/app-nav";
 import { useChatStore } from "@/store/chat";
 import {
   ArrowLeft,
@@ -93,14 +97,27 @@ export default function SettingsLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const { data: meData } = useGetMe();
+  const { logout } = useAuth();
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const backToChatPath = getChatPath(activeConversationId);
+  const currentUser = meData?.data?.user ? toPublicUser(meData.data.user) : null;
+
+  async function handleLogout() {
+    await logout();
+    navigate("/auth/login", { replace: true });
+  }
 
   const activeLabel =
     settingsNav.find((item) => item.to === pathname)?.label || "Settings";
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
+      <AppNav
+        currentUser={currentUser}
+        onChatsClick={() => navigate(backToChatPath)}
+        onLogout={handleLogout}
+      />
       <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar md:flex">
         <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
           <Button

@@ -118,10 +118,6 @@ export default function DashboardPage() {
     setFilter("all");
   }
 
-  function handleSettingsClick() {
-    navigate("/settings");
-  }
-
   async function handleLogout() {
     await logout();
     navigate("/auth/login", { replace: true });
@@ -130,10 +126,8 @@ export default function DashboardPage() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
       <AppNav
-        variant="sidebar"
         onChatsClick={handleChatsClick}
         currentUser={currentUser}
-        onSettingsClick={handleSettingsClick}
         onLogout={handleLogout}
         inert={isDetailOverlayOpen}
       />
@@ -150,6 +144,8 @@ export default function DashboardPage() {
         >
           <ChatsPanel
             currentUserId={currentUser?._id}
+            currentUser={currentUser}
+            onLogout={handleLogout}
             filter={filter}
             setFilter={setFilter}
             setNewGroupOpen={setNewGroupOpen}
@@ -176,17 +172,6 @@ export default function DashboardPage() {
           />
         </main>
       </div>
-
-      {!showChatOnMobile && (
-        <AppNav
-          variant="bottom"
-          onChatsClick={handleChatsClick}
-          onSettingsClick={handleSettingsClick}
-          currentUser={currentUser}
-          onLogout={handleLogout}
-          inert={isDetailOverlayOpen}
-        />
-      )}
 
       <NewDmDialog open={newDmOpen} onOpenChange={setNewDmOpen} />
       <NewGroupDialog open={newGroupOpen} onOpenChange={setNewGroupOpen} />
