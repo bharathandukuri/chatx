@@ -10,6 +10,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
   /* Core surfaces */
   --background: #ffffff;
   --foreground: #1c1917;
@@ -163,6 +164,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* Core surfaces */
   --background: #121011;
   --foreground: #f7f5f4;

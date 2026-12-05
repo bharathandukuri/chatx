@@ -38,11 +38,22 @@ export type EmojiPickerPanelProps = {
   onClose?: () => void;
 };
 
-function EmojiPickerRow({ children, className, ...props }: EmojiPickerListRowProps) {
+function EmojiPickerRow({
+  children,
+  className,
+  style,
+  ...props
+}: EmojiPickerListRowProps) {
   return (
     <div
       {...props}
-      className={cn("flex scroll-my-1 items-center justify-start px-1", className)}
+      style={{
+        ...style,
+        display: "grid",
+        gridTemplateColumns:
+          "repeat(var(--frimousse-list-columns, 8), minmax(0, 1fr))",
+      }}
+      className={cn("scroll-my-1 px-1", className)}
       data-slot="emoji-picker-row"
     >
       {children}
@@ -79,7 +90,7 @@ function EmojiPickerEmoji({
       {...props}
       aria-label={props["aria-label"] ?? emoji.label}
       className={cn(
-        "flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-xl transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-emoji-active data-[active]:ring-1 data-[active]:ring-ring/40 motion-reduce:transition-none md:h-10 md:w-10 md:text-lg",
+        "flex h-11 min-w-11 w-full cursor-pointer items-center justify-center rounded-lg text-xl transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-emoji-active data-[active]:ring-1 data-[active]:ring-ring/40 motion-reduce:transition-none md:h-10 md:min-w-10 md:text-lg",
         className
       )}
       data-slot="emoji-picker-emoji"
@@ -204,7 +215,7 @@ export function EmojiPickerPanel({
           onClick={(e) => {
             e.stopPropagation();
           }}
-          className="h-10 w-full bg-transparent text-base text-foreground placeholder:text-muted-foreground outline-none md:h-9 md:text-sm"
+          className="h-10 w-full bg-transparent text-base text-foreground placeholder:text-muted-foreground outline-none [&::-webkit-search-cancel-button]:cursor-pointer [&::-webkit-search-cancel-button]:opacity-70 [&::-webkit-search-cancel-button]:grayscale md:h-9 md:text-sm"
         />
       </div>
 
