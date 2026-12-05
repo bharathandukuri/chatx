@@ -4,12 +4,20 @@ import { Button } from "@/components/ui/button";
 type DetailPanelHeaderProps = {
   isGroup: boolean;
   onClose: () => void;
+  headingId?: string;
 };
 
-export function DetailPanelHeader({ isGroup, onClose }: DetailPanelHeaderProps) {
+export function DetailPanelHeader({
+  isGroup,
+  onClose,
+  headingId,
+}: DetailPanelHeaderProps) {
   return (
     <div className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-sidebar px-4">
-      <h2 className="font-heading text-sm font-bold text-foreground">
+      <h2
+        id={headingId}
+        className="font-heading text-sm font-bold text-foreground"
+      >
         {isGroup ? "Group Info" : "Contact Info"}
       </h2>
       <Button

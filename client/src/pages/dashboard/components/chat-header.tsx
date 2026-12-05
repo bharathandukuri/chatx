@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -15,9 +16,20 @@ type ChatHeaderProps = {
   currentUser: PublicUser;
   onBack?: () => void;
   onOpenDetail: () => void;
+  isDetailOpen?: boolean;
+  detailPanelId?: string;
+  detailTriggerRef?: RefObject<HTMLButtonElement | null>;
 };
 
-export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: ChatHeaderProps) {
+export function ChatHeader({
+  conversation,
+  currentUser,
+  onBack,
+  onOpenDetail,
+  isDetailOpen = false,
+  detailPanelId,
+  detailTriggerRef,
+}: ChatHeaderProps) {
   const conversationId = conversation._id;
   const currentUserId = currentUser._id;
   const isDm = !conversation.isGroup;
@@ -59,14 +71,20 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
           variant="ghost"
           size="icon-sm"
           className="md:hidden"
+          aria-label="Back to chats"
           onClick={onBack}
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
       )}
-      <div
+      <button
+        ref={detailTriggerRef}
+        type="button"
         onClick={onOpenDetail}
-        className="flex flex-1 min-w-0 items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+        aria-expanded={isDetailOpen}
+        aria-controls={detailPanelId}
+        aria-label={`View ${conversation.isGroup ? 'group' : 'contact'} info for ${title}`}
+        className="flex flex-1 min-w-0 items-center gap-3 rounded-lg px-1 py-1 text-left cursor-pointer hover:opacity-80 transition-opacity outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <UserAvatar
           user={isDm ? otherUser : undefined}
@@ -90,7 +108,7 @@ export function ChatHeader({ conversation, currentUser, onBack, onOpenDetail }: 
             {statusLine}
           </p>
         </div>
-      </div>
+      </button>
     </header>
   );
 }

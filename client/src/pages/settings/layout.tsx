@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -159,6 +160,9 @@ export default function SettingsLayout() {
                   <MessageSquare className="h-5 w-5 text-primary-text" />
                   Settings
                 </SheetTitle>
+                <SheetDescription className="sr-only">
+                  Navigation menu for settings sections
+                </SheetDescription>
               </SheetHeader>
               <div className="mt-2 flex-1 overflow-y-auto">
                 <NavItems onClick={() => setOpen(false)} />

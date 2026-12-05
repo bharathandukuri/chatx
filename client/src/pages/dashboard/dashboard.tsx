@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const [filter, setFilter] = useState<"dm" | "groups">("dm");
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [newDmOpen, setNewDmOpen] = useState(false);
+  const [isDetailOverlayOpen, setIsDetailOverlayOpen] = useState(false);
   const { data: meData } = useGetMe();
   const { logout } = useAuth();
   const { conversationId: routeConversationId } = useParams<{
@@ -131,11 +132,14 @@ export default function DashboardPage() {
         currentUser={currentUser}
         onSettingsClick={handleSettingsClick}
         onLogout={handleLogout}
+        inert={isDetailOverlayOpen}
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
         <aside
           aria-label="Conversations"
+          inert={isDetailOverlayOpen}
+          aria-hidden={isDetailOverlayOpen || undefined}
           className={cn(
             "flex min-h-0 min-w-0 w-full shrink-0 flex-col border-border bg-sidebar md:w-[300px] md:border-r lg:w-80 xl:w-[340px]",
             showChatOnMobile ? "hidden md:flex" : "flex flex-1 md:flex-none"
@@ -164,6 +168,7 @@ export default function DashboardPage() {
             onBack={() => navigate(CHAT_BASE_PATH)}
             onStartDm={() => setNewDmOpen(true)}
             onCreateGroup={() => setNewGroupOpen(true)}
+            onDetailOverlayChange={setIsDetailOverlayOpen}
           />
         </main>
       </div>
@@ -176,6 +181,7 @@ export default function DashboardPage() {
           onSettingsClick={handleSettingsClick}
           currentUser={currentUser}
           onLogout={handleLogout}
+          inert={isDetailOverlayOpen}
         />
       )}
 

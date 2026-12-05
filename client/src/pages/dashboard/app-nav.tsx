@@ -35,6 +35,7 @@ type AppNavProps = {
   currentUser: PublicUser | null;
   onSettingsClick?: () => void;
   onLogout?: () => void;
+  inert?: boolean;
 };
 
 function sumUnread(
@@ -62,6 +63,7 @@ export function AppNav({
   currentUser,
   onSettingsClick,
   onLogout,
+  inert = false,
 }: AppNavProps) {
   const currentUserId = currentUser?._id ?? "";
 
@@ -115,6 +117,8 @@ export function AppNav({
     return (
       <nav
         aria-label="Primary navigation"
+        inert={inert}
+        aria-hidden={inert || undefined}
         className={cn(
           "z-(--z-nav) flex h-16 shrink-0 items-center justify-around gap-1 border-t border-border bg-sidebar/95 px-2 backdrop-blur-md md:hidden",
           className
@@ -176,6 +180,8 @@ export function AppNav({
   return (
     <nav
       aria-label="Primary navigation"
+      inert={inert}
+      aria-hidden={inert || undefined}
       className={cn(
         "z-(--z-nav) hidden shrink-0 flex-col border-r border-border bg-sidebar py-4 md:flex md:w-[68px] lg:w-18",
         className

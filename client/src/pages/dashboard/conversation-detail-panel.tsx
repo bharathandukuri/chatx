@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { useConversationDetails } from "@/hooks/use-conversation-details";
 import { getAvatarUrl, getUserDisplayName } from "@/lib/chat-utils";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
@@ -8,12 +9,20 @@ import { DetailPanelProfileInfo } from "./components/detail-panel/DetailPanelPro
 import GroupMembersSection from "./components/detail-panel/GroupMembersSection";
 
 type ConversationDetailPanelProps = {
+  id?: string;
+  headingId?: string;
+  panelRef?: RefObject<HTMLElement | null>;
+  isModalOverlay?: boolean;
   onClose: () => void;
   conversation: PopulatedConversation;
   currentUser: PublicUser;
 };
 
 export function ConversationDetailPanel({
+  id,
+  headingId,
+  panelRef,
+  isModalOverlay = false,
   onClose,
   conversation,
   currentUser,
@@ -47,10 +56,20 @@ export function ConversationDetailPanel({
 
   return (
     <aside
-      aria-label={isGroup ? "Group details" : "Contact details"}
-      className="absolute inset-0 z-(--z-drawer) flex h-full w-full flex-col overflow-hidden bg-sidebar md:left-auto md:right-0 md:w-80 md:border-l md:border-border md:shadow-2xl xl:static xl:z-auto xl:w-[340px] xl:shrink-0 xl:shadow-none"
+      id={id}
+      ref={panelRef}
+      role={isModalOverlay ? "dialog" : undefined}
+      aria-modal={isModalOverlay ? true : undefined}
+      aria-labelledby={isModalOverlay && headingId ? headingId : undefined}
+      aria-label={!isModalOverlay ? (isGroup ? "Group details" : "Contact details") : undefined}
+      tabIndex={isModalOverlay ? -1 : undefined}
+      className="fixed inset-0 z-(--z-drawer) flex h-full w-full flex-col overflow-hidden bg-sidebar outline-none md:inset-y-0 md:left-auto md:right-0 md:w-80 md:border-l md:border-border md:shadow-2xl xl:static xl:z-auto xl:w-[340px] xl:shrink-0 xl:shadow-none"
     >
-      <DetailPanelHeader isGroup={isGroup} onClose={onClose} />
+      <DetailPanelHeader
+        isGroup={isGroup}
+        onClose={onClose}
+        headingId={headingId}
+      />
 
       <div className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5">
         <div className="flex flex-col items-center space-y-3 border-b border-border/40 pb-6 text-center">
