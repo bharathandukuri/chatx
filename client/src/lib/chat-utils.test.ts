@@ -13,6 +13,7 @@ import {
   normalizeReadBy,
   normalizeSocketMessage,
   resolveAvatarData,
+  resolveRenderableAvatarSrc,
 } from "./chat-utils.ts";
 
 const alice: PublicUser = {
@@ -249,4 +250,17 @@ test("deterministic group sender and avatar token helpers handle valid seeds and
     backgroundColor: "var(--avatar-deleted-bg)",
     color: "var(--avatar-deleted-fg)",
   });
+});
+
+test("resolveRenderableAvatarSrc hides failed image URLs for initials fallback and accepts new URLs", () => {
+  assert.equal(resolveRenderableAvatarSrc(undefined, null), undefined);
+  assert.equal(resolveRenderableAvatarSrc("   ", null), undefined);
+  assert.equal(
+    resolveRenderableAvatarSrc("/uploads/broken.png", "/uploads/broken.png"),
+    undefined
+  );
+  assert.equal(
+    resolveRenderableAvatarSrc("/uploads/new.png", "/uploads/broken.png"),
+    "/uploads/new.png"
+  );
 });

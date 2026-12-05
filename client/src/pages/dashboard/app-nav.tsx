@@ -268,7 +268,7 @@ export function AppNav({
               <UserAvatar
                 user={currentUser}
                 size="lg"
-                className="border border-border"
+                className="ring-1 ring-border"
                 fallback={!currentUser?.name ? <User className="h-4 w-4" /> : undefined}
               />
             </button>

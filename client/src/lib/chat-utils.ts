@@ -128,6 +128,23 @@ export function resolveAvatarData(options: {
   return { src, alt, initials };
 }
 
+/**
+ * Suppresses an avatar image URL once it fails to load so the UI falls back
+ * cleanly to initials until a different image URL is supplied.
+ */
+export function resolveRenderableAvatarSrc(
+  src?: string | null,
+  failedSrc?: string | null
+): string | undefined {
+  const normalizedSrc = src?.trim();
+  if (!normalizedSrc) return undefined;
+  const normalizedFailed = failedSrc?.trim();
+  if (normalizedFailed && normalizedSrc === normalizedFailed) {
+    return undefined;
+  }
+  return normalizedSrc;
+}
+
 export function formatMessageTime(date: Date | string) {
   const value = new Date(date);
   if (isToday(value)) return format(value, "h:mm a");

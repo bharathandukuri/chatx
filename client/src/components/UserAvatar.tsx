@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DELETED_USER_NAME,
   getAvatarFallbackStyle,
   resolveAvatarData,
+  resolveRenderableAvatarSrc,
 } from "@/lib/chat-utils";
 import type { FileDetails } from "@/types/file-details";
 import type { PublicUser } from "@/types/user";
@@ -65,7 +66,9 @@ export function UserAvatar({
   fallbackClassName,
   children,
 }: UserAvatarProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const resolved = resolveAvatarData({ user, avatar, src, name });
+  const renderSrc = resolveRenderableAvatarSrc(resolved.src, failedSrc);
   const colorSeed =
     seed?.trim() ||
     user?._id?.trim() ||
@@ -77,8 +80,17 @@ export function UserAvatar({
 
   return (
     <Avatar className={cn(SIZE_CLASSES[size], className)}>
-      {resolved.src && (
-        <AvatarImage src={resolved.src} alt={resolved.alt} />
+      {renderSrc && (
+        <AvatarImage
+          src={renderSrc}
+          alt={resolved.alt}
+          onError={() => setFailedSrc(renderSrc)}
+          onLoadingStatusChange={(status) => {
+            if (status === "error") {
+              setFailedSrc(renderSrc);
+            }
+          }}
+        />
       )}
       <AvatarFallback
         style={fallbackStyle}
