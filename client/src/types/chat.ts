@@ -1,10 +1,17 @@
 import type { PopulatedConversation } from '@/types/conversation';
-import type { PopulatedMessage, MessageWithStatus, SendMessageInput, MessageStatus } from '@/types/message';
+import type {
+  MessageReaction,
+  PopulatedMessage,
+  MessageWithStatus,
+  SendMessageInput,
+  MessageStatus,
+} from '@/types/message';
 import type { PublicUser } from '@/types/user';
 
 export type {
   PublicUser,
   PopulatedConversation,
+  MessageReaction,
   PopulatedMessage,
   MessageWithStatus,
   SendMessageInput,
@@ -66,6 +73,12 @@ export interface ChatStore {
   onMessageEdited: (message: PopulatedMessage) => void;
   onMessageDeleted: (message: PopulatedMessage) => void;
   onMessageReacted: (message: PopulatedMessage) => void;
+  toggleMessageReaction: (params: {
+    conversationId: string;
+    messageId: string;
+    emoji: string;
+    currentUser: PublicUser;
+  }) => Promise<void>;
   onConversationCreated: (conversation: PopulatedConversation) => void;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
   setConversationArchived: (conversationId: string, archived: boolean) => void;

@@ -1,15 +1,33 @@
+import { reactToMessage } from "@/api/methods/messages";
+import { showApiError } from "@/lib/api-error";
 import {
   dedupeMessages,
   updateConversationLastMessagePreview,
   updateConversationPreviewOnDelete,
   updateConversationPreviewOnEdit,
 } from "@/lib/message-utils";
+import {
+  applyIncomingReactionUpdate,
+  createReactionOpRegistry,
+  runOptimisticReactionMutation,
+} from "@/lib/reaction-utils";
 import type { MessagesSlice, SliceGet, SliceSet } from "./messages.slice";
 
 export type MessagesEventActions = Pick<
   MessagesSlice,
-  "onNewMessage" | "onMessageEdited" | "onMessageDeleted" | "onMessageReacted"
+  | "onNewMessage"
+  | "onMessageEdited"
+  | "onMessageDeleted"
+  | "onMessageReacted"
+  | "toggleMessageReaction"
 >;
+
+const reactionOpRegistry = createReactionOpRegistry();
+
+export function clearPendingReactionOps(): void {
+  reactionOpRegistry.pending.clear();
+  reactionOpRegistry.nextOpId = 0;
+}
 
 export const createMessagesEventsSlice = (
   set: SliceSet,
@@ -33,7 +51,9 @@ export const createMessagesEventsSlice = (
       const alreadyExists = existingMessages.some(
         (m) =>
           m._id === message._id ||
-          Boolean(message.localId && "localId" in m && m.localId === message.localId)
+          Boolean(
+            message.localId && "localId" in m && m.localId === message.localId
+          )
       );
       const updatedMessages = alreadyExists
         ? existingMessages
@@ -84,7 +104,12 @@ export const createMessagesEventsSlice = (
                 ...slice,
                 messages: slice.messages.map((m) =>
                   m._id === message._id
-                    ? { ...m, text: message.text, isEdited: true }
+                    ? {
+                        ...m,
+                        text: message.text,
+                        isEdited: true,
+                        updatedAt: message.updatedAt ?? m.updatedAt,
+                      }
                     : m
                 ),
               },
@@ -96,6 +121,7 @@ export const createMessagesEventsSlice = (
 
   onMessageDeleted: (message) => {
     const conversationId = String(message.conversationId);
+    reactionOpRegistry.pending.delete(message._id);
     set((state) => {
       const slice = state.messages[conversationId];
       const hasLastMessageMatch = state.conversations.some(
@@ -118,7 +144,14 @@ export const createMessagesEventsSlice = (
                 ...slice,
                 messages: slice.messages.map((m) =>
                   m._id === message._id
-                    ? { ...m, isDeleted: true, text: "", attachments: [] }
+                    ? {
+                        ...m,
+                        isDeleted: true,
+                        text: "",
+                        attachments: [],
+                        reactions: [],
+                        updatedAt: message.updatedAt ?? m.updatedAt,
+                      }
                     : m
                 ),
               },
@@ -132,18 +165,42 @@ export const createMessagesEventsSlice = (
     const conversationId = String(message.conversationId);
     set((state) => {
       const slice = state.messages[conversationId];
-      if (!slice) return {};
+      const updatedSlice = applyIncomingReactionUpdate(
+        slice,
+        message,
+        reactionOpRegistry
+      );
+      if (!updatedSlice) return {};
       return {
         messages: {
           ...state.messages,
-          [conversationId]: {
-            ...slice,
-            messages: slice.messages.map((m) =>
-              m._id === message._id ? { ...m, reactions: message.reactions } : m
-            ),
-          },
+          [conversationId]: updatedSlice,
         },
       };
     });
   },
+
+  toggleMessageReaction: ({ conversationId, messageId, emoji, currentUser }) =>
+    runOptimisticReactionMutation({
+      registry: reactionOpRegistry,
+      getSlice: () => get().messages[conversationId],
+      updateSlice: (updater) =>
+        set((state) => {
+          const slice = state.messages[conversationId];
+          if (!slice) return {};
+          const next = updater(slice);
+          if (!next) return {};
+          return {
+            messages: {
+              ...state.messages,
+              [conversationId]: next,
+            },
+          };
+        }),
+      messageId,
+      emoji,
+      currentUser,
+      requestReact: reactToMessage,
+      onError: showApiError,
+    }),
 });

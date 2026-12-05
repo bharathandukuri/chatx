@@ -37,6 +37,12 @@ export interface MessagesSlice {
   onMessageEdited: (message: PopulatedMessage) => void;
   onMessageDeleted: (message: PopulatedMessage) => void;
   onMessageReacted: (message: PopulatedMessage) => void;
+  toggleMessageReaction: (params: {
+    conversationId: string;
+    messageId: string;
+    emoji: string;
+    currentUser: PublicUser;
+  }) => Promise<void>;
 }
 
 export type SliceSet = Parameters<

@@ -3,6 +3,7 @@ import { subscribeWithSelector } from "zustand/middleware";
 import { revokeSliceBlobUrls } from "@/lib/blob-urls";
 import { type ChatStore } from "@/types/chat";
 import { createConversationsSlice } from "./conversations.slice";
+import { clearPendingReactionOps } from "./messages-events.slice";
 import { clearPendingUploads, createMessagesSlice } from "./messages.slice";
 
 export const useChatStore = create<ChatStore>()(
@@ -33,6 +34,7 @@ export const useChatStore = create<ChatStore>()(
     },
     reset: () => {
       clearPendingUploads();
+      clearPendingReactionOps();
       revokeSliceBlobUrls(get().messages);
       set({
         conversations: [],
