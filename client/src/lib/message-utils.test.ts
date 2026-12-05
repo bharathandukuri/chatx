@@ -112,6 +112,22 @@ test("buildOptimisticMessage snapshots reply preview and file metadata", () => {
   assert.equal(optimistic.replyTo?._id, "m-parent");
   assert.equal(optimistic.attachments?.[0].url, "blob:http://localhost/doc");
   assert.equal(optimistic.attachments?.[0].name, "doc.pdf");
+  assert.equal(optimistic.attachments?.[0].key, "loc-1-0");
+
+  const multiFile = [
+    fakeFile,
+    { name: "photo.png", size: 2048, type: "image/png" } as File,
+  ];
+  const multiOptimistic = buildOptimisticMessage({
+    conversationId: "conv-1",
+    localId: "loc-2",
+    text: "",
+    input: { text: "", files: multiFile },
+    optimisticUrls: ["blob:http://localhost/1", "blob:http://localhost/2"],
+    sender: alice,
+  });
+  assert.equal(multiOptimistic.attachments?.[0].key, "loc-2-0");
+  assert.equal(multiOptimistic.attachments?.[1].key, "loc-2-1");
 });
 
 test("conversation lastMessage preview helpers handle new, edit, and delete events", () => {

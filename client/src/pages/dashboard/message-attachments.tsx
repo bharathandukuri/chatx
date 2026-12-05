@@ -13,7 +13,10 @@ import {
   getAttachmentKind,
   getFileUrl,
 } from "@/lib/attachment-utils";
-import { formatAudioDuration } from "@/lib/message-stream-utils";
+import {
+  buildAttachmentMediaId,
+  formatAudioDuration,
+} from "@/lib/message-stream-utils";
 import { cn } from "@/lib/utils";
 import type { OpenMediaRequest } from "@/pages/dashboard/message-bubble";
 import type { FileDetails } from "@/types/file-details";
@@ -240,7 +243,7 @@ export function MessageAttachments({
     originalIndex,
     kind: getAttachmentKind(file.type, file.url),
     fileUrl: getFileUrl(file.url),
-    mediaId: `${messageId}-${file.key ?? file.publicId ?? originalIndex}`,
+    mediaId: buildAttachmentMediaId(messageId, file, originalIndex),
   }));
 
   const images = indexed.filter((item) => item.kind === "image");

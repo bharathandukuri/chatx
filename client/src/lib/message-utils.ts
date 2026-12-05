@@ -128,7 +128,7 @@ export function buildOptimisticMessage(params: {
     text,
     attachments: input.files?.map((file, index) => ({
       url: optimisticUrls[index],
-      key: localId,
+      key: `${localId}-${index}`,
       createdAt: new Date(),
       type: file.type,
       name: file.name,

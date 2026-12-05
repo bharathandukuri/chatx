@@ -274,6 +274,18 @@ export function parseMessageTextSegments(text: string): TextSegment[] {
 }
 
 /**
+ * Builds a unique, stable attachment media ID shared between inline grids
+ * and Lightbox indexing so duplicate keys never confuse React reconciliation.
+ */
+export function buildAttachmentMediaId(
+  messageId: string,
+  file: { key?: string; publicId?: string },
+  index: number
+): string {
+  return `${messageId}-${index}-${file.key ?? file.publicId ?? "file"}`;
+}
+
+/**
  * Collects previewable image and video attachments across a message stream
  * for seamless prev/next lightbox browsing.
  */
@@ -292,7 +304,7 @@ export function collectConversationMedia(
       const url = getFileUrl(file.url);
       if (!url) return;
       items.push({
-        id: `${msg._id}-${file.key ?? file.publicId ?? idx}`,
+        id: buildAttachmentMediaId(msg._id, file, idx),
         messageId: msg._id,
         kind,
         url,
