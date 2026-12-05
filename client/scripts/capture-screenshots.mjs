@@ -349,7 +349,7 @@ async function loginAsDemoUser(page) {
     btn.click();
   `);
   await page.waitUntil(
-    `window.location.pathname === "/" && !document.body.innerText.includes("Loading")`,
+    `window.location.pathname.startsWith("/chat") && !document.body.innerText.includes("Loading")`,
     15000
   );
   await page.waitUntil(
@@ -433,14 +433,14 @@ async function main() {
             const dir = path.join(OUT_DIR, theme, vp.name);
 
             if (requested.has("chat-list")) {
-              await page.goto("/");
+              await page.goto("/chat");
               await page.waitUntil(`document.body.innerText.includes("Bob Rivera")`, 12000);
               const file = await page.capture(path.join(dir, "chat-list.png"));
               captured.push(file);
             }
 
             if (requested.has("chat-dm")) {
-              await page.goto("/");
+              await page.goto("/chat");
               await page.waitUntil(`document.body.innerText.includes("Bob Rivera")`, 12000);
               await page.clickVisibleButtonWithText("Bob Rivera");
               await page.waitUntil(
@@ -453,8 +453,8 @@ async function main() {
             }
 
             if (requested.has("chat-group-detail")) {
-              await page.goto("/");
-              await page.waitUntil(`document.body.innerText.includes("Chats")`, 12000);
+              await page.goto("/chat");
+              await page.waitUntil(`document.body.innerText.includes("Messages")`, 12000);
               await page.clickVisibleButtonWithText("Groups");
               await page.waitUntil(
                 `document.body.innerText.includes("Design & Engineering")`,
@@ -463,7 +463,7 @@ async function main() {
               await page.clickVisibleButtonWithText("Design & Engineering");
               await delay(300);
               await page.eval(`
-                const header = document.querySelector("header .cursor-pointer");
+                const header = document.querySelector('main header button[aria-controls]');
                 if (!header) throw new Error("Chat header detail trigger not found");
                 header.click();
               `);

@@ -34,9 +34,14 @@ export function useModalFocusTrap({
     if (!active) {
       if (wasActiveRef.current) {
         wasActiveRef.current = false;
-        const target =
-          restoreFocusRef?.current ?? previousFocusRef.current ?? null;
+        const prev = previousFocusRef.current;
         previousFocusRef.current = null;
+        const canRestorePrev =
+          prev &&
+          prev.isConnected &&
+          prev !== document.body &&
+          !prev.closest('[role="menu"]');
+        const target = canRestorePrev ? prev : (restoreFocusRef?.current ?? null);
         if (target && target.isConnected) {
           requestAnimationFrame(() => target.focus());
         }
