@@ -63,7 +63,7 @@ import type {
   PopulatedMessage,
   PublicUser,
 } from "@/types/chat";
-import { MessageAttachments } from "./message-attachments";
+import { MessageAttachments } from "./components/message-attachments";
 
 export type OpenMediaRequest = {
   mediaId: string;
