@@ -1,4 +1,5 @@
 import { getUserDisplayName, normalizeSocketMessage } from "./chat-utils.ts";
+import { lookupLoadedEmojiLabel } from "./emoji-lookup.ts";
 import type {
   ConversationMessages,
   MessageReaction,
@@ -15,28 +16,13 @@ export const QUICK_REACTION_EMOJIS = [
   "🙏",
 ] as const;
 
-const ACCESSIBLE_EMOJI_LABELS: Record<string, string> = {
+const QUICK_REACTION_ACCESSIBLE_LABELS: Record<string, string> = {
   "👍": "thumbs up",
-  "👍🏽": "thumbs up",
   "❤️": "heart",
   "😂": "laughing",
   "😮": "surprised",
   "😢": "crying",
   "🙏": "folded hands",
-  "🔥": "fire",
-  "🎉": "party popper",
-  "👀": "eyes",
-  "🚀": "rocket",
-  "😍": "heart eyes",
-  "🥰": "smiling face with hearts",
-  "🤣": "rolling on the floor laughing",
-  "😭": "loudly crying",
-  "👏": "clapping hands",
-  "💯": "hundred points",
-  "💔": "broken heart",
-  "❤️‍🔥": "heart on fire",
-  "👍🏻": "thumbs up",
-  "👍🏾": "thumbs up",
 };
 
 export type ReactionDetailEntry = {
@@ -93,22 +79,27 @@ export function createReactionOpRegistry(): ReactionOpRegistry {
 }
 
 /**
- * Returns a concise human-readable screen-reader name for a reaction emoji
- * without pulling the full lazy-loaded emoji picker dictionary into the main bundle.
+ * Returns a human-readable screen-reader name for a reaction emoji using fixed
+ * quick-reaction labels or Frimousse's loaded getEmojiDetails cache, falling
+ * back cleanly to "emoji" without blocking rendering or bloating the main bundle.
  */
 export function getEmojiAccessibleLabel(
   emoji: string,
   keywordHint?: string
 ): string {
-  if (ACCESSIBLE_EMOJI_LABELS[emoji]) {
-    return ACCESSIBLE_EMOJI_LABELS[emoji];
+  if (QUICK_REACTION_ACCESSIBLE_LABELS[emoji]) {
+    return QUICK_REACTION_ACCESSIBLE_LABELS[emoji];
+  }
+  const loadedLabel = lookupLoadedEmojiLabel(emoji)?.trim();
+  if (loadedLabel) {
+    return loadedLabel;
   }
   const normalizedHint = keywordHint?.trim();
   if (normalizedHint) {
     const words = normalizedHint.split(/\s+/).slice(0, 3).join(" ");
     if (words) return words;
   }
-  return emoji;
+  return "emoji";
 }
 
 export function extractReactionUser(

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Ban,
   Copy,
@@ -49,6 +49,10 @@ import {
   parseMessageTextSegments,
   type MessageGroupPosition,
 } from "@/lib/message-stream-utils";
+import {
+  getEmojiDataVersion,
+  subscribeEmojiDataReady,
+} from "@/lib/emoji-lookup";
 import { isMessageReadBy } from "@/lib/message-utils";
 import { summarizeMessageReactions } from "@/lib/reaction-utils";
 import { cn } from "@/lib/utils";
@@ -205,9 +209,18 @@ function MessageBubbleComponent({
     [message.text]
   );
 
+  const emojiDataVersion = useSyncExternalStore(
+    subscribeEmojiDataReady,
+    getEmojiDataVersion,
+    getEmojiDataVersion
+  );
+
   const reactionSummary = useMemo(
-    () => summarizeMessageReactions(message.reactions, resolvedUserId),
-    [message.reactions, resolvedUserId]
+    () => {
+      void emojiDataVersion;
+      return summarizeMessageReactions(message.reactions, resolvedUserId);
+    },
+    [message.reactions, resolvedUserId, emojiDataVersion]
   );
   const hasVisibleReactions =
     reactionSummary.totalCount > 0 && !message.isDeleted && !message.isSystem;
@@ -749,7 +762,7 @@ function MessageBubbleComponent({
                         className={cn(
                           "border border-border shadow-lg transition-[border-radius,width] duration-150 motion-reduce:transition-none",
                           reactPickerExpanded
-                            ? "w-[min(22rem,calc(100vw-24px))] rounded-2xl p-2"
+                            ? "w-[min(23rem,calc(100vw-24px))] rounded-2xl p-2.5"
                             : "w-auto rounded-full px-1.5 py-1"
                         )}
                       >
@@ -760,6 +773,10 @@ function MessageBubbleComponent({
                           variant="pill"
                           expanded={reactPickerExpanded}
                           onExpandedChange={setReactPickerExpanded}
+                          onClose={() => {
+                            setReactPopoverOpen(false);
+                            setReactPickerExpanded(false);
+                          }}
                         />
                       </PopoverContent>
                     </Popover>
@@ -887,9 +904,9 @@ function MessageBubbleComponent({
             side="bottom"
             showCloseButton={false}
             aria-label="Message actions"
-            className="rounded-t-3xl border-t border-border bg-popover px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            className="rounded-t-3xl border-t border-border bg-popover px-3 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
-            <SheetHeader className="flex-row items-center justify-between p-0 pb-1.5 text-left">
+            <SheetHeader className="flex-row items-center justify-between px-1 pt-0 pb-1.5 text-left">
               <SheetTitle className="text-sm font-semibold">
                 Message options
               </SheetTitle>
@@ -914,6 +931,7 @@ function MessageBubbleComponent({
               reactions={message.reactions}
               currentUserId={resolvedUserId}
               onReact={handleReact}
+              onClose={() => setMobileSheetOpen(false)}
               variant="sheet"
             />
 

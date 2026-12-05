@@ -18,7 +18,10 @@ import {
 import { useModalFocusTrap } from "@/hooks/use-focus-trap";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DELETED_USER_NAME } from "@/lib/chat-utils";
-import type { ReactionChipSummary } from "@/lib/reaction-utils";
+import {
+  getEmojiAccessibleLabel,
+  type ReactionChipSummary,
+} from "@/lib/reaction-utils";
 import { cn } from "@/lib/utils";
 
 type ReactionChipProps = {
@@ -118,13 +121,14 @@ function ReactionDetailsBody({
       >
         {resolvedTab.entries.map((entry) => {
           const isDeletedUser = !entry.user || entry.name === DELETED_USER_NAME;
+          const entryEmojiLabel = getEmojiAccessibleLabel(entry.emoji);
           if (entry.isOwn) {
             return (
               <button
                 key={entry.key}
                 type="button"
                 onClick={() => onRemoveOwnReaction(entry.emoji)}
-                aria-label={`${entry.name}, reacted with ${entry.emoji}. Tap to remove`}
+                aria-label={`${entry.name}, reacted with ${entryEmojiLabel}. Tap to remove`}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -160,6 +164,7 @@ function ReactionDetailsBody({
                 >
                   {entry.name}
                 </span>
+                <span className="sr-only">{`, reacted with ${entryEmojiLabel}`}</span>
               </div>
               <span className="shrink-0 text-lg leading-none" aria-hidden="true">
                 {entry.emoji}

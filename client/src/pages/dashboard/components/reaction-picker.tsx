@@ -24,6 +24,7 @@ type ReactionPickerProps = {
   variant?: "pill" | "sheet" | "context";
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  onClose?: () => void;
   showSeparator?: boolean;
 };
 
@@ -39,6 +40,7 @@ export function ReactionPicker({
   variant = "pill",
   expanded: controlledExpanded,
   onExpandedChange,
+  onClose,
   showSeparator = false,
 }: ReactionPickerProps) {
   const [uncontrolledExpanded, setUncontrolledExpanded] = useState(false);
@@ -97,8 +99,12 @@ export function ReactionPicker({
         role="toolbar"
         aria-label="Quick reactions"
         className={cn(
-          "flex items-center justify-between gap-0.5 select-none",
-          variant === "context" ? "px-1 py-1" : "px-0.5 py-0.5"
+          "flex items-center gap-0.5 select-none",
+          variant === "sheet"
+            ? "flex-wrap justify-center gap-1 px-0.5 py-0.5 min-[376px]:flex-nowrap min-[376px]:justify-between min-[376px]:gap-0.5"
+            : variant === "context"
+              ? "justify-between px-1 py-1"
+              : "justify-between px-0.5 py-0.5"
         )}
       >
         {QUICK_REACTION_EMOJIS.map((emoji, index) => {
@@ -154,19 +160,22 @@ export function ReactionPicker({
               </button>
             </ContextMenuPrimitive.SubTrigger>
             <ContextMenuPortal>
-              <ContextMenuSubContent className="w-[min(22rem,calc(100vw-24px))] p-2.5 focus:outline-hidden">
+              <ContextMenuSubContent
+                collisionPadding={{ top: 72, left: 12, right: 12, bottom: 16 }}
+                className="w-[min(23rem,calc(100vw-24px))] p-2.5 focus:outline-hidden"
+              >
                 {expanded && (
                   <Suspense
                     fallback={
                       <p className="py-4 text-center text-xs text-muted-foreground">
-                        Loading emojis...
+                        Loading emojis…
                       </p>
                     }
                   >
                     <LazyEmojiPickerPanel
-                      reactions={reactions}
-                      currentUserId={currentUserId}
-                      onReact={onReact}
+                      onSelect={onReact}
+                      closeOnSelect
+                      onClose={onClose}
                     />
                   </Suspense>
                 )}
@@ -203,14 +212,14 @@ export function ReactionPicker({
           <Suspense
             fallback={
               <p className="py-4 text-center text-xs text-muted-foreground">
-                Loading emojis...
+                Loading emojis…
               </p>
             }
           >
             <LazyEmojiPickerPanel
-              reactions={reactions}
-              currentUserId={currentUserId}
-              onReact={onReact}
+              onSelect={onReact}
+              closeOnSelect
+              onClose={onClose}
             />
           </Suspense>
         </div>

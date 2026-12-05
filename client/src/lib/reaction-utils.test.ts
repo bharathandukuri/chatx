@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ConversationMessages, PopulatedMessage, PublicUser } from "../types/chat.ts";
 import {
+  registerEmojiLabelLookup,
+  resetEmojiLookupForTests,
+} from "./emoji-lookup.ts";
+import {
   applyIncomingReactionUpdate,
   applyLocalReactionToggle,
   areReactionsEqual,
@@ -85,17 +89,18 @@ test("summarizeMessageReactions hides count for a single reaction and highlights
   );
 });
 
-test("summarizeMessageReactions orders top 3 emojis by count, builds tabs, and falls back for Deleted user", () => {
-  const summary = summarizeMessageReactions(
-    [
-      { userId: bob, emoji: "😂" },
-      { userId: carol, emoji: "👍" },
-      { userId: alice, emoji: "❤️" },
-      { userId: dave, emoji: "👍" },
-      { userId: null, emoji: "🔥" },
-    ],
-    alice._id
-  );
+test("summarizeMessageReactions orders top 3 emojis by count, falls back to 'emoji' before data loads, and resolves loaded names", () => {
+  resetEmojiLookupForTests();
+
+  const reactionsBeforeLoad = [
+    { userId: bob, emoji: "😂" },
+    { userId: carol, emoji: "👍" },
+    { userId: alice, emoji: "❤️" },
+    { userId: dave, emoji: "👍" },
+    { userId: null, emoji: "🔥" },
+  ];
+
+  const summary = summarizeMessageReactions(reactionsBeforeLoad, alice._id);
 
   assert.equal(summary.totalCount, 5);
   assert.equal(summary.showCount, true);
@@ -118,8 +123,21 @@ test("summarizeMessageReactions orders top 3 emojis by count, builds tabs, and f
   );
   assert.equal(
     summary.ariaLabel,
+    "Reactions: thumbs up 2, laughing 1, heart 1, emoji 1. You reacted with heart. Open details"
+  );
+
+  // Once Frimousse data finishes loading, non-quick emojis resolve synchronously
+  registerEmojiLabelLookup((em) => (em === "🔥" ? "fire" : undefined));
+  const summaryAfterLoad = summarizeMessageReactions(
+    reactionsBeforeLoad,
+    alice._id
+  );
+  assert.equal(
+    summaryAfterLoad.ariaLabel,
     "Reactions: thumbs up 2, laughing 1, heart 1, fire 1. You reacted with heart. Open details"
   );
+
+  resetEmojiLookupForTests();
 });
 
 test("applyLocalReactionToggle adds, replaces different emoji, and toggles off same emoji", () => {
