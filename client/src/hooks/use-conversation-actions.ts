@@ -6,6 +6,7 @@ import {
   leaveConversation,
   unarchiveConversation,
 } from "@/api/methods/conversation";
+import { showApiError } from "@/lib/api-error";
 import { CHAT_BASE_PATH } from "@/lib/chat-routes";
 import { executeLeaveGroup } from "@/lib/conversation-actions";
 import { useChatStore } from "@/store/chat";
@@ -83,7 +84,7 @@ export function useConversationActions() {
   const removeConversation = async (
     conversationId: string,
     options: DeleteOptions = {}
-  ) => {
+  ): Promise<boolean> => {
     const {
       onSuccess,
       successMessage = "Conversation deleted successfully",
@@ -98,17 +99,19 @@ export function useConversationActions() {
       }
       onSuccess?.();
       toast.success(successMessage);
+      return true;
     } catch (err) {
       console.error(err);
-      toast.error(errorMessage);
+      showApiError(err, errorMessage);
+      return false;
     }
   };
 
   const leaveGroup = async (
     conversationId: string,
     { onConversationUpdated, onClose }: LeaveOptions
-  ) => {
-    await executeLeaveGroup({
+  ): Promise<boolean> => {
+    return executeLeaveGroup({
       conversationId,
       leaveConversationFn: leaveConversation,
       onConversationUpdated,

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/UserAvatar";
 import { useConversationActions } from "@/hooks/use-conversation-actions";
+import { useConversationConfirm } from "@/hooks/use-conversation-confirm";
 import {
   formatLastSeen,
   getConversationTitle,
@@ -36,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
 import { usePresenceStore } from "@/store/presence";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
+import { ConversationConfirmDialog } from "./conversation-confirm-dialog";
 
 type ChatHeaderProps = {
   conversation: PopulatedConversation;
@@ -77,9 +79,13 @@ export function ChatHeader({
   const isMuted = useChatStore((s) =>
     s.mutedConversationIds.includes(conversationId)
   );
-  const onConversationUpdated = useChatStore((s) => s.onConversationUpdated);
-  const { markAsRead, toggleMute, toggleArchive, removeConversation, leaveGroup } =
+  const { markAsRead, toggleMute, toggleArchive } =
     useConversationActions();
+  const { requestDelete, requestLeave, confirmDialogProps } =
+    useConversationConfirm({
+      conversation,
+      currentUserId,
+    });
 
   const title = getConversationTitle(conversation, currentUserId);
   const isArchived = Boolean(conversation.archivedBy?.includes(currentUserId));
@@ -105,6 +111,7 @@ export function ChatHeader({
   }
 
   return (
+    <>
     <header className="z-(--z-sticky) flex h-13 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-sidebar/95 px-2.5 backdrop-blur-md md:h-15 md:gap-3 md:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 md:gap-2.5">
         {onBack && (
@@ -261,12 +268,7 @@ export function ChatHeader({
                 {!isOnlyAdmin && (
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={() =>
-                      void leaveGroup(conversationId, {
-                        onConversationUpdated,
-                        onClose: () => {},
-                      })
-                    }
+                    onClick={requestLeave}
                   >
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Leave group</span>
@@ -275,12 +277,7 @@ export function ChatHeader({
                 {isCurrentUserAdmin && (
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={() =>
-                      void removeConversation(conversationId, {
-                        successMessage: "Group deleted successfully",
-                        errorMessage: "Failed to delete group",
-                      })
-                    }
+                    onClick={requestDelete}
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
                     <span>Delete group</span>
@@ -290,7 +287,7 @@ export function ChatHeader({
             ) : (
               <DropdownMenuItem
                 variant="destructive"
-                onClick={() => void removeConversation(conversationId)}
+                onClick={requestDelete}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
                 <span>Delete chat</span>
@@ -300,5 +297,8 @@ export function ChatHeader({
         </DropdownMenu>
       </div>
     </header>
+
+    <ConversationConfirmDialog {...confirmDialogProps} />
+    </>
   );
 }

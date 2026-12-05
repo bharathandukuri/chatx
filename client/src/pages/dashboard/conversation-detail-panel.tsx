@@ -1,7 +1,9 @@
 import type { RefObject } from "react";
+import { useConversationConfirm } from "@/hooks/use-conversation-confirm";
 import { useConversationDetails } from "@/hooks/use-conversation-details";
 import { getAvatarUrl, getUserDisplayName } from "@/lib/chat-utils";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
+import { ConversationConfirmDialog } from "./components/conversation-confirm-dialog";
 import DetailPanelActions from "./components/detail-panel/DetailPanelActions";
 import DetailPanelAvatar from "./components/detail-panel/DetailPanelAvatar";
 import DetailPanelHeader from "./components/detail-panel/DetailPanelHeader";
@@ -50,9 +52,14 @@ export function ConversationDetailPanel({
     handleRemoveAvatar,
     handleSaveDetails,
     handleBlockToggle,
-    handleLeaveGroup,
-    handleDeleteGroup,
   } = useConversationDetails({ conversation, currentUser, onClose });
+
+  const { requestDelete, requestLeave, confirmDialogProps } =
+    useConversationConfirm({
+      conversation,
+      currentUserId: currentUser._id,
+      onSuccess: onClose,
+    });
 
   return (
     <aside
@@ -127,10 +134,12 @@ export function ConversationDetailPanel({
           isOnlyAdmin={!!isOnlyAdmin}
           isCurrentUserAdmin={!!isCurrentUserAdmin}
           onBlockToggle={handleBlockToggle}
-          onLeaveGroup={handleLeaveGroup}
-          onDeleteGroup={handleDeleteGroup}
+          onLeaveGroup={requestLeave}
+          onDeleteGroup={requestDelete}
         />
       </div>
+
+      <ConversationConfirmDialog {...confirmDialogProps} />
     </aside>
   );
 }

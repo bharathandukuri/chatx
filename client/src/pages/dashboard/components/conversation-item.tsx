@@ -9,6 +9,7 @@ import {
   CheckCheck,
   Image as ImageIcon,
   Loader2,
+  LogOut,
   Mic,
   Paperclip,
   Trash2,
@@ -24,6 +25,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useConversationActions } from "@/hooks/use-conversation-actions";
+import { useConversationConfirm } from "@/hooks/use-conversation-confirm";
 import type { AttachmentKind } from "@/lib/attachment-utils";
 import {
   formatConversationTime,
@@ -38,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
 import { usePresenceStore } from "@/store/presence";
 import type { PopulatedConversation } from "@/types/chat";
+import { ConversationConfirmDialog } from "./conversation-confirm-dialog";
 
 export type ConversationItemProps = {
   conversation: PopulatedConversation;
@@ -122,10 +125,19 @@ export function ConversationItem({
     (s) => s.messages[conversation._id]?.messages.at(-1)
   );
 
-  const { markAsRead, toggleMute, toggleArchive, removeConversation } =
+  const { markAsRead, toggleMute, toggleArchive } =
     useConversationActions();
+  const { requestDelete, requestLeave, confirmDialogProps } =
+    useConversationConfirm({
+      conversation,
+      currentUserId,
+    });
 
   const title = getConversationTitle(conversation, currentUserId);
+  const admins = (conversation.admin ?? []).filter(Boolean);
+  const isCurrentUserAdmin = admins.some((a) => a?._id === currentUserId);
+  const isOnlyAdmin =
+    conversation.isGroup && isCurrentUserAdmin && admins.length <= 1;
   const preview = getConversationPreviewMeta(
     conversation,
     currentUserId,
@@ -150,13 +162,19 @@ export function ConversationItem({
     await toggleArchive(conversation._id, isArchived);
   };
 
-  const handleDelete = async (e: React.MouseEvent) => {
+  const handleLeave = (e: React.MouseEvent) => {
     e.stopPropagation();
-    await removeConversation(conversation._id);
+    requestLeave();
+  };
+
+  const handleDelete = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    requestDelete();
   };
 
   return (
-    <ContextMenu>
+    <>
+      <ContextMenu>
       <ContextMenuTrigger asChild>
         <button
           type="button"
@@ -315,11 +333,31 @@ export function ConversationItem({
           )}
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem variant="destructive" onClick={handleDelete}>
-          <Trash2 className="mr-2 h-4 w-4" />
-          <span>Delete chat</span>
-        </ContextMenuItem>
+        {conversation.isGroup ? (
+          <>
+            {!isOnlyAdmin && (
+              <ContextMenuItem variant="destructive" onClick={handleLeave}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Leave group</span>
+              </ContextMenuItem>
+            )}
+            {isCurrentUserAdmin && (
+              <ContextMenuItem variant="destructive" onClick={handleDelete}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                <span>Delete group</span>
+              </ContextMenuItem>
+            )}
+          </>
+        ) : (
+          <ContextMenuItem variant="destructive" onClick={handleDelete}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            <span>Delete chat</span>
+          </ContextMenuItem>
+        )}
       </ContextMenuContent>
-    </ContextMenu>
+      </ContextMenu>
+
+      <ConversationConfirmDialog {...confirmDialogProps} />
+    </>
   );
 }
