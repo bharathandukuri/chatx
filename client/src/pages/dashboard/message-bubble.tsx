@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Ban,
   Copy,
@@ -49,12 +49,7 @@ import {
   parseMessageTextSegments,
   type MessageGroupPosition,
 } from "@/lib/message-stream-utils";
-import {
-  getEmojiDataVersion,
-  subscribeEmojiDataReady,
-} from "@/lib/emoji-lookup";
 import { isMessageReadBy } from "@/lib/message-utils";
-import { summarizeMessageReactions } from "@/lib/reaction-utils";
 import { cn } from "@/lib/utils";
 import { MessageContextMenuContent } from "@/pages/dashboard/components/message-context-menu";
 import { MessageReplyCard } from "@/pages/dashboard/components/message-reply-card";
@@ -209,21 +204,11 @@ function MessageBubbleComponent({
     [message.text]
   );
 
-  const emojiDataVersion = useSyncExternalStore(
-    subscribeEmojiDataReady,
-    getEmojiDataVersion,
-    getEmojiDataVersion
+  const hasVisibleReactions = Boolean(
+    !message.isDeleted &&
+      !message.isSystem &&
+      message.reactions?.some((r) => Boolean(r?.emoji))
   );
-
-  const reactionSummary = useMemo(
-    () => {
-      void emojiDataVersion;
-      return summarizeMessageReactions(message.reactions, resolvedUserId);
-    },
-    [message.reactions, resolvedUserId, emojiDataVersion]
-  );
-  const hasVisibleReactions =
-    reactionSummary.totalCount > 0 && !message.isDeleted && !message.isSystem;
 
   const { toggleReaction, removeMessage } = useMessageActions();
 
@@ -868,7 +853,8 @@ function MessageBubbleComponent({
 
               {!message.isDeleted && !message.isSystem && (
                 <ReactionChip
-                  summary={reactionSummary}
+                  reactions={message.reactions}
+                  currentUserId={resolvedUserId}
                   isOwn={isOwn}
                   onToggleOwnReaction={handleReact}
                 />

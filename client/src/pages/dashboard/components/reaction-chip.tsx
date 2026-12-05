@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
@@ -19,14 +19,29 @@ import { useModalFocusTrap } from "@/hooks/use-focus-trap";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DELETED_USER_NAME } from "@/lib/chat-utils";
 import {
+  getEmojiDataVersion,
+  subscribeEmojiDataReady,
+} from "@/lib/emoji-lookup";
+import {
   getEmojiAccessibleLabel,
+  summarizeMessageReactions,
   type ReactionChipSummary,
 } from "@/lib/reaction-utils";
 import { cn } from "@/lib/utils";
+import type { MessageReaction } from "@/types/chat";
 
 type ReactionChipProps = {
-  summary: ReactionChipSummary;
+  reactions?: MessageReaction[];
+  currentUserId?: string;
   isOwn: boolean;
+  onToggleOwnReaction: (emoji: string) => void;
+};
+
+type ReactionChipContentProps = {
+  reactions: MessageReaction[];
+  currentUserId?: string;
+  isOwn: boolean;
+  isExiting: boolean;
   onToggleOwnReaction: (emoji: string) => void;
 };
 
@@ -177,49 +192,34 @@ function ReactionDetailsBody({
   );
 }
 
-/**
- * Messenger-style single reaction pill overlapping the bubble bottom edge,
- * opening a focus-trapped Popover on desktop and Bottom Sheet on mobile to
- * inspect voters by emoji tab or remove your own reaction.
- */
-export function ReactionChip({
-  summary,
+function ReactionChipContent({
+  reactions,
+  currentUserId,
   isOwn,
+  isExiting,
   onToggleOwnReaction,
-}: ReactionChipProps) {
+}: ReactionChipContentProps) {
   const isMobile = useIsMobile();
+  const emojiDataVersion = useSyncExternalStore(
+    subscribeEmojiDataReady,
+    getEmojiDataVersion,
+    getEmojiDataVersion
+  );
+  const summary = useMemo(() => {
+    void emojiDataVersion;
+    return summarizeMessageReactions(reactions, currentUserId);
+  }, [reactions, currentUserId, emojiDataVersion]);
+
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [activeTabId, setActiveTabId] = useState("all");
-  const [lastActiveSummary, setLastActiveSummary] =
-    useState<ReactionChipSummary>(summary);
-  const [exitingSummary, setExitingSummary] =
-    useState<ReactionChipSummary | null>(null);
   const chipButtonRef = useRef<HTMLButtonElement | null>(null);
   const detailsContainerRef = useRef<HTMLDivElement | null>(null);
 
-  if (summary !== lastActiveSummary) {
-    const prev = lastActiveSummary;
-    setLastActiveSummary(summary);
-    if (prev.totalCount > 0 && summary.totalCount === 0) {
-      setDetailsOpen(false);
-      const reducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      setExitingSummary(reducedMotion ? null : prev);
-    } else if (summary.totalCount > 0 && exitingSummary) {
-      setExitingSummary(null);
-    }
+  if (isExiting && detailsOpen) {
+    setDetailsOpen(false);
   }
 
-  useEffect(() => {
-    if (!exitingSummary) return;
-    const timer = setTimeout(() => {
-      setExitingSummary(null);
-    }, 130);
-    return () => clearTimeout(timer);
-  }, [exitingSummary]);
-
-  const effectiveOpen = detailsOpen && summary.totalCount > 0;
+  const effectiveOpen = detailsOpen && !isExiting && summary.totalCount > 0;
 
   useModalFocusTrap({
     active: effectiveOpen,
@@ -228,18 +228,15 @@ export function ReactionChip({
     onClose: () => setDetailsOpen(false),
   });
 
-  const displaySummary = summary.totalCount > 0 ? summary : exitingSummary;
-  const isExiting = summary.totalCount === 0 && Boolean(exitingSummary);
+  if (summary.totalCount === 0) return null;
 
-  if (!displaySummary) return null;
-
-  const hasOwnReacted = Boolean(displaySummary.ownEmoji);
+  const hasOwnReacted = Boolean(summary.ownEmoji);
 
   const chipButton = (
     <button
       ref={chipButtonRef}
       type="button"
-      aria-label={displaySummary.ariaLabel}
+      aria-label={summary.ariaLabel}
       aria-expanded={effectiveOpen}
       onClick={() => {
         if (!isExiting) {
@@ -255,7 +252,7 @@ export function ReactionChip({
         isExiting && "reaction-chip-pop-out pointer-events-none"
       )}
     >
-      {displaySummary.topEmojis.map((emoji) => (
+      {summary.topEmojis.map((emoji) => (
         <span
           key={emoji}
           aria-hidden="true"
@@ -264,12 +261,12 @@ export function ReactionChip({
           {emoji}
         </span>
       ))}
-      {displaySummary.showCount && (
+      {summary.showCount && (
         <span
           aria-hidden="true"
           className="pl-0.5 text-[11px] leading-none font-semibold tabular-nums"
         >
-          {displaySummary.totalCount}
+          {summary.totalCount}
         </span>
       )}
     </button>
@@ -306,7 +303,7 @@ export function ReactionChip({
             className="w-[min(21rem,calc(100vw-24px))] rounded-2xl p-0 shadow-lg"
           >
             <ReactionDetailsBody
-              summary={displaySummary}
+              summary={summary}
               activeTabId={activeTabId}
               onSelectTab={setActiveTabId}
               onRemoveOwnReaction={(emoji) => {
@@ -350,7 +347,7 @@ export function ReactionChip({
                   </SheetDescription>
                 </SheetHeader>
                 <ReactionDetailsBody
-                  summary={displaySummary}
+                  summary={summary}
                   activeTabId={activeTabId}
                   onSelectTab={setActiveTabId}
                   onRemoveOwnReaction={(emoji) => {
@@ -365,5 +362,64 @@ export function ReactionChip({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Messenger-style single reaction pill overlapping the bubble bottom edge,
+ * subscribing to emoji metadata updates strictly when a reaction chip renders.
+ */
+export function ReactionChip({
+  reactions,
+  currentUserId,
+  isOwn,
+  onToggleOwnReaction,
+}: ReactionChipProps) {
+  const hasActiveReactions = Boolean(
+    reactions && reactions.some((r) => Boolean(r?.emoji))
+  );
+  const [prevHadReactions, setPrevHadReactions] = useState(hasActiveReactions);
+  const [lastActiveReactions, setLastActiveReactions] = useState<
+    MessageReaction[] | null
+  >(hasActiveReactions ? reactions! : null);
+  const [exitingReactions, setExitingReactions] = useState<
+    MessageReaction[] | null
+  >(null);
+
+  if (hasActiveReactions && reactions !== lastActiveReactions) {
+    setLastActiveReactions(reactions!);
+  }
+  if (hasActiveReactions !== prevHadReactions) {
+    setPrevHadReactions(hasActiveReactions);
+    if (prevHadReactions && !hasActiveReactions) {
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      setExitingReactions(reducedMotion ? null : lastActiveReactions);
+    } else if (hasActiveReactions && exitingReactions) {
+      setExitingReactions(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!exitingReactions) return;
+    const timer = setTimeout(() => {
+      setExitingReactions(null);
+    }, 130);
+    return () => clearTimeout(timer);
+  }, [exitingReactions]);
+
+  if (!hasActiveReactions && !exitingReactions) {
+    return null;
+  }
+
+  return (
+    <ReactionChipContent
+      reactions={hasActiveReactions ? reactions! : exitingReactions!}
+      isExiting={!hasActiveReactions && Boolean(exitingReactions)}
+      currentUserId={currentUserId}
+      isOwn={isOwn}
+      onToggleOwnReaction={onToggleOwnReaction}
+    />
   );
 }
