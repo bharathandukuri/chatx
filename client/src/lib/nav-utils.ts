@@ -40,7 +40,10 @@ export function computeInboxUnreadBadge(
   const unit = count === 1 ? "unread chat" : "unread chats";
   const ariaLabel =
     count > 0 ? `${count} ${unit}${mutedOnly ? " (muted)" : ""}` : "";
-  const navAriaLabel = count > 0 ? `Chats (${count} ${unit})` : "Chats";
+  const navAriaLabel =
+    count > 0
+      ? `Chats (${count} ${unit}${mutedOnly ? ", muted" : ""})`
+      : "Chats";
 
   return {
     count,

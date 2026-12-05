@@ -1,37 +1,21 @@
-import { LogOut, MessageSquare, Settings, User, Users } from "lucide-react";
+import { useMemo } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { MessageSquare, MessagesSquare, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/UserAvatar";
+import { computeInboxUnreadBadge } from "@/lib/nav-utils";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
-import type {
-  ConversationFilter,
-  PopulatedConversation,
-  PublicUser,
-} from "@/types/chat";
-
-export type AppNavAction =
-  | "chats"
-  | "groups"
-  | "new-dm"
-  | "new-group"
-  | "settings";
+import type { PublicUser } from "@/types/chat";
+import { AccountMenu } from "./components/account-menu";
 
 type AppNavProps = {
-  filter: ConversationFilter;
-  setFilter: (filter: ConversationFilter) => void;
+  onChatsClick?: () => void;
   className?: string;
   variant?: "sidebar" | "bottom";
   currentUser: PublicUser | null;
@@ -40,26 +24,15 @@ type AppNavProps = {
   inert?: boolean;
 };
 
-function sumUnread(
-  conversations: PopulatedConversation[],
-  currentUserId: string,
-  mutedIds: string[],
-  isGroup: boolean,
-  unmutedOnly: boolean
-): number {
-  let total = 0;
-  for (const conv of conversations) {
-    if (Boolean(conv.isGroup) !== isGroup) continue;
-    if (conv.archivedBy?.includes(currentUserId)) continue;
-    if (unmutedOnly && mutedIds.includes(conv._id)) continue;
-    total += conv.unreadCount ?? 0;
-  }
-  return total;
-}
+const ACTIVE_RAIL_INDICATOR_CLASS =
+  "before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary";
 
+/**
+ * Primary navigation surface: slim icon-only rail on tablet/desktop (`md+`)
+ * and bottom bar (`Chats`, `Settings`, `Account`) on mobile.
+ */
 export function AppNav({
-  filter,
-  setFilter,
+  onChatsClick,
   className,
   variant = "sidebar",
   currentUser,
@@ -67,227 +40,228 @@ export function AppNav({
   onLogout,
   inert = false,
 }: AppNavProps) {
+  const { pathname } = useLocation();
   const currentUserId = currentUser?._id ?? "";
 
-  const dmUnmutedUnread = useChatStore((s) =>
-    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, false, true)
-  );
-  const dmTotalUnread = useChatStore((s) =>
-    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, false, false)
-  );
-  const groupUnmutedUnread = useChatStore((s) =>
-    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, true, true)
-  );
-  const groupTotalUnread = useChatStore((s) =>
-    sumUnread(s.conversations, currentUserId, s.mutedConversationIds, true, false)
+  const conversations = useChatStore((state) => state.conversations);
+  const mutedConversationIds = useChatStore(
+    (state) => state.mutedConversationIds
   );
 
-  const navItems: {
-    id: AppNavAction;
-    label: string;
-    icon: typeof MessageSquare;
-    isActive: boolean;
-    badgeCount: number;
-    mutedOnly: boolean;
-    onClick: () => void;
-  }[] = [
-    {
-      id: "chats",
-      label: "Chats",
-      icon: MessageSquare,
-      isActive: filter !== "groups",
-      badgeCount: dmUnmutedUnread > 0 ? dmUnmutedUnread : dmTotalUnread,
-      mutedOnly: dmUnmutedUnread === 0 && dmTotalUnread > 0,
-      onClick: () => {
-        setFilter("all");
-      },
-    },
-    {
-      id: "groups",
-      label: "Groups",
-      icon: Users,
-      isActive: filter === "groups",
-      badgeCount: groupUnmutedUnread > 0 ? groupUnmutedUnread : groupTotalUnread,
-      mutedOnly: groupUnmutedUnread === 0 && groupTotalUnread > 0,
-      onClick: () => {
-        setFilter("groups");
-      },
-    },
-  ];
+  const badge = useMemo(
+    () =>
+      computeInboxUnreadBadge(
+        conversations,
+        currentUserId,
+        mutedConversationIds
+      ),
+    [conversations, currentUserId, mutedConversationIds]
+  );
+
+  const isSettingsActive = pathname.startsWith("/settings");
+  const isChatsActive = !isSettingsActive;
 
   if (variant === "bottom") {
     return (
       <nav
-        aria-label="Primary navigation"
+        aria-label="Main navigation"
         inert={inert}
         aria-hidden={inert || undefined}
         className={cn(
-          "z-(--z-nav) flex h-16 shrink-0 items-center justify-around gap-1 border-t border-border bg-sidebar/95 px-2 backdrop-blur-md md:hidden",
+          "z-(--z-nav) flex min-h-16 shrink-0 items-center justify-around gap-1 border-t border-border bg-sidebar/95 px-2 py-1 backdrop-blur-md md:hidden",
           className
         )}
-        style={{ paddingBottom: "max(0px, env(safe-area-inset-bottom))" }}
+        style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}
       >
-        {navItems.map(
-          ({ id, label, icon: Icon, onClick, isActive, badgeCount, mutedOnly }) => {
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={onClick}
-                aria-current={isActive ? "page" : undefined}
-                aria-label={
-                  badgeCount > 0 ? `${label} (${badgeCount} unread)` : label
-                }
+        <button
+          type="button"
+          onClick={onChatsClick}
+          aria-current={isChatsActive ? "page" : undefined}
+          aria-label={badge.navAriaLabel}
+          className={cn(
+            "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+            isChatsActive
+              ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border"
+              : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+          )}
+        >
+          <div className="relative">
+            <MessagesSquare className="h-5 w-5" aria-hidden="true" />
+            {badge.count > 0 && (
+              <span
+                aria-hidden="true"
                 className={cn(
-                  "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-                  isActive
-                    ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border"
-                    : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                  "absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold tabular-nums ring-2 ring-sidebar",
+                  badge.mutedOnly
+                    ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
+                    : "bg-unread-badge text-unread-badge-foreground"
                 )}
               >
-                <div className="relative">
-                  <Icon className="h-5 w-5" />
-                  {badgeCount > 0 && (
-                    <span
-                      className={cn(
-                        "absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums ring-2 ring-sidebar",
-                        mutedOnly
-                          ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
-                          : "bg-unread-badge text-unread-badge-foreground"
-                      )}
-                    >
-                      {badgeCount > 99 ? "99+" : badgeCount}
-                    </span>
-                  )}
-                </div>
-                <span className="truncate text-[11px] font-medium">{label}</span>
-              </button>
-            );
-          }
-        )}
+                {badge.displayText}
+              </span>
+            )}
+          </div>
+          <span className="truncate text-[11px] font-medium">Chats</span>
+        </button>
 
         <button
           type="button"
           onClick={onSettingsClick}
-          className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          aria-current={isSettingsActive ? "page" : undefined}
+          className={cn(
+            "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+            isSettingsActive
+              ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border"
+              : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+          )}
         >
-          <Settings className="h-5 w-5" />
+          <Settings className="h-5 w-5" aria-hidden="true" />
           <span className="truncate text-[11px] font-medium">Settings</span>
         </button>
+
+        <AccountMenu
+          variant="mobile"
+          currentUser={currentUser}
+          onLogout={onLogout}
+          trigger={
+            <button
+              type="button"
+              aria-label="Account menu"
+              className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            >
+              <UserAvatar
+                user={currentUser}
+                size="sm"
+                isOnline
+                className="ring-1 ring-border"
+              />
+              <span className="truncate text-[11px] font-medium">Account</span>
+            </button>
+          }
+        />
       </nav>
     );
   }
 
   return (
     <nav
-      aria-label="Primary navigation"
+      aria-label="Main navigation"
       inert={inert}
       aria-hidden={inert || undefined}
       className={cn(
-        "z-(--z-nav) hidden shrink-0 flex-col border-r border-border bg-sidebar py-4 md:flex md:w-[68px] lg:w-18",
+        "z-(--z-nav) hidden shrink-0 flex-col border-r border-border bg-sidebar py-4 md:flex md:w-[68px] lg:w-[72px]",
         className
       )}
     >
-      <div className="flex flex-col items-center gap-2">
-        <div
-          aria-hidden="true"
-          className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20 ring-1 ring-primary/20"
-        >
-          <MessageSquare className="h-5 w-5" />
-        </div>
-
-        {navItems.map(
-          ({ id, label, icon: Icon, onClick, isActive, badgeCount, mutedOnly }) => {
-            return (
-              <Tooltip key={id}>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-current={isActive ? "page" : undefined}
-                    aria-label={
-                      badgeCount > 0 ? `${label} (${badgeCount} unread)` : label
-                    }
-                    className={cn(
-                      "h-11 w-11 rounded-xl transition-colors motion-reduce:transition-none",
-                      isActive
-                        ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border hover:bg-row-selected"
-                        : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
-                    )}
-                    onClick={onClick}
-                  >
-                    <div className="relative">
-                      <Icon className="h-5 w-5" />
-                      {badgeCount > 0 && (
-                        <span
-                          className={cn(
-                            "absolute -top-2 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums ring-2 ring-sidebar",
-                            mutedOnly
-                              ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
-                              : "bg-unread-badge text-unread-badge-foreground"
-                          )}
-                        >
-                          {badgeCount > 99 ? "99+" : badgeCount}
-                        </span>
-                      )}
-                    </div>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="right">{label}</TooltipContent>
-              </Tooltip>
-            );
-          }
-        )}
-      </div>
-
-      <div className="mt-auto flex flex-col items-center gap-2.5">
+      <div className="flex w-full flex-col items-center gap-2">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Settings"
-              className="h-11 w-11 rounded-xl text-muted-foreground hover:bg-row-hover hover:text-foreground"
-              onClick={onSettingsClick}
+            <Link
+              to="/chat"
+              onClick={onChatsClick}
+              aria-label="ChatX home"
+              className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20 ring-1 ring-primary/20 transition-colors outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none"
             >
-              <Settings className="h-5 w-5" />
-            </Button>
+              <MessageSquare className="h-5 w-5" aria-hidden="true" />
+            </Link>
           </TooltipTrigger>
-          <TooltipContent side="right">Settings</TooltipContent>
+          <TooltipContent side="right">ChatX</TooltipContent>
         </Tooltip>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <div
+          className={cn(
+            "relative flex w-full justify-center",
+            isChatsActive && ACTIVE_RAIL_INDICATOR_CLASS
+          )}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-current={isChatsActive ? "page" : undefined}
+                aria-label={badge.navAriaLabel}
+                className={cn(
+                  "h-11 w-11 rounded-xl transition-colors motion-reduce:transition-none",
+                  isChatsActive
+                    ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border hover:bg-row-selected"
+                    : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                )}
+                onClick={onChatsClick}
+              >
+                <div className="relative">
+                  <MessagesSquare className="h-5 w-5" aria-hidden="true" />
+                  {badge.count > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -top-2 -right-2.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] leading-none font-bold tabular-nums ring-2 ring-sidebar",
+                        badge.mutedOnly
+                          ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
+                          : "bg-unread-badge text-unread-badge-foreground"
+                      )}
+                    >
+                      {badge.displayText}
+                    </span>
+                  )}
+                </div>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Chats</TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+
+      <div className="mt-auto flex w-full flex-col items-center gap-2.5">
+        <div
+          className={cn(
+            "relative flex w-full justify-center",
+            isSettingsActive && ACTIVE_RAIL_INDICATOR_CLASS
+          )}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Settings"
+                aria-current={isSettingsActive ? "page" : undefined}
+                className={cn(
+                  "h-11 w-11 rounded-xl transition-colors motion-reduce:transition-none",
+                  isSettingsActive
+                    ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border hover:bg-row-selected"
+                    : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                )}
+                onClick={onSettingsClick}
+              >
+                <Settings className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Settings</TooltipContent>
+          </Tooltip>
+        </div>
+
+        <AccountMenu
+          variant="desktop"
+          currentUser={currentUser}
+          onLogout={onLogout}
+          trigger={
             <button
               type="button"
-              aria-label="Open account menu"
-              className="rounded-full transition-transform outline-none hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none"
+              aria-label="Account menu"
+              className="flex h-11 w-11 items-center justify-center rounded-full transition-colors outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none"
             >
               <UserAvatar
                 user={currentUser}
                 size="lg"
+                isOnline
                 className="ring-1 ring-border"
-                fallback={!currentUser?.name ? <User className="h-4 w-4" /> : undefined}
               />
             </button>
-          </DropdownMenuTrigger>
-
-          <DropdownMenuContent align="end" side="right" className="w-56">
-            <DropdownMenuLabel className="flex flex-col">
-              <span className="font-medium">{currentUser?.name ?? "User"}</span>
-              <span className="text-xs text-muted-foreground">
-                @{currentUser?.username}
-              </span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onLogout} variant="destructive">
-              <LogOut className="mr-2 size-4" />
-              Logout
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          }
+        />
       </div>
     </nav>
   );

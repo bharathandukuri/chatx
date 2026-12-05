@@ -52,6 +52,7 @@ test("computeInboxUnreadBadge handles total, muted-only dimming, singular/plural
   assert.equal(mutedOnly.count, 1);
   assert.equal(mutedOnly.mutedOnly, true);
   assert.equal(mutedOnly.ariaLabel, "1 unread chat (muted)");
+  assert.equal(mutedOnly.navAriaLabel, "Chats (1 unread chat, muted)");
 
   const capped = computeInboxUnreadBadge(
     [makeConv("dm-many", { unreadCount: 140 })],

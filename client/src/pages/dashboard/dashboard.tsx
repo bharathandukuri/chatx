@@ -114,6 +114,10 @@ export default function DashboardPage() {
     };
   }, []);
 
+  function handleChatsClick() {
+    setFilter("all");
+  }
+
   function handleSettingsClick() {
     navigate("/settings");
   }
@@ -127,8 +131,7 @@ export default function DashboardPage() {
     <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
       <AppNav
         variant="sidebar"
-        filter={filter}
-        setFilter={setFilter}
+        onChatsClick={handleChatsClick}
         currentUser={currentUser}
         onSettingsClick={handleSettingsClick}
         onLogout={handleLogout}
@@ -177,8 +180,7 @@ export default function DashboardPage() {
       {!showChatOnMobile && (
         <AppNav
           variant="bottom"
-          filter={filter}
-          setFilter={setFilter}
+          onChatsClick={handleChatsClick}
           onSettingsClick={handleSettingsClick}
           currentUser={currentUser}
           onLogout={handleLogout}
