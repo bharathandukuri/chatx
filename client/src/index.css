@@ -445,6 +445,14 @@
     animation: chatx-hero-float 3.2s ease-in-out infinite;
   }
 
+  @media (min-width: 768px) {
+    .group\/msg:hover .msg-hover-actions,
+    .group\/msg:focus-within .msg-hover-actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
   .conv-sidebar-width {
     width: 100%;
   }

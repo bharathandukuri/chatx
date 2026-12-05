@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Ban,
   Copy,
@@ -136,12 +136,33 @@ function MessageBubbleComponent({
 
   const [reactPopoverOpen, setReactPopoverOpen] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [seenByOpen, setSeenByOpen] = useState(false);
 
+  const msgRowRef = useRef<HTMLDivElement | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const touchOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clickGuardCleanupRef = useRef<(() => void) | null>(null);
+  const pointerOriginRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+  } | null>(null);
   const suppressNextClickRef = useRef(false);
+  const touchLongPressActiveRef = useRef(false);
+  const isLongPressDisabled = Boolean(message.isDeleted || status === "sending");
+  const longPressStateRef = useRef({
+    disabled: isLongPressDisabled,
+    mobileSheetOpen,
+  });
+
+  useEffect(() => {
+    longPressStateRef.current = {
+      disabled: isLongPressDisabled,
+      mobileSheetOpen,
+    };
+  }, [isLongPressDisabled, mobileSheetOpen]);
 
   const isSeen =
     isDm &&
@@ -232,28 +253,134 @@ function MessageBubbleComponent({
     }
   };
 
-  const clearLongPress = () => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
+  useEffect(() => {
+    const el = msgRowRef.current;
+    if (!el) return;
+
+    const clearLongPress = () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+      pointerOriginRef.current = null;
+    };
+
+    const clearClickGuard = () => {
+      clickGuardCleanupRef.current?.();
+      clickGuardCleanupRef.current = null;
+    };
+
+    const armPostLongPressClickGuard = () => {
+      clearClickGuard();
+      const cleanup = () => {
+        document.removeEventListener("click", handleDocClick, true);
+        document.removeEventListener("pointerdown", handleDocPointerDown, true);
+        if (clickGuardCleanupRef.current === cleanup) {
+          clickGuardCleanupRef.current = null;
+        }
+      };
+      const handleDocClick = (clickEvent: MouseEvent) => {
+        clickEvent.preventDefault();
+        clickEvent.stopPropagation();
+        cleanup();
+      };
+      const handleDocPointerDown = () => {
+        // Real next tap cancels the guard immediately so Sheet actions work cleanly
+        cleanup();
+      };
+      document.addEventListener("click", handleDocClick, true);
+      document.addEventListener("pointerdown", handleDocPointerDown, true);
+      clickGuardCleanupRef.current = cleanup;
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" && event.pointerType !== "pen") {
+        touchLongPressActiveRef.current = false;
+        return;
+      }
+      suppressNextClickRef.current = false;
+      clearClickGuard();
+      touchLongPressActiveRef.current = true;
+      if (pointerEndTimerRef.current) {
+        clearTimeout(pointerEndTimerRef.current);
+        pointerEndTimerRef.current = null;
+      }
+      if (longPressStateRef.current.disabled || !event.isPrimary) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, audio, video, [data-no-longpress]")) return;
+
+      clearLongPress();
+      pointerOriginRef.current = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+      longPressTimerRef.current = setTimeout(() => {
+        longPressTimerRef.current = null;
+        suppressNextClickRef.current = true;
+        armPostLongPressClickGuard();
+        setContextMenuOpen(false);
+        setMobileSheetOpen(true);
+      }, 450);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      const origin = pointerOriginRef.current;
+      if (!origin || origin.pointerId !== event.pointerId) return;
+      const dx = Math.abs(event.clientX - origin.x);
+      const dy = Math.abs(event.clientY - origin.y);
+      if (dx > 10 || dy > 10) {
+        clearLongPress();
+      }
+    };
+
+    const onPointerEnd = () => {
+      clearLongPress();
+      if (clickGuardCleanupRef.current) {
+        const disarmTimer = setTimeout(() => {
+          clearClickGuard();
+        }, 350);
+        const prevCleanup = clickGuardCleanupRef.current;
+        clickGuardCleanupRef.current = () => {
+          clearTimeout(disarmTimer);
+          prevCleanup();
+        };
+      }
+      if (pointerEndTimerRef.current) {
+        clearTimeout(pointerEndTimerRef.current);
+      }
+      pointerEndTimerRef.current = setTimeout(() => {
+        pointerEndTimerRef.current = null;
+        if (!longPressStateRef.current.mobileSheetOpen) {
+          touchLongPressActiveRef.current = false;
+        }
+      }, 300);
+    };
+
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerup", onPointerEnd);
+    el.addEventListener("pointercancel", onPointerEnd);
+
+    return () => {
+      clearLongPress();
+      clearClickGuard();
+      if (pointerEndTimerRef.current) {
+        clearTimeout(pointerEndTimerRef.current);
+        pointerEndTimerRef.current = null;
+      }
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerEnd);
+      el.removeEventListener("pointercancel", onPointerEnd);
+    };
+  }, []);
+
+  const handleContextMenuOpenChange = (open: boolean) => {
+    if (open && (touchLongPressActiveRef.current || mobileSheetOpen)) {
+      return;
     }
-    touchOriginRef.current = null;
-  };
-
-  const handleTouchStart = (event: React.TouchEvent) => {
-    suppressNextClickRef.current = false;
-    if (message.isDeleted || status === "sending") return;
-    if (event.touches.length !== 1) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("input, audio, video, [data-no-longpress]")) return;
-
-    const touch = event.touches[0];
-    touchOriginRef.current = { x: touch.clientX, y: touch.clientY };
-    longPressTimerRef.current = setTimeout(() => {
-      longPressTimerRef.current = null;
-      suppressNextClickRef.current = true;
-      setMobileSheetOpen(true);
-    }, 450);
+    setContextMenuOpen(open);
   };
 
   const handleClickCapture = (event: React.MouseEvent) => {
@@ -261,15 +388,6 @@ function MessageBubbleComponent({
       event.preventDefault();
       event.stopPropagation();
       suppressNextClickRef.current = false;
-    }
-  };
-
-  const handleTouchMove = (event: React.TouchEvent) => {
-    if (!touchOriginRef.current || !event.touches[0]) return;
-    const dx = Math.abs(event.touches[0].clientX - touchOriginRef.current.x);
-    const dy = Math.abs(event.touches[0].clientY - touchOriginRef.current.y);
-    if (dx > 10 || dy > 10) {
-      clearLongPress();
     }
   };
 
@@ -284,6 +402,8 @@ function MessageBubbleComponent({
       return kind === "image" || kind === "video";
     });
 
+  const useOverlayTimestamp = hasVisualOnlyMedia && status !== "error";
+
   const senderHue = getSenderColorVar(sender?._id, senderName);
   const canEdit = Boolean(isOwn && !message.isDeleted && status === "sent" && message.text && onEdit);
   const canDelete = Boolean(isOwn && !message.isDeleted && (status === "sent" || status === "error"));
@@ -293,16 +413,13 @@ function MessageBubbleComponent({
 
   return (
     <>
-      <ContextMenu>
+      <ContextMenu open={contextMenuOpen} onOpenChange={handleContextMenuOpenChange}>
         <ContextMenuTrigger asChild>
           <div
+            ref={msgRowRef}
             id={`msg-${message._id}`}
             data-message-id={message._id}
             onClickCapture={handleClickCapture}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={clearLongPress}
-            onTouchCancel={clearLongPress}
             className={cn(
               "group/msg relative flex scroll-mt-20 items-end gap-2",
               isOwn ? "flex-row-reverse" : "flex-row"
@@ -428,7 +545,7 @@ function MessageBubbleComponent({
                         </div>
                       )}
 
-                      {hasVisualOnlyMedia ? (
+                      {useOverlayTimestamp ? (
                         <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-10">
                           <MessageStatusBar
                             message={message}
@@ -455,12 +572,6 @@ function MessageBubbleComponent({
                             onCancelUpload={
                               status === "sending" ? handleCancelUpload : undefined
                             }
-                            onRetryFailed={
-                              status === "error" ? handleRetryFailed : undefined
-                            }
-                            onDeleteFailed={
-                              status === "error" ? handleDelete : undefined
-                            }
                           />
                         </div>
                       )}
@@ -471,6 +582,7 @@ function MessageBubbleComponent({
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
+                              aria-label="Retry send"
                               onClick={handleRetryFailed}
                               className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold underline-offset-2 hover:bg-destructive/10 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             >
@@ -495,7 +607,7 @@ function MessageBubbleComponent({
                 {showDesktopBar && (
                   <div
                     className={cn(
-                      "hidden shrink-0 items-center gap-0.5 rounded-full border border-border bg-card/95 p-0.5 shadow-sm backdrop-blur-xs transition-opacity duration-150 motion-reduce:transition-none md:flex",
+                      "msg-hover-actions hidden shrink-0 items-center gap-0.5 rounded-full border border-border bg-card/95 p-0.5 shadow-sm backdrop-blur-xs transition-opacity duration-150 motion-reduce:transition-none md:flex",
                       reactPopoverOpen || actionsMenuOpen
                         ? "opacity-100"
                         : "pointer-events-none opacity-0 group-focus-within/msg:pointer-events-auto group-focus-within/msg:opacity-100 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100"
@@ -643,7 +755,13 @@ function MessageBubbleComponent({
       </ContextMenu>
 
       {mobileSheetOpen && (
-        <Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
+        <Sheet
+          open={mobileSheetOpen}
+          onOpenChange={(open) => {
+            setMobileSheetOpen(open);
+            if (!open) touchLongPressActiveRef.current = false;
+          }}
+        >
           <SheetContent
             side="bottom"
             aria-label="Message actions"
