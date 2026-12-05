@@ -85,13 +85,13 @@ export function AppNav({
               : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
           )}
         >
-          <div className="relative">
+          <div className="relative flex h-7 w-7 items-center justify-center">
             <MessagesSquare className="h-5 w-5" aria-hidden="true" />
             {badge.count > 0 && (
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold tabular-nums ring-2 ring-sidebar",
+                  "absolute -top-0.5 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold tabular-nums ring-2 ring-sidebar",
                   badge.mutedOnly
                     ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
                     : "bg-unread-badge text-unread-badge-foreground"
@@ -115,7 +115,9 @@ export function AppNav({
               : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
           )}
         >
-          <Settings className="h-5 w-5" aria-hidden="true" />
+          <div className="flex h-7 w-7 items-center justify-center">
+            <Settings className="h-5 w-5" aria-hidden="true" />
+          </div>
           <span className="truncate text-[11px] font-medium">Settings</span>
         </button>
 
@@ -127,14 +129,16 @@ export function AppNav({
             <button
               type="button"
               aria-label="Account menu"
-              className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
-              <UserAvatar
-                user={currentUser}
-                size="sm"
-                isOnline
-                className="ring-1 ring-border"
-              />
+              <div className="flex h-7 w-7 items-center justify-center">
+                <UserAvatar
+                  user={currentUser}
+                  size="sm"
+                  isOnline
+                  className="ring-1 ring-border"
+                />
+              </div>
               <span className="truncate text-[11px] font-medium">Account</span>
             </button>
           }

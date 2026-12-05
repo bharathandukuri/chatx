@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTheme } from "next-themes";
+import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
+import { useTheme } from "@/components/theme-provider";
 import {
   Bell,
   LogOut,
@@ -94,7 +95,74 @@ function AccountIdentityHeader({
   );
 }
 
-function AppearanceSegment({
+function DesktopAppearanceSegment({
+  activeTheme,
+  onSelectTheme,
+}: {
+  activeTheme: ThemeMode;
+  onSelectTheme: (mode: ThemeMode) => void;
+}) {
+  return (
+    <div className="space-y-1.5 px-2.5 py-2">
+      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <SunMoon className="h-3.5 w-3.5" aria-hidden="true" />
+        <span id="account-menu-appearance-label">Appearance</span>
+      </div>
+      <DropdownMenuPrimitive.RadioGroup
+        value={activeTheme}
+        onValueChange={(value) => onSelectTheme(normalizeThemeMode(value))}
+        aria-labelledby="account-menu-appearance-label"
+        className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-muted/60 p-1"
+      >
+        {THEME_SEGMENT_OPTIONS.map(({ id, label }) => {
+          const Icon = THEME_ICONS[id];
+          const selected = activeTheme === id;
+          return (
+            <DropdownMenuPrimitive.RadioItem
+              key={id}
+              value={id}
+              onSelect={(event) => {
+                event.preventDefault();
+                onSelectTheme(id);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+                  return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                const currentIndex = THEME_SEGMENT_OPTIONS.findIndex(
+                  (option) => option.id === id
+                );
+                const delta = event.key === "ArrowRight" ? 1 : -1;
+                const nextIndex =
+                  (currentIndex + delta + THEME_SEGMENT_OPTIONS.length) %
+                  THEME_SEGMENT_OPTIONS.length;
+                onSelectTheme(THEME_SEGMENT_OPTIONS[nextIndex].id);
+                const siblingRadios =
+                  event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
+                    '[role="menuitemradio"]'
+                  );
+                siblingRadios?.[nextIndex]?.focus();
+              }}
+              className={cn(
+                "flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors outline-none select-none data-[highlighted]:ring-2 data-[highlighted]:ring-ring/60 motion-reduce:transition-none",
+                selected
+                  ? "bg-card text-foreground shadow-2xs ring-1 ring-border"
+                  : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+              )}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
+            </DropdownMenuPrimitive.RadioItem>
+          );
+        })}
+      </DropdownMenuPrimitive.RadioGroup>
+    </div>
+  );
+}
+
+function MobileAppearanceSegment({
   activeTheme,
   onSelectTheme,
 }: {
@@ -233,7 +301,7 @@ export function AccountMenu({
           </nav>
 
           <div className="mt-2 border-t border-border pt-2">
-            <AppearanceSegment
+            <MobileAppearanceSegment
               activeTheme={activeTheme}
               onSelectTheme={setTheme}
             />
@@ -294,7 +362,10 @@ export function AccountMenu({
 
         <DropdownMenuSeparator className="my-1.5" />
 
-        <AppearanceSegment activeTheme={activeTheme} onSelectTheme={setTheme} />
+        <DesktopAppearanceSegment
+          activeTheme={activeTheme}
+          onSelectTheme={setTheme}
+        />
 
         <DropdownMenuSeparator className="my-1.5" />
 
