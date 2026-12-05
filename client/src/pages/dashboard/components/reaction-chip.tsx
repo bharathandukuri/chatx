@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -7,6 +9,7 @@ import {
 } from "@/components/ui/popover";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -317,13 +320,26 @@ export function ReactionChip({
               <SheetContent
                 ref={detailsContainerRef}
                 side="bottom"
+                showCloseButton={false}
                 aria-label="Message reactions"
                 className="rounded-t-3xl border-t border-border bg-popover p-0 pb-[max(1rem,env(safe-area-inset-bottom))]"
               >
-                <SheetHeader className="border-b border-border px-4 pt-3 pb-2 text-left">
+                <SheetHeader className="flex-row items-center justify-between border-b border-border px-4 py-2 text-left">
                   <SheetTitle className="text-sm font-semibold">
                     Reactions
                   </SheetTitle>
+                  <SheetClose asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Close"
+                      className="h-11 w-11 rounded-full bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                      <span className="sr-only">Close</span>
+                    </Button>
+                  </SheetClose>
                   <SheetDescription className="sr-only">
                     People who reacted to this message.
                   </SheetDescription>

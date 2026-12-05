@@ -9,6 +9,7 @@ import {
   RotateCcw,
   SmilePlus,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -31,6 +32,7 @@ import {
 } from "@/components/ui/popover";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -341,6 +343,11 @@ function MessageBubbleComponent({
         const dist = Math.hypot(event.clientX - prev.x, event.clientY - prev.y);
         if (dt <= 280 && dist <= 24) {
           clearLongPress();
+          pointerOriginRef.current = {
+            pointerId: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+          };
           touchTapStartRef.current = null;
           pendingDoubleTapRef.current = { pointerId: event.pointerId };
           return;
@@ -878,13 +885,26 @@ function MessageBubbleComponent({
         >
           <SheetContent
             side="bottom"
+            showCloseButton={false}
             aria-label="Message actions"
-            className="rounded-t-3xl border-t border-border bg-popover px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            className="rounded-t-3xl border-t border-border bg-popover px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
-            <SheetHeader className="p-0 pb-2 text-left">
+            <SheetHeader className="flex-row items-center justify-between p-0 pb-1.5 text-left">
               <SheetTitle className="text-sm font-semibold">
                 Message options
               </SheetTitle>
+              <SheetClose asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Close"
+                  className="h-11 w-11 rounded-full bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only">Close</span>
+                </Button>
+              </SheetClose>
               <SheetDescription className="sr-only">
                 React, reply, inspect read receipts, copy, edit, or delete this message.
               </SheetDescription>
