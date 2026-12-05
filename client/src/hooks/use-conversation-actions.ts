@@ -36,6 +36,19 @@ export function useConversationActions() {
   const removeConversationLocally = useChatStore(
     (s) => s.removeConversationLocally
   );
+  const toggleMuteConversation = useChatStore(
+    (s) => s.toggleMuteConversation
+  );
+
+  const toggleMute = (conversationId: string) => {
+    const wasMuted = useChatStore
+      .getState()
+      .mutedConversationIds.includes(conversationId);
+    toggleMuteConversation(conversationId);
+    toast.success(
+      wasMuted ? "Notifications unmuted" : "Notifications muted"
+    );
+  };
 
   const markAsRead = (conversationId: string) => {
     markConversationRead(conversationId);
@@ -113,6 +126,7 @@ export function useConversationActions() {
 
   return {
     markAsRead,
+    toggleMute,
     toggleArchive,
     removeConversation,
     leaveGroup,

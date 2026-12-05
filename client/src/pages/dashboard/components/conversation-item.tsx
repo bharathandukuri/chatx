@@ -1,4 +1,20 @@
-import { Archive, ArchiveRestore, CheckCircle2, Trash2, Users } from "lucide-react";
+import {
+  AlertCircle,
+  Archive,
+  ArchiveRestore,
+  Ban,
+  Bell,
+  BellOff,
+  Check,
+  CheckCheck,
+  Image as ImageIcon,
+  Loader2,
+  Mic,
+  Paperclip,
+  Trash2,
+  Users,
+  Video,
+} from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
   ContextMenu,
@@ -8,13 +24,18 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useConversationActions } from "@/hooks/use-conversation-actions";
+import type { AttachmentKind } from "@/lib/attachment-utils";
 import {
   formatConversationTime,
-  getConversationPreview,
   getConversationTitle,
   getOtherParticipant,
 } from "@/lib/chat-utils";
+import {
+  getConversationPreviewMeta,
+  type PreviewTickStatus,
+} from "@/lib/conversation-list-utils";
 import { cn } from "@/lib/utils";
+import { useChatStore } from "@/store/chat";
 import { usePresenceStore } from "@/store/presence";
 import type { PopulatedConversation } from "@/types/chat";
 
@@ -25,6 +46,56 @@ export type ConversationItemProps = {
   onSelect: () => void;
   isArchived?: boolean;
 };
+
+function PreviewTickIcon({ status }: { status: PreviewTickStatus }) {
+  switch (status) {
+    case "sending":
+      return (
+        <Loader2
+          className="h-3 w-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
+          aria-label="Sending"
+        />
+      );
+    case "error":
+      return (
+        <AlertCircle
+          className="h-3 w-3 shrink-0 text-destructive"
+          aria-label="Failed to send"
+        />
+      );
+    case "sent":
+      return (
+        <Check
+          className="h-3.5 w-3.5 shrink-0 text-tick-sent"
+          aria-label="Sent"
+        />
+      );
+    case "read":
+      return (
+        <CheckCheck
+          className="h-3.5 w-3.5 shrink-0 text-tick-read"
+          aria-label="Read"
+        />
+      );
+    default:
+      return null;
+  }
+}
+
+function PreviewAttachmentIcon({ kind }: { kind: AttachmentKind | null }) {
+  switch (kind) {
+    case "image":
+      return <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
+    case "video":
+      return <Video className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
+    case "audio":
+      return <Mic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
+    case "file":
+      return <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
+    default:
+      return null;
+  }
+}
 
 export function ConversationItem({
   conversation,
@@ -44,17 +115,34 @@ export function ConversationItem({
       (uid) => uid !== currentUserId && typingRecord[uid]
     );
   });
+  const isMuted = useChatStore((s) =>
+    s.mutedConversationIds.includes(conversation._id)
+  );
+  const latestSliceMessage = useChatStore(
+    (s) => s.messages[conversation._id]?.messages.at(-1)
+  );
 
-  const { markAsRead, toggleArchive, removeConversation } =
+  const { markAsRead, toggleMute, toggleArchive, removeConversation } =
     useConversationActions();
 
   const title = getConversationTitle(conversation, currentUserId);
-  const preview = getConversationPreview(conversation, currentUserId);
+  const preview = getConversationPreviewMeta(
+    conversation,
+    currentUserId,
+    latestSliceMessage
+  );
   const time = formatConversationTime(conversation.lastMessage?.createdAt);
+  const unreadCount = conversation.unreadCount ?? 0;
+  const hasUnread = unreadCount > 0;
 
   const handleMarkAsRead = (e: React.MouseEvent) => {
     e.stopPropagation();
     markAsRead(conversation._id);
+  };
+
+  const handleMuteToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleMute(conversation._id);
   };
 
   const handleArchiveToggle = async (e: React.MouseEvent) => {
@@ -73,23 +161,24 @@ export function ConversationItem({
         <button
           type="button"
           onClick={onSelect}
+          aria-current={isActive ? "true" : undefined}
           className={cn(
-            "relative flex w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-left transition-all",
+            "relative flex w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none",
             isActive
-              ? "rounded-l-none border-l-4 border-l-primary bg-primary/10 dark:bg-primary/15"
-              : "border-l-4 border-l-transparent hover:bg-muted/60"
+              ? "bg-row-selected ring-1 ring-row-selected-border before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary"
+              : "hover:bg-row-hover"
           )}
         >
           <UserAvatar
             user={conversation.isGroup ? undefined : otherUser}
+            seed={conversation.isGroup ? conversation._id : undefined}
             avatar={conversation.isGroup ? conversation.groupAvatar : undefined}
             name={conversation.isGroup ? title : undefined}
             isOnline={!conversation.isGroup && showOnline}
             size="lg"
-            fallbackClassName="bg-linear-to-br from-primary/20 to-primary/5 font-semibold text-primary"
             badge={
               conversation.isGroup ? (
-                <span className="absolute -right-0.5 -bottom-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-card bg-muted">
+                <span className="absolute -right-0.5 -bottom-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-sidebar bg-muted">
                   <Users className="h-2.5 w-2.5 text-muted-foreground" />
                 </span>
               ) : undefined
@@ -98,14 +187,38 @@ export function ConversationItem({
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-sm font-semibold">{title}</p>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <p
+                  className={cn(
+                    "font-heading truncate text-sm text-foreground",
+                    hasUnread ? "font-bold" : "font-medium"
+                  )}
+                >
+                  {title}
+                </p>
+                {isMuted && (
+                  <BellOff
+                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                    aria-label="Muted"
+                    role="img"
+                  />
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1">
+                {isArchived && (
+                  <Archive
+                    className="h-3 w-3 shrink-0 text-muted-foreground"
+                    aria-label="Archived"
+                    role="img"
+                  />
+                )}
                 {time && (
                   <span
                     className={cn(
-                      "text-[11px]",
-                      conversation.unreadCount && conversation.unreadCount > 0
-                        ? "font-medium text-emerald-500"
+                      "text-[11px] tabular-nums",
+                      hasUnread && !isMuted
+                        ? "font-semibold text-primary-text"
                         : "text-muted-foreground"
                     )}
                   >
@@ -114,55 +227,97 @@ export function ConversationItem({
                 )}
               </div>
             </div>
-            <div className="mt-0.5 flex items-center justify-between gap-1">
+
+            <div className="mt-0.5 flex items-center justify-between gap-1.5">
               {isTyping ? (
-                <span className="flex-1 animate-pulse truncate text-xs font-semibold text-emerald-500 dark:text-emerald-400">
+                <span className="flex-1 animate-pulse truncate text-xs font-medium text-primary-text motion-reduce:animate-none">
                   typing...
                 </span>
               ) : (
-                <p
+                <div className="flex min-w-0 flex-1 items-center gap-1">
+                  <PreviewTickIcon status={preview.ownTickStatus} />
+                  {preview.isDeleted ? (
+                    <Ban
+                      className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <PreviewAttachmentIcon kind={preview.attachmentKind} />
+                  )}
+                  <p
+                    className={cn(
+                      "min-w-0 flex-1 truncate text-xs",
+                      preview.isDeleted || preview.isEmpty ? "italic" : "",
+                      hasUnread
+                        ? "font-semibold text-foreground"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {preview.senderPrefix}
+                    {preview.text}
+                  </p>
+                </div>
+              )}
+
+              {hasUnread && (
+                <span
+                  aria-label={
+                    isMuted
+                      ? `${unreadCount} unread messages (muted)`
+                      : `${unreadCount} unread messages`
+                  }
                   className={cn(
-                    "flex-1 truncate text-xs",
-                    conversation.unreadCount && conversation.unreadCount > 0
-                      ? "font-semibold text-foreground"
-                      : "text-muted-foreground"
+                    "flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums select-none",
+                    isMuted
+                      ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
+                      : "bg-unread-badge text-unread-badge-foreground"
                   )}
                 >
-                  {preview}
-                </p>
-              )}
-              {conversation.unreadCount && conversation.unreadCount > 0 ? (
-                <span className="flex h-5 min-w-5 shrink-0 animate-in items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-emerald-950 duration-200 select-none scale-in">
-                  {conversation.unreadCount}
+                  {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
-              ) : null}
+              )}
             </div>
           </div>
         </button>
       </ContextMenuTrigger>
 
       <ContextMenuContent className="w-56">
-        <ContextMenuItem onClick={handleMarkAsRead}>
-          <CheckCircle2 className="mr-2 h-4 w-4" />
-          <span>Mark as read</span>
+        {hasUnread && (
+          <ContextMenuItem onClick={handleMarkAsRead}>
+            <CheckCheck className="mr-2 h-4 w-4" />
+            <span>Mark as read</span>
+          </ContextMenuItem>
+        )}
+        <ContextMenuItem onClick={handleMuteToggle}>
+          {isMuted ? (
+            <>
+              <Bell className="mr-2 h-4 w-4" />
+              <span>Unmute notifications</span>
+            </>
+          ) : (
+            <>
+              <BellOff className="mr-2 h-4 w-4" />
+              <span>Mute notifications</span>
+            </>
+          )}
         </ContextMenuItem>
         <ContextMenuItem onClick={handleArchiveToggle}>
           {isArchived ? (
             <>
               <ArchiveRestore className="mr-2 h-4 w-4" />
-              <span>Unarchive Chat</span>
+              <span>Unarchive chat</span>
             </>
           ) : (
             <>
               <Archive className="mr-2 h-4 w-4" />
-              <span>Archive Chat</span>
+              <span>Archive chat</span>
             </>
           )}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" onClick={handleDelete}>
           <Trash2 className="mr-2 h-4 w-4" />
-          <span>Delete Chat</span>
+          <span>Delete chat</span>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
