@@ -232,7 +232,23 @@ export async function runDemoSeed(): Promise<void> {
       "demo-voice-note.wav",
       "audio/wav",
       "standup-voice-note.wav",
-      createWavBuffer(440, 1.5)
+      createWavBuffer(440, 12)
+    );
+    const demoAudioSent = await writeDemoFile(
+      uploadRoot,
+      "attachments",
+      "demo-checklist-memo.wav",
+      "audio/wav",
+      "checklist-voice-memo.wav",
+      createWavBuffer(523.25, 10)
+    );
+    const demoGroupAudio = await writeDemoFile(
+      uploadRoot,
+      "attachments",
+      "demo-group-recap.wav",
+      "audio/wav",
+      "design-review-recap.wav",
+      createWavBuffer(392, 11)
     );
     const demoPdf = await writeDemoFile(
       uploadRoot,
@@ -351,6 +367,18 @@ export async function runDemoSeed(): Promise<void> {
       _id: new mongoose.Types.ObjectId(),
       conversationId: dmBob._id,
       senderId: alice._id,
+      text: "Sent back a quick voice memo with the final checklist:",
+      attachments: [demoAudioSent],
+      readBy: [alice._id, bob._id],
+      isDeleted: false,
+      createdAt: new Date(now - 40 * 60 * 1000),
+      updatedAt: new Date(now - 40 * 60 * 1000),
+    });
+
+    dmBobMessages.push({
+      _id: new mongoose.Types.ObjectId(),
+      conversationId: dmBob._id,
+      senderId: alice._id,
       text: "Spec PDF attached — updated section 4 for session revocation.",
       attachments: [demoPdf],
       isEdited: true,
@@ -449,6 +477,28 @@ export async function runDemoSeed(): Promise<void> {
         isDeleted: false,
         createdAt: new Date(now - 25 * 60 * 1000),
         updatedAt: new Date(now - 25 * 60 * 1000),
+      },
+      {
+        _id: new mongoose.Types.ObjectId(),
+        conversationId: designGroup._id,
+        senderId: carol._id,
+        text: "Recorded a quick mobile drawer walkthrough clip:",
+        attachments: [demoVideo],
+        readBy: [alice._id, bob._id, carol._id],
+        isDeleted: false,
+        createdAt: new Date(now - 20 * 60 * 1000),
+        updatedAt: new Date(now - 20 * 60 * 1000),
+      },
+      {
+        _id: new mongoose.Types.ObjectId(),
+        conversationId: designGroup._id,
+        senderId: bob._id,
+        text: "Voice recap of the layout review items:",
+        attachments: [demoGroupAudio],
+        readBy: [alice._id, bob._id, carol._id],
+        isDeleted: false,
+        createdAt: new Date(now - 16 * 60 * 1000),
+        updatedAt: new Date(now - 16 * 60 * 1000),
       },
       {
         _id: carolGroupMsgId,

@@ -328,7 +328,7 @@ function MessageBubbleComponent({
       }
       if (longPressStateRef.current.disabled || !event.isPrimary) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest("input, audio, video, [data-no-longpress]")) return;
+      if (target?.closest("input, audio, video, [role='slider'], [data-no-longpress]")) return;
 
       const isDoubleTapBlocked = Boolean(
         target?.closest("a, button, audio, video, input, [role='slider'], [data-no-longpress]")
@@ -484,16 +484,15 @@ function MessageBubbleComponent({
 
   const attachments = message.attachments ?? [];
   const hasAttachments = attachments.length > 0;
-  const hasVisualOnlyMedia =
+  const hasImageOnlyMedia =
     !message.isDeleted &&
     !message.text &&
     hasAttachments &&
-    attachments.every((a) => {
-      const kind = getAttachmentKind(a.type, a.url);
-      return kind === "image" || kind === "video";
-    });
+    attachments.every(
+      (a) => getAttachmentKind(a.type, a.url) === "image"
+    );
 
-  const useOverlayTimestamp = hasVisualOnlyMedia && status !== "error";
+  const useOverlayTimestamp = hasImageOnlyMedia && status !== "error";
 
   const senderHue = getSenderColorVar(sender?._id, senderName);
   const canEdit = Boolean(isOwn && !message.isDeleted && status === "sent" && message.text && onEdit);
