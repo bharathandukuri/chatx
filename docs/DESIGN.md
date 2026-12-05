@@ -91,6 +91,10 @@ All ratios below are computed from exact sRGB hex equivalents via WCAG 2.1 relat
 ### 2.4 Semantic States, Overlays & Scrollbar Tokens
 
 - **Conversation rows:** `--row-hover` (`#F2EFEE` light / `#231F20` dark); `--row-selected` (`#FCE9EE` light with `2px` `--primary` accent / `#321A22` dark with subtle `#5A2A39` border).
+- **Messenger-style reaction chips (`10px` bottom-edge overlap):**
+  - Default chip: `--reaction-chip-bg` (`#FFFFFF` light / `#272224` dark), `--reaction-chip-border` (`#E7E3E1` light / `oklch(1 0 0 / 16%)` dark), `--reaction-chip-foreground` (`#1C1917` **17.49:1** light / `#F7F5F4` **14.41:1** dark).
+  - Own-reacted highlight: `--reaction-chip-own-bg` (`#FCE9EE` light / `#441D29` dark), `--reaction-chip-own-border` (`#C20E3D` light **6.13:1** vs `#FFF` & **5.19:1** vs `--bubble-sent` / `#E11D48` dark **4.04:1** vs `#121011`), `--reaction-chip-own-foreground` (`#9E0B32` **7.08:1** light / `#FFB3C6` **8.61:1** dark).
+  - Chip pop-in (`160ms`) and pop-out (`130ms`) micro-animations disable cleanly under `prefers-reduced-motion: reduce`.
 - **Date separator chip:** Centered floating pill (`Today`, `Yesterday`, `Nov 29, 2026`), `--card` background with `1px solid var(--border)`, `11px`–`12px` `font-medium`, `--muted-foreground` (`shadow-2xs`).
 - **Unread divider:** Horizontal `1px` hairline (`--primary/35`) splitting around a centered pill `"N new messages"` with `color: var(--quote-accent)` (`#B00B37` light / `#FF7596` dark) on tinted pill bg (`#FCE7EC` light / `#351923` dark).
 - **System message:** Centered borderless capsule (`"Bob was added to the group"`), `--muted` background, `12px` `--muted-foreground`, `px-3 py-1 rounded-full`.
