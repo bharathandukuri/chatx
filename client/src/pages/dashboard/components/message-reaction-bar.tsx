@@ -7,9 +7,10 @@ import {
   ContextMenuSub,
   ContextMenuSubContent,
 } from "@/components/ui/context-menu";
-import { QUICK_EMOJIS } from "@/lib/emoji-constants";
 import { cn } from "@/lib/utils";
 import type { MessageWithStatus, PopulatedMessage } from "@/types/chat";
+
+const QUICK_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
 
 const LazyEmojiPickerPanel = lazy(() => import("./emoji-picker-panel"));
 

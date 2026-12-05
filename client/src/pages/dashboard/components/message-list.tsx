@@ -1,18 +1,38 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  buildMessageStreamEntries,
+  collectConversationMedia,
+} from "@/lib/message-stream-utils";
 import {
   classifyTailAppend,
   computePreservedScrollTop,
   getMessageScrollKey,
   isNearBottom,
 } from "@/lib/scroll-utils";
-import { useChatStore } from "@/store/chat";
-import { usePresenceStore } from "@/store/presence";
-import { MessageBubble } from "@/pages/dashboard/message-bubble";
+import { cn } from "@/lib/utils";
 import { TypingIndicator } from "@/pages/dashboard/components/typing-indicator";
+import {
+  MessageBubble,
+  type OpenMediaRequest,
+} from "@/pages/dashboard/message-bubble";
+import { useChatStore } from "@/store/chat";
 import type { PopulatedMessage, PublicUser } from "@/types/chat";
+
+const LazyMediaLightbox = lazy(
+  () => import("@/pages/dashboard/components/media-lightbox")
+);
 
 type MessageListProps = {
   conversationId: string;
@@ -39,11 +59,9 @@ export function MessageList({
 }: MessageListProps) {
   const messageSlice = useChatStore((s) => s.messages[conversationId]);
   const loadMoreMessages = useChatStore((s) => s.loadMoreMessages);
-  const typingRecord = usePresenceStore(
-    (s) => s.typingByConversation[conversationId]
-  );
 
   const messages = messageSlice?.messages ?? EMPTY_MESSAGES;
+  const unreadDivider = messageSlice?.unreadDivider ?? null;
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -54,9 +72,11 @@ export function MessageList({
     scrollTop: number;
   } | null>(null);
   const isNearBottomRef = useRef(true);
+  const lightboxRestoreRef = useRef<HTMLElement | null>(null);
 
   const [isScrolledUp, setIsScrolledUp] = useState(false);
   const [unreadWhileScrolledUp, setUnreadWhileScrolledUp] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState(-1);
   const [trackedTailKey, setTrackedTailKey] = useState<string | null>(() =>
     messages.length > 0 ? getMessageScrollKey(messages[messages.length - 1]) : null
   );
@@ -96,7 +116,6 @@ export function MessageList({
     prevFirstKeyRef.current = firstKey;
     prevLastKeyRef.current = lastKey;
 
-    // Older history prepended at top: preserve exact viewport offset before paint
     if (pendingPrependRef.current && firstKey !== prevFirst) {
       const { scrollHeight: prevHeight, scrollTop: prevTop } =
         pendingPrependRef.current;
@@ -109,14 +128,12 @@ export function MessageList({
       return;
     }
 
-    // Initial conversation paint
     if (prevLast === null) {
       el.scrollTop = el.scrollHeight;
       isNearBottomRef.current = true;
       return;
     }
 
-    // New message arrived at bottom: auto-scroll only when near bottom or self-sent
     if (lastKey !== prevLast) {
       const lastMsg = messages[messages.length - 1];
       const isOwnSend = lastMsg?.senderId?._id === currentUser._id;
@@ -127,17 +144,33 @@ export function MessageList({
     }
   }, [messages, currentUser._id]);
 
-  const typingUsers = useMemo(() => {
-    const activeRecord = typingRecord ?? {};
-    return Object.keys(activeRecord)
-      .filter((uid) => uid !== currentUser._id && activeRecord[uid])
-      .map((uid) =>
-        participants.find(
-          (p): p is PublicUser => Boolean(p) && p!._id === uid
-        )
-      )
-      .filter((u): u is PublicUser => Boolean(u));
-  }, [typingRecord, currentUser._id, participants]);
+  const timelineEntries = useMemo(
+    () =>
+      buildMessageStreamEntries(messages, {
+        currentUserId: currentUser._id,
+        isGroup,
+        unreadDivider,
+      }),
+    [messages, currentUser._id, isGroup, unreadDivider]
+  );
+
+  const conversationMedia = useMemo(
+    () => collectConversationMedia(messages),
+    [messages]
+  );
+  const conversationMediaRef = useRef(conversationMedia);
+  useEffect(() => {
+    conversationMediaRef.current = conversationMedia;
+  }, [conversationMedia]);
+
+  const handleOpenMedia = useCallback(({ mediaId, triggerEl }: OpenMediaRequest) => {
+    const idx = conversationMediaRef.current.findIndex(
+      (item) => item.id === mediaId
+    );
+    if (idx < 0) return;
+    lightboxRestoreRef.current = triggerEl;
+    setLightboxIndex(idx);
+  }, []);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -184,14 +217,14 @@ export function MessageList({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain bg-chat-canvas px-4 py-4 [overflow-anchor:none]"
+        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain bg-chat-canvas px-3 py-4 [overflow-anchor:none] md:px-5"
       >
         {messageSlice?.hasMore && (
           <div className="mb-4 flex justify-center">
             <Button
               variant="outline"
               size="sm"
-              className="rounded-full bg-background/80 backdrop-blur-sm"
+              className="rounded-full bg-card/90 backdrop-blur-xs"
               disabled={messageSlice.isLoadingMore}
               onClick={() => void handleLoadMore()}
             >
@@ -213,25 +246,93 @@ export function MessageList({
           </div>
         )}
 
-        <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3">
-          {messages.map((message) => (
-            <MessageBubble
-              key={message.localId || message._id}
-              message={message}
-              isOwn={Boolean(
-                message.senderId?._id &&
-                  message.senderId._id === currentUser._id
-              )}
-              showSender={isGroup}
-              isDm={isDm}
-              otherUserId={otherUserId}
-              onReply={onReply}
-              onEdit={onEdit}
-              participants={participants}
-            />
-          ))}
+        <div className="mx-auto flex w-full max-w-[820px] flex-col gap-0.5">
+          {timelineEntries.map((entry, idx) => {
+            if (entry.kind === "date") {
+              return (
+                <div
+                  key={entry.id}
+                  role="separator"
+                  aria-label={entry.label}
+                  className={cn("flex justify-center py-2", idx > 0 && "mt-1")}
+                >
+                  <span className="rounded-full border border-border bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-2xs">
+                    {entry.label}
+                  </span>
+                </div>
+              );
+            }
 
-          <TypingIndicator typingUsers={typingUsers} isGroup={isGroup} />
+            if (entry.kind === "unread-divider") {
+              return (
+                <div
+                  key={entry.id}
+                  role="separator"
+                  aria-label={`${entry.count} new ${
+                    entry.count === 1 ? "message" : "messages"
+                  }`}
+                  className="my-3 flex items-center gap-3"
+                >
+                  <div className="h-px flex-1 bg-primary/35" />
+                  <span className="rounded-full border border-primary/25 bg-[var(--unread-pill-bg)] px-3 py-0.5 text-xs font-semibold text-[var(--bubble-quote-accent)] tabular-nums shadow-2xs">
+                    {entry.count} new{" "}
+                    {entry.count === 1 ? "message" : "messages"}
+                  </span>
+                  <div className="h-px flex-1 bg-primary/35" />
+                </div>
+              );
+            }
+
+            if (entry.kind === "system") {
+              return (
+                <div key={entry.id} className="my-2 flex justify-center">
+                  <span className="rounded-full bg-muted px-3 py-1 text-center text-xs text-muted-foreground">
+                    {entry.text}
+                  </span>
+                </div>
+              );
+            }
+
+            const prevEntry = idx > 0 ? timelineEntries[idx - 1] : null;
+            const startsCluster =
+              (entry.groupPosition === "single" ||
+                entry.groupPosition === "first") &&
+              prevEntry?.kind === "message";
+
+            const isOwn = Boolean(
+              entry.message.senderId?._id &&
+                entry.message.senderId._id === currentUser._id
+            );
+
+            return (
+              <div
+                key={entry.id}
+                className={cn(startsCluster && "mt-2.5")}
+              >
+                <MessageBubble
+                  message={entry.message}
+                  currentUserId={currentUser._id}
+                  isOwn={isOwn}
+                  showSender={entry.showSender}
+                  showAvatar={entry.showAvatar}
+                  groupPosition={entry.groupPosition}
+                  isDm={isDm}
+                  otherUserId={otherUserId}
+                  onReply={onReply}
+                  onEdit={onEdit}
+                  onOpenMedia={handleOpenMedia}
+                  participants={participants}
+                />
+              </div>
+            );
+          })}
+
+          <TypingIndicator
+            conversationId={conversationId}
+            currentUserId={currentUser._id}
+            isGroup={isGroup}
+            participants={participants}
+          />
         </div>
 
         <div ref={bottomRef} className="h-px shrink-0" />
@@ -244,16 +345,28 @@ export function MessageList({
           variant="secondary"
           onClick={handleScrollToLatest}
           aria-label="Scroll to latest messages"
-          className="absolute right-4 bottom-4 z-20 h-9 gap-1.5 rounded-full border border-border/60 bg-card/95 px-3 shadow-lg backdrop-blur-md hover:bg-card"
+          className="absolute right-4 bottom-4 z-(--z-floating) h-9 gap-1.5 rounded-full border border-border bg-card/95 px-3 shadow-lg backdrop-blur-md hover:bg-card"
         >
-          <ArrowDown className="h-4 w-4" />
+          <ArrowDown className="h-4 w-4" aria-hidden="true" />
           <span className="text-xs font-medium">Latest</span>
           {unreadWhileScrolledUp > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground tabular-nums">
               {unreadWhileScrolledUp > 99 ? "99+" : unreadWhileScrolledUp}
             </span>
           )}
         </Button>
+      )}
+
+      {lightboxIndex >= 0 && (
+        <Suspense fallback={null}>
+          <LazyMediaLightbox
+            items={conversationMedia}
+            activeIndex={lightboxIndex}
+            onChangeIndex={setLightboxIndex}
+            onClose={() => setLightboxIndex(-1)}
+            restoreFocusRef={lightboxRestoreRef}
+          />
+        </Suspense>
       )}
     </div>
   );
