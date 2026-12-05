@@ -76,6 +76,7 @@ export function MessageList({
 
   const [isScrolledUp, setIsScrolledUp] = useState(false);
   const [unreadWhileScrolledUp, setUnreadWhileScrolledUp] = useState(0);
+  const [hasOpenedLightbox, setHasOpenedLightbox] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(-1);
   const [trackedTailKey, setTrackedTailKey] = useState<string | null>(() =>
     messages.length > 0 ? getMessageScrollKey(messages[messages.length - 1]) : null
@@ -169,7 +170,14 @@ export function MessageList({
     );
     if (idx < 0) return;
     lightboxRestoreRef.current = triggerEl;
+    setHasOpenedLightbox(true);
     setLightboxIndex(idx);
+  }, []);
+
+  const handleTypingStartVisible = useCallback(() => {
+    if (isNearBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, []);
 
   const handleScroll = () => {
@@ -332,6 +340,7 @@ export function MessageList({
             currentUserId={currentUser._id}
             isGroup={isGroup}
             participants={participants}
+            onTypingStartVisible={handleTypingStartVisible}
           />
         </div>
 
@@ -357,7 +366,7 @@ export function MessageList({
         </Button>
       )}
 
-      {lightboxIndex >= 0 && (
+      {hasOpenedLightbox && (
         <Suspense fallback={null}>
           <LazyMediaLightbox
             items={conversationMedia}

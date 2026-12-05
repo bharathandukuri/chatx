@@ -94,6 +94,7 @@ export function useChatComposer({
   useEffect(() => {
     return () => {
       emitTypingStop();
+      lastTypingEmitRef.current = 0;
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
   }, [conversationId, emitTypingStop]);

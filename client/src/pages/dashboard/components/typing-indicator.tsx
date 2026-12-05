@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { getSenderColorVar, getUserDisplayName } from "@/lib/chat-utils";
 import { usePresenceStore } from "@/store/presence";
@@ -9,6 +9,7 @@ type TypingIndicatorProps = {
   currentUserId: string;
   isGroup: boolean;
   participants: (PublicUser | null)[];
+  onTypingStartVisible?: () => void;
 };
 
 const EMPTY_TYPING_USERS: PublicUser[] = [];
@@ -22,6 +23,7 @@ function TypingIndicatorComponent({
   currentUserId,
   isGroup,
   participants,
+  onTypingStartVisible,
 }: TypingIndicatorProps) {
   const typingRecord = usePresenceStore(
     (state) => state.typingByConversation[conversationId]
@@ -40,6 +42,12 @@ function TypingIndicatorComponent({
       )
       .filter((u): u is PublicUser => Boolean(u));
   }, [typingRecord, currentUserId, participants]);
+
+  useEffect(() => {
+    if (typingUsers.length > 0) {
+      onTypingStartVisible?.();
+    }
+  }, [typingUsers.length, onTypingStartVisible]);
 
   if (typingUsers.length === 0) return null;
 
