@@ -6,4 +6,5 @@
 # Dependencies & build outputs
 node_modules/
 dist/
+client/public/emoji/
 *.log

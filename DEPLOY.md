@@ -25,7 +25,7 @@ ChatX is designed to deploy on a **single AWS EC2 instance** serving both the Re
   VITE_BACKEND_URL=/api
   VITE_PROXY_TARGET=http://localhost:8000
   ```
-- Vite's dev server proxies `/api`, `/socket.io` (`ws: true`), and `/uploads` to `http://localhost:8000`, mirroring nginx single-origin routing.
+- Vite's dev server proxies `/api`, `/socket.io` (`ws: true`), and `/uploads` to `http://localhost:8000`, mirroring nginx single-origin routing. Self-hosted Emojibase English data files (`data.json` and `messages.json`) are synced into `client/public/emoji/en/` automatically before `dev` and `build` and served on the same origin under `/emoji/en/`.
 - `backend` mounts all API routes strictly under `${BASE_PATH}` (`/api`), along with `/health` and `/uploads`. When proxying `/api` to Express, **keep the `/api` prefix intact** so `Path=/api/auth` matches both login and refresh cookies.
 
 ## Production Environment Variables
@@ -101,6 +101,13 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Self-hosted emoji dataset (built into /var/www/chatx/dist/emoji/en/{data,messages}.json)
+    location ^~ /emoji/ {
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000, must-revalidate";
+        try_files $uri =404;
     }
 
     # React SPA fallback
