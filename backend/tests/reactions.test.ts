@@ -34,6 +34,7 @@ import {
 import { initSocket, SocketEvent } from "@/socket";
 import { generateAccessToken, generateRefreshToken } from "@/utils/jwt";
 import { hashToken } from "@/utils/hash";
+import { isSingleValidEmoji } from "@/utils/emoji-validation";
 
 let httpServer: http.Server;
 let baseUrl: string;
@@ -362,8 +363,21 @@ describe("Message reactions atomic single-reaction flow & migration", () => {
       expect(invalidRes.body.code).toBe("VALIDATION_ERROR");
     }
 
-    // Skin-tone & ZWJ sequences accepted and replace prior reaction cleanly
-    for (const valid of ["👍🏽", "👨‍👩‍👧‍👦", "👩‍💻", "❤️‍🔥", "🏳️‍⚧️", "1️⃣"]) {
+    // Frimousse / Emojibase sample outputs (skin-tone, ZWJ family, flags, keycap, symbol variant) accepted and replace cleanly
+    const frimoussePickerSamples = [
+      "👋🏽",
+      "👍🏽",
+      "👨‍👩‍👧‍👦",
+      "👩‍💻",
+      "❤️‍🔥",
+      "🇺🇸",
+      "🏳️‍⚧️",
+      "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      "1️⃣",
+      "ℹ️",
+    ];
+    for (const valid of frimoussePickerSamples) {
+      expect(isSingleValidEmoji(valid)).toBe(true);
       const okRes = await request(app)
         .post(`/api/messages/${message._id.toString()}/react`)
         .set("Authorization", `Bearer ${bob.accessToken}`)
@@ -371,6 +385,10 @@ describe("Message reactions atomic single-reaction flow & migration", () => {
       expect(okRes.status, `Expected 200 for ${valid}`).toBe(200);
       expect(okRes.body.data.message.reactions).toHaveLength(1);
       expect(okRes.body.data.message.reactions[0].emoji).toBe(valid);
+    }
+
+    for (const badSample of ["\u2139", "ℹ️a", "#", "a", "1", "ab"]) {
+      expect(isSingleValidEmoji(badSample)).toBe(false);
     }
 
     // Direct service call rejects invalid/system/deleted too
