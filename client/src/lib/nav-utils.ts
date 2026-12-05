@@ -57,20 +57,24 @@ export function computeInboxUnreadBadge(
 }
 
 export type AccountMenuNavItem = {
-  id: "profile" | "account" | "notifications";
+  id: "profile" | "settings";
   label: string;
   to: string;
 };
 
 export const ACCOUNT_MENU_ITEMS: readonly AccountMenuNavItem[] = [
   { id: "profile", label: "Profile", to: "/settings/profile" },
-  { id: "account", label: "Account and security", to: "/settings/account" },
-  {
-    id: "notifications",
-    label: "Notifications",
-    to: "/settings/notifications",
-  },
+  { id: "settings", label: "Settings", to: "/settings" },
 ] as const;
+
+export function formatInboxDocumentTitle(
+  badge: Pick<InboxBadgeSummary, "count" | "displayText">,
+  baseTitle = "ChatX"
+): string {
+  return badge.count > 0 && badge.displayText
+    ? `(${badge.displayText}) ${baseTitle}`
+    : baseTitle;
+}
 
 export const THEME_SEGMENT_OPTIONS: readonly {
   id: ThemeMode;

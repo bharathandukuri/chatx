@@ -5,6 +5,7 @@ import {
   ACCOUNT_MENU_ITEMS,
   THEME_SEGMENT_OPTIONS,
   computeInboxUnreadBadge,
+  formatInboxDocumentTitle,
   getAccountMenuDisplay,
   getDashboardEmptyStatePlan,
   normalizeThemeMode,
@@ -63,14 +64,26 @@ test("computeInboxUnreadBadge handles total, muted-only dimming, singular/plural
   assert.equal(capped.displayText, "99+");
 });
 
-test("account menu item specs and theme segment helpers omit email and validate theme modes", () => {
+test("account menu item specs, document title, and theme segment helpers omit email and validate theme modes", () => {
   assert.deepEqual(
     ACCOUNT_MENU_ITEMS.map((i) => ({ label: i.label, to: i.to })),
     [
       { label: "Profile", to: "/settings/profile" },
-      { label: "Account and security", to: "/settings/account" },
-      { label: "Notifications", to: "/settings/notifications" },
+      { label: "Settings", to: "/settings" },
     ]
+  );
+
+  assert.equal(
+    formatInboxDocumentTitle({ count: 0, displayText: "" }),
+    "ChatX"
+  );
+  assert.equal(
+    formatInboxDocumentTitle({ count: 4, displayText: "4" }),
+    "(4) ChatX"
+  );
+  assert.equal(
+    formatInboxDocumentTitle({ count: 140, displayText: "99+" }),
+    "(99+) ChatX"
   );
 
   assert.deepEqual(

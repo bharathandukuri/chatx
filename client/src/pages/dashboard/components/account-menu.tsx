@@ -3,11 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { useTheme } from "@/components/theme-provider";
 import {
-  Bell,
   LogOut,
   Monitor,
   Moon,
-  ShieldCheck,
+  Settings,
   Sun,
   SunMoon,
   User,
@@ -54,8 +53,7 @@ type AccountMenuProps = {
 
 const MENU_ICONS: Record<AccountMenuNavItem["id"], typeof User> = {
   profile: User,
-  account: ShieldCheck,
-  notifications: Bell,
+  settings: Settings,
 };
 
 const THEME_ICONS: Record<ThemeMode, typeof Sun> = {
@@ -275,7 +273,7 @@ export function AccountMenu({
               Account options for {displayName}
             </SheetTitle>
             <SheetDescription className="sr-only">
-              Signed in as {handle}. Access profile, security, notifications, theme, or sign out.
+              Signed in as {handle}. Access profile, settings, theme, or sign out.
             </SheetDescription>
             <AccountIdentityHeader currentUser={currentUser} />
           </SheetHeader>
@@ -300,7 +298,7 @@ export function AccountMenu({
             })}
           </nav>
 
-          <div className="mt-2 border-t border-border pt-2">
+          <div className="mt-1">
             <MobileAppearanceSegment
               activeTheme={activeTheme}
               onSelectTheme={setTheme}
@@ -359,8 +357,6 @@ export function AccountMenu({
             </DropdownMenuItem>
           );
         })}
-
-        <DropdownMenuSeparator className="my-1.5" />
 
         <DesktopAppearanceSegment
           activeTheme={activeTheme}
