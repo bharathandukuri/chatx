@@ -1,80 +1,216 @@
-import { useMemo } from "react";
-import { useChatStore } from "@/store/chat";
+import { memo, useMemo, useRef, useState } from "react";
+import {
+  Ban,
+  Copy,
+  Edit,
+  Eye,
+  MoreHorizontal,
+  Reply,
+  RotateCcw,
+  SmilePlus,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { UserAvatar } from "@/components/UserAvatar";
+import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { cn } from "@/lib/utils";
-import { UserAvatar } from "@/components/UserAvatar";
-import { getUserDisplayName } from "@/lib/chat-utils";
-import { isMessageReadBy } from "@/lib/message-utils";
-import type { MessageWithStatus, PopulatedMessage, PublicUser } from "@/types/chat";
-import { MessageAttachments } from "./message-attachments";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useMessageActions } from "@/hooks/use-message-actions";
-import { toast } from "sonner";
+import { getAttachmentKind } from "@/lib/attachment-utils";
+import {
+  DELETED_USER_NAME,
+  getSenderColorVar,
+  getUserDisplayName,
+} from "@/lib/chat-utils";
+import {
+  parseMessageTextSegments,
+  type MessageGroupPosition,
+} from "@/lib/message-stream-utils";
+import { isMessageReadBy } from "@/lib/message-utils";
+import { cn } from "@/lib/utils";
+import { MessageContextMenuContent } from "@/pages/dashboard/components/message-context-menu";
+import { MessageReactionBar } from "@/pages/dashboard/components/message-reaction-bar";
 import { MessageReplyCard } from "@/pages/dashboard/components/message-reply-card";
 import { MessageStatusBar } from "@/pages/dashboard/components/message-status-bar";
-import { ReactionBadges } from "@/pages/dashboard/components/reaction-badges";
-import { MessageContextMenuContent } from "@/pages/dashboard/components/message-context-menu";
+import {
+  ReactionBadges,
+  type ReactionCount,
+} from "@/pages/dashboard/components/reaction-badges";
+import { SeenByModal } from "@/pages/dashboard/components/seen-by-modal";
+import { useChatStore } from "@/store/chat";
+import type {
+  MessageWithStatus,
+  PopulatedMessage,
+  PublicUser,
+} from "@/types/chat";
+import { MessageAttachments } from "./message-attachments";
+
+export type OpenMediaRequest = {
+  mediaId: string;
+  triggerEl: HTMLElement | null;
+};
 
 type MessageBubbleProps = {
   message: PopulatedMessage | MessageWithStatus;
+  currentUserId?: string;
   isOwn: boolean;
   showSender?: boolean;
+  showAvatar?: boolean;
+  groupPosition?: MessageGroupPosition;
   isDm?: boolean;
   otherUserId?: string;
   onReply?: (message: PopulatedMessage) => void;
   onEdit?: (message: PopulatedMessage) => void;
+  onOpenMedia?: (request: OpenMediaRequest) => void;
   participants?: (PublicUser | null)[];
 };
 
-export function MessageBubble({
+function getBubbleCornerClasses(
+  isOwn: boolean,
+  position: MessageGroupPosition
+): string {
+  if (isOwn) {
+    switch (position) {
+      case "first":
+        return "rounded-2xl rounded-br-md";
+      case "middle":
+        return "rounded-2xl rounded-tr-md rounded-br-md";
+      case "last":
+        return "rounded-2xl rounded-tr-md";
+      default:
+        return "rounded-2xl rounded-br-sm";
+    }
+  }
+  switch (position) {
+    case "first":
+      return "rounded-2xl rounded-bl-md";
+    case "middle":
+      return "rounded-2xl rounded-tl-md rounded-bl-md";
+    case "last":
+      return "rounded-2xl rounded-tl-md";
+    default:
+      return "rounded-2xl rounded-bl-sm";
+  }
+}
+
+function MessageBubbleComponent({
   message,
+  currentUserId = "",
   isOwn,
   showSender = false,
+  showAvatar = !isOwn,
+  groupPosition = "single",
   isDm = false,
   otherUserId,
   onReply,
   onEdit,
+  onOpenMedia,
   participants,
 }: MessageBubbleProps) {
   const status = "status" in message ? message.status : "sent";
   const progress = "progress" in message ? message.progress : undefined;
   const sender = message.senderId;
   const senderName = getUserDisplayName(sender);
+  const isDeletedSender = !sender || senderName === DELETED_USER_NAME;
+
+  const [reactPopoverOpen, setReactPopoverOpen] = useState(false);
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [seenByOpen, setSeenByOpen] = useState(false);
+
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchOriginRef = useRef<{ x: number; y: number } | null>(null);
 
   const isSeen =
     isDm &&
     isOwn &&
-    otherUserId &&
+    Boolean(otherUserId) &&
     status === "sent" &&
-    isMessageReadBy(message, otherUserId);
+    isMessageReadBy(message, otherUserId!);
 
   const reply = message.replyTo;
 
-  // Group reactions for visual badges
-  const reactionCounts = useMemo(() => {
+  const textSegments = useMemo(
+    () => (message.text ? parseMessageTextSegments(message.text) : []),
+    [message.text]
+  );
+
+  const reactionCounts: ReactionCount[] = useMemo(() => {
     if (!message.reactions || message.reactions.length === 0) return [];
-    const map: Record<string, { count: number; users: string[] }> = {};
+    const map: Record<
+      string,
+      { count: number; users: string[]; hasOwnReacted: boolean }
+    > = {};
     for (const r of message.reactions) {
       if (!map[r.emoji]) {
-        map[r.emoji] = { count: 0, users: [] };
+        map[r.emoji] = { count: 0, users: [], hasOwnReacted: false };
       }
-      map[r.emoji].count++;
-      const userName = getUserDisplayName(
-        typeof r.userId === 'object' ? r.userId : null
-      );
-      map[r.emoji].users.push(userName);
+      map[r.emoji].count += 1;
+      const reactionUser = typeof r.userId === "object" ? r.userId : null;
+      if (currentUserId && reactionUser?._id === currentUserId) {
+        map[r.emoji].hasOwnReacted = true;
+      }
+      map[r.emoji].users.push(getUserDisplayName(reactionUser));
     }
     return Object.entries(map).map(([emoji, details]) => ({
       emoji,
       ...details,
     }));
-  }, [message.reactions]);
+  }, [message.reactions, currentUserId]);
 
   const { toggleReaction, removeMessage } = useMessageActions();
-  const handleReact = (emoji: string) => toggleReaction(message._id, emoji);
-  const handleDelete = () => removeMessage(message, status);
+
+  const handleReact = (emoji: string) => {
+    setReactPopoverOpen(false);
+    setMobileSheetOpen(false);
+    void toggleReaction(message._id, emoji);
+  };
+
+  const handleDelete = () => {
+    setActionsMenuOpen(false);
+    setMobileSheetOpen(false);
+    void removeMessage(message, status);
+  };
+
+  const handleCancelUpload = () => {
+    useChatStore
+      .getState()
+      .cancelMessageSend(message.conversationId, message.localId);
+  };
+
+  const handleRetryFailed = () => {
+    void useChatStore
+      .getState()
+      .retryMessageSend(message.conversationId, message.localId);
+  };
+
+  const handleCopy = () => {
+    setActionsMenuOpen(false);
+    setMobileSheetOpen(false);
+    void navigator.clipboard.writeText(message.text ?? "");
+    toast.success("Text copied to clipboard");
+  };
 
   const handleScrollToReply = () => {
     if (!reply?._id) return;
@@ -83,9 +219,11 @@ export function MessageBubble({
       element.scrollIntoView({ behavior: "smooth", block: "center" });
       const bubble = element.querySelector(".msg-bubble-card");
       if (bubble) {
-        bubble.classList.add("ring-4", "ring-primary/45", "scale-[1.02]");
+        bubble.classList.remove("reply-highlight-flash");
+        void (bubble as HTMLElement).offsetWidth;
+        bubble.classList.add("reply-highlight-flash");
         setTimeout(() => {
-          bubble.classList.remove("ring-4", "ring-primary/45", "scale-[1.02]");
+          bubble.classList.remove("reply-highlight-flash");
         }, 1500);
       }
     } else {
@@ -93,128 +231,505 @@ export function MessageBubble({
     }
   };
 
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <div
-          id={`msg-${message._id}`}
-          className={cn("flex gap-2 scroll-mt-20", isOwn ? "flex-row-reverse" : "flex-row")}
-        >
-          {!isOwn && (
-            <UserAvatar user={sender} size="sm" className="mt-1" />
-          )}
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    touchOriginRef.current = null;
+  };
 
+  const handleTouchStart = (event: React.TouchEvent) => {
+    if (message.isDeleted || status === "sending") return;
+    if (event.touches.length !== 1) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("a, button, audio, video")) return;
+
+    const touch = event.touches[0];
+    touchOriginRef.current = { x: touch.clientX, y: touch.clientY };
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTimerRef.current = null;
+      setMobileSheetOpen(true);
+    }, 450);
+  };
+
+  const handleTouchMove = (event: React.TouchEvent) => {
+    if (!touchOriginRef.current || !event.touches[0]) return;
+    const dx = Math.abs(event.touches[0].clientX - touchOriginRef.current.x);
+    const dy = Math.abs(event.touches[0].clientY - touchOriginRef.current.y);
+    if (dx > 10 || dy > 10) {
+      clearLongPress();
+    }
+  };
+
+  const attachments = message.attachments ?? [];
+  const hasAttachments = attachments.length > 0;
+  const hasVisualOnlyMedia =
+    !message.isDeleted &&
+    !message.text &&
+    hasAttachments &&
+    attachments.every((a) => {
+      const kind = getAttachmentKind(a.type, a.url);
+      return kind === "image" || kind === "video";
+    });
+
+  const senderHue = getSenderColorVar(sender?._id, senderName);
+  const canEdit = Boolean(isOwn && !message.isDeleted && status === "sent" && message.text && onEdit);
+  const canDelete = Boolean(isOwn && !message.isDeleted && (status === "sent" || status === "error"));
+  const canReply = Boolean(onReply && status !== "sending" && !message.isDeleted);
+  const showDesktopBar =
+    !message.isDeleted && status !== "sending";
+
+  return (
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
           <div
+            id={`msg-${message._id}`}
+            data-message-id={message._id}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={clearLongPress}
+            onTouchCancel={clearLongPress}
             className={cn(
-              "flex max-w-[min(72vw,32rem)] flex-col gap-1",
-              isOwn ? "items-end" : "items-start"
+              "group/msg relative flex scroll-mt-20 items-end gap-2",
+              isOwn ? "flex-row-reverse" : "flex-row"
             )}
           >
-            {showSender && !isOwn && (
-              <span className="px-1 text-xs font-medium text-muted-foreground">
-                {senderName}
-              </span>
+            {!isOwn && (
+              <div className="w-8 shrink-0">
+                {showAvatar && (
+                  <UserAvatar user={sender} size="sm" className="mb-0.5" />
+                )}
+              </div>
             )}
 
             <div
               className={cn(
-                "msg-bubble-card overflow-hidden rounded-2xl shadow-sm transition-all duration-300",
-                isOwn
-                  ? "rounded-br-md bg-primary text-primary-foreground"
-                  : "rounded-bl-md border border-border/50 bg-card"
+                "flex max-w-[min(80vw,32rem)] min-w-0 flex-col",
+                isOwn ? "items-end" : "items-start"
               )}
             >
-              {message.isDeleted ? (
-                <p className="px-4 py-2.5 italic opacity-60 text-xs">
-                  This message was deleted
-                </p>
-              ) : (
-                <>
-                  {reply && (
-                    <MessageReplyCard
-                      reply={reply}
-                      isOwn={isOwn}
-                      onScrollToReply={handleScrollToReply}
-                    />
+              {showSender && !isOwn && (
+                <span
+                  className={cn(
+                    "mb-1 px-1 text-xs font-semibold",
+                    isDeletedSender && "italic"
                   )}
+                  style={{ color: senderHue }}
+                >
+                  {senderName}
+                </span>
+              )}
 
-                  {message.attachments && message.attachments.length > 0 && (
-                    <MessageAttachments
-                      attachments={message.attachments}
-                      isOwn={isOwn}
-                      isSending={status === "sending"}
-                      progress={progress}
-                    />
+              <div
+                className={cn(
+                  "flex items-center gap-1.5",
+                  isOwn ? "flex-row-reverse" : "flex-row"
+                )}
+              >
+                <div
+                  className={cn(
+                    "msg-bubble-card relative min-w-0 overflow-hidden border shadow-2xs transition-shadow duration-150 motion-reduce:transition-none",
+                    getBubbleCornerClasses(isOwn, groupPosition),
+                    status === "error"
+                      ? "border-destructive/60 bg-destructive-soft/30 text-foreground"
+                      : isOwn
+                        ? "border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] text-[var(--bubble-sent-foreground)]"
+                        : "border-[var(--bubble-received-border)] bg-[var(--bubble-received)] text-[var(--bubble-received-foreground)]"
                   )}
-
-                  {message.text && (
-                    <p
-                      className={cn(
-                        "px-4 py-2.5 leading-relaxed wrap-break-word whitespace-pre-wrap",
-                        !isOwn && "text-card-foreground"
+                >
+                  {message.isDeleted ? (
+                    <div className="px-3.5 py-2">
+                      <p
+                        className={cn(
+                          "flex items-center gap-1.5 text-xs italic",
+                          isOwn
+                            ? "text-[var(--bubble-sent-muted)]"
+                            : "text-[var(--bubble-received-muted)]"
+                        )}
+                      >
+                        <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>This message was deleted</span>
+                      </p>
+                      <div className="mt-1 flex justify-end">
+                        <MessageStatusBar
+                          message={message}
+                          isOwn={isOwn}
+                          isDm={isDm}
+                          isSeen={false}
+                          status={status}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {reply && (
+                        <MessageReplyCard
+                          reply={reply}
+                          isOwn={isOwn}
+                          isGroup={showSender}
+                          onScrollToReply={handleScrollToReply}
+                        />
                       )}
-                    >
-                      {message.text}
-                    </p>
+
+                      {hasAttachments && (
+                        <MessageAttachments
+                          messageId={message._id}
+                          attachments={attachments}
+                          isOwn={isOwn}
+                          isSending={status === "sending"}
+                          progress={progress}
+                          onOpenMedia={onOpenMedia}
+                        />
+                      )}
+
+                      {message.text && (
+                        <div
+                          className={cn(
+                            "px-3.5 pb-1.5 text-[14.5px] leading-relaxed",
+                            hasAttachments || reply ? "pt-1.5" : "pt-2"
+                          )}
+                        >
+                          <p className="wrap-break-word whitespace-pre-wrap">
+                            {textSegments.map((seg, idx) =>
+                              seg.kind === "link" ? (
+                                <a
+                                  key={`${idx}-${seg.href}`}
+                                  href={seg.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={cn(
+                                    "rounded-xs break-all underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                                    isOwn
+                                      ? "font-medium text-[var(--link-sent)] focus-visible:ring-offset-[var(--bubble-sent)]"
+                                      : "text-[var(--link-received)] focus-visible:ring-offset-[var(--bubble-received)]"
+                                  )}
+                                >
+                                  {seg.label}
+                                </a>
+                              ) : (
+                                <span key={idx}>{seg.value}</span>
+                              )
+                            )}
+                          </p>
+                        </div>
+                      )}
+
+                      {hasVisualOnlyMedia ? (
+                        <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-10">
+                          <MessageStatusBar
+                            message={message}
+                            isOwn={isOwn}
+                            isDm={isDm}
+                            isSeen={Boolean(isSeen)}
+                            status={status}
+                            progress={progress}
+                            overlay
+                            onCancelUpload={
+                              status === "sending" ? handleCancelUpload : undefined
+                            }
+                          />
+                        </div>
+                      ) : (
+                        <div className="px-3.5 pb-1.5 pt-0.5">
+                          <MessageStatusBar
+                            message={message}
+                            isOwn={isOwn}
+                            isDm={isDm}
+                            isSeen={Boolean(isSeen)}
+                            status={status}
+                            progress={progress}
+                            onCancelUpload={
+                              status === "sending" ? handleCancelUpload : undefined
+                            }
+                            onRetryFailed={
+                              status === "error" ? handleRetryFailed : undefined
+                            }
+                            onDeleteFailed={
+                              status === "error" ? handleDelete : undefined
+                            }
+                          />
+                        </div>
+                      )}
+
+                      {status === "error" && (
+                        <div className="flex items-center justify-between gap-3 border-t border-destructive/25 bg-destructive-soft px-3 py-1.5 text-xs text-destructive-soft-foreground">
+                          <span className="font-medium">Failed to send</span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={handleRetryFailed}
+                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold underline-offset-2 hover:bg-destructive/10 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                              Retry
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleDelete}
+                              aria-label="Remove failed message"
+                              className="inline-flex items-center rounded-md p-1 hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
-                </>
+                </div>
+
+                {showDesktopBar && (
+                  <div
+                    className={cn(
+                      "hidden shrink-0 items-center gap-0.5 rounded-full border border-border bg-card/95 p-0.5 shadow-sm backdrop-blur-xs transition-opacity duration-150 motion-reduce:transition-none md:flex",
+                      reactPopoverOpen || actionsMenuOpen
+                        ? "opacity-100"
+                        : "pointer-events-none opacity-0 group-focus-within/msg:pointer-events-auto group-focus-within/msg:opacity-100 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100"
+                    )}
+                  >
+                    <Popover
+                      open={reactPopoverOpen}
+                      onOpenChange={setReactPopoverOpen}
+                    >
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Add reaction"
+                          className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                        >
+                          <SmilePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        side="top"
+                        align={isOwn ? "end" : "start"}
+                        className="w-72 p-1.5"
+                      >
+                        <MessageReactionBar
+                          reactions={message.reactions}
+                          currentUserId={currentUserId}
+                          onReact={handleReact}
+                          mode="inline"
+                          showSeparator={false}
+                        />
+                      </PopoverContent>
+                    </Popover>
+
+                    {canReply && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Reply to message"
+                        onClick={() => onReply?.(message as PopulatedMessage)}
+                        className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                      >
+                        <Reply className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    )}
+
+                    <DropdownMenu
+                      open={actionsMenuOpen}
+                      onOpenChange={setActionsMenuOpen}
+                    >
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Message actions"
+                          className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                        >
+                          <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align={isOwn ? "end" : "start"}
+                        className="w-44"
+                      >
+                        {canReply && (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              onReply?.(message as PopulatedMessage)
+                            }
+                          >
+                            <Reply className="h-4 w-4" aria-hidden="true" />
+                            Reply
+                          </DropdownMenuItem>
+                        )}
+                        {!isDm && status === "sent" && (
+                          <DropdownMenuItem onSelect={() => setSeenByOpen(true)}>
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                            Seen by...
+                          </DropdownMenuItem>
+                        )}
+                        {message.text && (
+                          <DropdownMenuItem onSelect={handleCopy}>
+                            <Copy className="h-4 w-4" aria-hidden="true" />
+                            Copy text
+                          </DropdownMenuItem>
+                        )}
+                        {canEdit && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                onEdit?.(message as PopulatedMessage)
+                              }
+                            >
+                              <Edit className="h-4 w-4" aria-hidden="true" />
+                              Edit message
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        {canDelete && (
+                          <>
+                            {!canEdit && <DropdownMenuSeparator />}
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={handleDelete}
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              Delete message
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                )}
+              </div>
+
+              {reactionCounts.length > 0 && !message.isDeleted && (
+                <ReactionBadges
+                  reactions={reactionCounts}
+                  isOwn={isOwn}
+                  onReact={handleReact}
+                />
               )}
             </div>
+          </div>
+        </ContextMenuTrigger>
 
-            <MessageStatusBar
-              message={message}
-              isOwn={isOwn}
-              isDm={isDm}
-              isSeen={!!isSeen}
-              status={status}
-              progress={progress}
-              onCancelUpload={
-                status === "sending"
-                  ? () =>
-                      useChatStore
-                        .getState()
-                        .cancelMessageSend(message.conversationId, message.localId)
-                  : undefined
-              }
-              onRetryFailed={
-                status === "error"
-                  ? () =>
-                      void useChatStore
-                        .getState()
-                        .retryMessageSend(message.conversationId, message.localId)
-                  : undefined
-              }
-              onDeleteFailed={
-                status === "error" ? () => void handleDelete() : undefined
-              }
+        <MessageContextMenuContent
+          message={message}
+          currentUserId={currentUserId}
+          isOwn={isOwn}
+          isDm={isDm}
+          status={status}
+          onReply={onReply}
+          onReact={handleReact}
+          onOpenSeenBy={() => setSeenByOpen(true)}
+          onEdit={onEdit ? () => onEdit(message as PopulatedMessage) : undefined}
+          onDelete={handleDelete}
+          onCopy={handleCopy}
+        />
+      </ContextMenu>
+
+      {mobileSheetOpen && (
+        <Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
+          <SheetContent
+            side="bottom"
+            aria-label="Message actions"
+            className="rounded-t-3xl border-t border-border bg-popover px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          >
+            <SheetHeader className="p-0 pb-2 text-left">
+              <SheetTitle className="text-sm font-semibold">
+                Message options
+              </SheetTitle>
+              <SheetDescription className="sr-only">
+                React, reply, inspect read receipts, copy, edit, or delete this message.
+              </SheetDescription>
+            </SheetHeader>
+
+            <MessageReactionBar
+              reactions={message.reactions}
+              currentUserId={currentUserId}
+              onReact={handleReact}
+              mode="inline"
+              showSeparator={false}
             />
 
-            {reactionCounts.length > 0 && !message.isDeleted && (
-              <ReactionBadges
-                reactions={reactionCounts}
-                isOwn={isOwn}
-                onReact={(emoji) => void handleReact(emoji)}
-              />
-            )}
-          </div>
-        </div>
-      </ContextMenuTrigger>
+            <div className="mt-2 space-y-1 border-t border-border pt-2">
+              {canReply && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSheetOpen(false);
+                    onReply?.(message as PopulatedMessage);
+                  }}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-foreground hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Reply className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Reply</span>
+                </button>
+              )}
+              {!isDm && status === "sent" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSheetOpen(false);
+                    setSeenByOpen(true);
+                  }}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-foreground hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Eye className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Seen by...</span>
+                </button>
+              )}
+              {message.text && (
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-foreground hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Copy className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Copy text</span>
+                </button>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSheetOpen(false);
+                    onEdit?.(message as PopulatedMessage);
+                  }}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-foreground hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <Edit className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Edit message</span>
+                </button>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-destructive/25 bg-destructive-soft px-3 py-2 text-left text-sm font-medium text-destructive-soft-foreground hover:bg-destructive-soft/80 focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:outline-none"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Delete message</span>
+                </button>
+              )}
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
 
-      <MessageContextMenuContent
-        message={message}
-        isOwn={isOwn}
-        isDm={isDm}
-        status={status}
-        participants={participants}
-        onReply={onReply}
-        onReact={(emoji) => void handleReact(emoji)}
-        onEdit={onEdit ? () => onEdit(message as PopulatedMessage) : undefined}
-        onDelete={() => void handleDelete()}
-        onCopy={() => {
-          void navigator.clipboard.writeText(message.text ?? "");
-          toast.success("Text copied to clipboard");
-        }}
-      />
-    </ContextMenu>
+      {seenByOpen && (
+        <SeenByModal
+          open={seenByOpen}
+          onOpenChange={setSeenByOpen}
+          readBy={message.readBy}
+          participants={participants}
+        />
+      )}
+    </>
   );
 }
+
+export const MessageBubble = memo(MessageBubbleComponent);
+MessageBubble.displayName = "MessageBubble";

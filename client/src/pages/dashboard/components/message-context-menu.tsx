@@ -1,27 +1,21 @@
-import { useState } from "react";
-import { Edit, Eye, Reply, Trash2 } from "lucide-react";
+import { Copy, Edit, Eye, Reply, Trash2 } from "lucide-react";
 import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
-import useAuth from "@/context/auth.context";
-import type {
-  MessageWithStatus,
-  PopulatedMessage,
-  PublicUser,
-} from "@/types/chat";
+import type { MessageWithStatus, PopulatedMessage } from "@/types/chat";
 import { MessageReactionBar } from "./message-reaction-bar";
-import { SeenByModal } from "./seen-by-modal";
 
 type MessageContextMenuContentProps = {
   message: PopulatedMessage | MessageWithStatus;
+  currentUserId: string;
   isOwn: boolean;
   isDm: boolean;
   status: string;
-  participants?: (PublicUser | null)[];
   onReply?: (msg: PopulatedMessage) => void;
   onReact: (emoji: string) => void;
+  onOpenSeenBy: () => void;
   onEdit?: () => void;
   onDelete: () => void;
   onCopy: () => void;
@@ -29,20 +23,17 @@ type MessageContextMenuContentProps = {
 
 export function MessageContextMenuContent({
   message,
+  currentUserId,
   isOwn,
   isDm,
   status,
-  participants,
   onReply,
   onReact,
+  onOpenSeenBy,
   onEdit,
   onDelete,
   onCopy,
 }: MessageContextMenuContentProps) {
-  const { accessTokenPayload } = useAuth();
-  const currentUserId = accessTokenPayload?.sub;
-  const [isViewsOpen, setIsViewsOpen] = useState(false);
-
   return (
     <ContextMenuContent className="w-60">
       {status !== "sending" && !message.isDeleted && (
@@ -61,19 +52,17 @@ export function MessageContextMenuContent({
       )}
 
       {!isDm && status === "sent" && !message.isDeleted && (
-        <ContextMenuItem
-          onSelect={(e) => {
-            e.preventDefault();
-            setIsViewsOpen(true);
-          }}
-        >
+        <ContextMenuItem onSelect={onOpenSeenBy}>
           <Eye className="mr-2 h-4 w-4" />
           Seen by...
         </ContextMenuItem>
       )}
 
       {message.text && !message.isDeleted && (
-        <ContextMenuItem onClick={onCopy}>Copy text</ContextMenuItem>
+        <ContextMenuItem onClick={onCopy}>
+          <Copy className="mr-2 h-4 w-4" />
+          Copy text
+        </ContextMenuItem>
       )}
 
       {isOwn && !message.isDeleted && (status === "sent" || status === "error") && (
@@ -91,13 +80,6 @@ export function MessageContextMenuContent({
           </ContextMenuItem>
         </>
       )}
-
-      <SeenByModal
-        open={isViewsOpen}
-        onOpenChange={setIsViewsOpen}
-        readBy={message.readBy}
-        participants={participants}
-      />
     </ContextMenuContent>
   );
 }

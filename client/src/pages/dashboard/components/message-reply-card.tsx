@@ -1,32 +1,67 @@
-import type { PopulatedMessage } from '@/types/chat';
-import { getAttachmentPreviewLabel } from '@/lib/attachment-utils';
-import { cn } from '@/lib/utils';
+import { getAttachmentPreviewLabel } from "@/lib/attachment-utils";
+import { DELETED_USER_NAME, getSenderColorVar, getUserDisplayName } from "@/lib/chat-utils";
+import { cn } from "@/lib/utils";
+import type { PopulatedMessage } from "@/types/chat";
 
 type MessageReplyCardProps = {
   reply: PopulatedMessage;
   isOwn: boolean;
+  isGroup?: boolean;
   onScrollToReply: () => void;
 };
 
-export function MessageReplyCard({ reply, isOwn, onScrollToReply }: MessageReplyCardProps) {
+/**
+ * Clickable quoted reply preview using Option B quote tokens with AA dark-mode
+ * contrast for both active and deleted original messages.
+ */
+export function MessageReplyCard({
+  reply,
+  isOwn,
+  isGroup = false,
+  onScrollToReply,
+}: MessageReplyCardProps) {
+  const senderName = getUserDisplayName(reply.senderId);
+  const isDeletedSender = !reply.senderId || senderName === DELETED_USER_NAME;
+  const senderColor = isDeletedSender
+    ? "var(--bubble-quote-accent)"
+    : isGroup
+      ? getSenderColorVar(reply.senderId?._id, senderName)
+      : "var(--bubble-quote-accent)";
+
+  const previewText = reply.isDeleted
+    ? "This message was deleted"
+    : reply.text?.trim() || getAttachmentPreviewLabel(reply.attachments) || "Message";
+
   return (
-    <div
+    <button
+      type="button"
       onClick={onScrollToReply}
+      aria-label={`Jump to replied message from ${senderName}`}
       className={cn(
-        'flex flex-col border-l-4 px-3 py-1.5 text-xs cursor-pointer hover:opacity-90 select-none transition-all duration-150 m-1.5 rounded-r-md',
+        "m-1.5 flex w-[calc(100%-0.75rem)] cursor-pointer flex-col rounded-r-lg border-l-[3px] px-2.5 py-1.5 text-left text-xs transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         isOwn
-          ? 'border-primary-foreground/50 bg-primary-foreground/15 text-primary-foreground'
-          : 'border-primary bg-muted/80 text-card-foreground'
+          ? "border-l-[var(--quote-sent-bar)] bg-[var(--quote-sent-bg)] text-[var(--quote-sent-foreground)] hover:opacity-95 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bubble-sent)]"
+          : "border-l-[var(--quote-received-bar)] bg-[var(--quote-received-bg)] text-[var(--bubble-received-foreground)] hover:opacity-95 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bubble-received)]"
       )}
     >
-      <span className={cn('font-semibold text-[11px] mb-0.5', isOwn ? 'text-primary-foreground/90' : 'text-primary')}>
-        {reply.senderId?.name ?? 'Deleted user'}
+      <span
+        className="mb-0.5 truncate text-[11px] font-semibold"
+        style={{ color: senderColor }}
+      >
+        {senderName}
       </span>
-      <p className="line-clamp-2 opacity-85 leading-normal">
-        {reply.isDeleted
-          ? 'This message was deleted'
-          : reply.text?.trim() || getAttachmentPreviewLabel(reply.attachments) || 'Message'}
+      <p
+        className={cn(
+          "line-clamp-2 leading-snug",
+          reply.isDeleted
+            ? "italic text-[var(--bubble-quote-accent)]"
+            : isOwn
+              ? "text-[var(--quote-sent-muted)]"
+              : "text-[var(--bubble-received-muted)]"
+        )}
+      >
+        {previewText}
       </p>
-    </div>
+    </button>
   );
 }
