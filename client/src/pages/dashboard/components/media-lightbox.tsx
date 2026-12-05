@@ -1,0 +1,190 @@
+import { useEffect, useRef, type RefObject } from "react";
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useModalFocusTrap } from "@/hooks/use-focus-trap";
+import { formatFileSize } from "@/lib/attachment-utils";
+import type { LightboxMediaItem } from "@/lib/message-stream-utils";
+
+type MediaLightboxProps = {
+  items: LightboxMediaItem[];
+  activeIndex: number;
+  onChangeIndex: (index: number) => void;
+  onClose: () => void;
+  restoreFocusRef?: RefObject<HTMLElement | null>;
+};
+
+/**
+ * Full-screen lazy-loaded media viewer with keyboard navigation (Esc, Left,
+ * Right arrows), strict focus trapping, and focus restoration to the opener.
+ */
+export function MediaLightbox({
+  items,
+  activeIndex,
+  onChangeIndex,
+  onClose,
+  restoreFocusRef,
+}: MediaLightboxProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const isOpen = items.length > 0 && activeIndex >= 0 && activeIndex < items.length;
+  const current = isOpen ? items[activeIndex] : null;
+  const hasMultiple = items.length > 1;
+
+  useModalFocusTrap({
+    active: isOpen,
+    containerRef,
+    restoreFocusRef,
+    onClose,
+  });
+
+  useEffect(() => {
+    if (!isOpen || !hasMultiple) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.target instanceof HTMLVideoElement) return;
+
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        onChangeIndex((activeIndex - 1 + items.length) % items.length);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        onChangeIndex((activeIndex + 1) % items.length);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, hasMultiple, activeIndex, items.length, onChangeIndex]);
+
+  if (!current) return null;
+
+  const handlePrev = () => {
+    onChangeIndex((activeIndex - 1 + items.length) % items.length);
+  };
+
+  const handleNext = () => {
+    onChangeIndex((activeIndex + 1) % items.length);
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Media preview: ${current.name}`}
+      tabIndex={-1}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-(--z-lightbox) flex flex-col bg-lightbox-scrim text-[#F7F5F4] backdrop-blur-xs outline-none"
+    >
+      <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          {hasMultiple && (
+            <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold tabular-nums">
+              {activeIndex + 1} / {items.length}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-[#F7F5F4]">
+              {current.name}
+            </p>
+            {current.size ? (
+              <p className="text-[11px] text-white/70 tabular-nums">
+                {formatFileSize(current.size)}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            asChild
+            className="h-9 w-9 rounded-full text-[#F7F5F4] hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <a
+              href={current.url}
+              download={current.name}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Download ${current.name}`}
+            >
+              <Download className="h-4.5 w-4.5" aria-hidden="true" />
+            </a>
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label="Close media preview"
+            className="h-9 w-9 rounded-full text-[#F7F5F4] hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </div>
+      </header>
+
+      <div
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            onClose();
+          }
+        }}
+        className="relative flex min-h-0 flex-1 items-center justify-center p-4 sm:px-16"
+      >
+        {hasMultiple && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={handlePrev}
+            aria-label="Previous media"
+            className="absolute left-3 z-10 h-11 w-11 rounded-full bg-black/50 text-[#F7F5F4] backdrop-blur-xs hover:bg-black/75 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+          </Button>
+        )}
+
+        {current.kind === "video" ? (
+          <video
+            key={current.id}
+            src={current.url}
+            controls
+            autoPlay
+            playsInline
+            className="max-h-[calc(100dvh-7rem)] max-w-full rounded-xl bg-black shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-white"
+          />
+        ) : (
+          <img
+            key={current.id}
+            src={current.url}
+            alt={current.name}
+            className="max-h-[calc(100dvh-7rem)] max-w-full rounded-xl object-contain shadow-2xl select-none"
+          />
+        )}
+
+        {hasMultiple && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={handleNext}
+            aria-label="Next media"
+            className="absolute right-3 z-10 h-11 w-11 rounded-full bg-black/50 text-[#F7F5F4] backdrop-blur-xs hover:bg-black/75 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <ChevronRight className="h-6 w-6" aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default MediaLightbox;
