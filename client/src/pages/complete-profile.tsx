@@ -101,7 +101,7 @@ export default function CompleteProfilePage() {
       try {
         await completeProfile(formData);
         toast.success("Profile completed! Welcome to ChatX.");
-        navigate("/", { replace: true });
+        navigate("/chat", { replace: true });
       } catch (err) {
         const msg = getAuthErrorMessage(err, "Failed to save profile details.");
         setFormError(msg);

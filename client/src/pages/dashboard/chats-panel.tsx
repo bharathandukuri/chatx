@@ -15,6 +15,7 @@ type ChatsPanelProps = {
   filter: ConversationFilter;
   setNewGroupOpen: (open: boolean) => void;
   setNewDmOpen: (open: boolean) => void;
+  onSelectConversation?: (conversationId: string) => void;
 };
 
 export function ChatsPanel({
@@ -22,6 +23,7 @@ export function ChatsPanel({
   filter,
   setNewDmOpen,
   setNewGroupOpen,
+  onSelectConversation,
 }: ChatsPanelProps) {
   const [query, setQuery] = useState("");
 
@@ -69,6 +71,7 @@ export function ChatsPanel({
         currentUserId={currentUserId}
         searchQuery={query}
         filter={filter}
+        onSelectConversation={onSelectConversation}
       />
     </div>
   );

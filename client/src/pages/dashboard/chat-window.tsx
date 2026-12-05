@@ -14,13 +14,21 @@ import type {
 type ChatWindowProps = {
   conversation: PopulatedConversation | null;
   currentUser: PublicUser | null;
+  routeStatus?: "idle" | "loading" | "ready" | "not_found";
+  hasConversations?: boolean;
   onBack?: () => void;
+  onStartDm?: () => void;
+  onCreateGroup?: () => void;
 };
 
 export function ChatWindow({
   conversation,
   currentUser,
+  routeStatus = "idle",
+  hasConversations = true,
   onBack,
+  onStartDm,
+  onCreateGroup,
 }: ChatWindowProps) {
   const [replyingTo, setReplyingTo] = useState<PopulatedMessage | null>(null);
   const [editingMessage, setEditingMessage] =
@@ -38,8 +46,22 @@ export function ChatWindow({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isDetailOpen]);
 
+  if (routeStatus === "loading" || (routeStatus === "ready" && !currentUser)) {
+    return <EmptyChat mode="loading" onBack={onBack} />;
+  }
+
+  if (routeStatus === "not_found") {
+    return <EmptyChat mode="not_found" onBack={onBack} />;
+  }
+
   if (!conversation || !currentUser) {
-    return <EmptyChat />;
+    return (
+      <EmptyChat
+        mode={hasConversations ? "no_selection" : "no_conversations"}
+        onStartDm={onStartDm}
+        onCreateGroup={onCreateGroup}
+      />
+    );
   }
 
   const isDm = !conversation.isGroup;

@@ -44,7 +44,9 @@ export function App() {
       <Route path="/privacy" element={<PrivacyPolicy />} />
 
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<Dashboard />} />
+        <Route path="/" element={<Navigate to="/chat" replace />} />
+        <Route path="/chat" element={<Dashboard />} />
+        <Route path="/chat/:conversationId" element={<Dashboard />} />
         <Route path="/complete-profile" element={<CompleteProfile />} />
 
         <Route path="/settings" element={<SettingsLayout />}>

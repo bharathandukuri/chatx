@@ -13,10 +13,14 @@ import { showApiError } from "@/lib/api-error";
 export interface ConversationsSlice {
   conversations: PopulatedConversation[];
   isLoadingConversations: boolean;
+  hasLoadedConversations: boolean;
   mutedConversationIds: string[];
   fetchConversations: () => Promise<void>;
-  createConversation: (name: string, participantIds: string[]) => Promise<void>;
-  startDm: (participantId: string) => Promise<void>;
+  createConversation: (
+    name: string,
+    participantIds: string[]
+  ) => Promise<PopulatedConversation | null>;
+  startDm: (participantId: string) => Promise<PopulatedConversation | null>;
   onConversationCreated: (conversation: PopulatedConversation) => void;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
   setConversationArchived: (conversationId: string, archived: boolean) => void;
@@ -32,6 +36,7 @@ export const createConversationsSlice: StateCreator<
 > = (set, get) => ({
   conversations: [],
   isLoadingConversations: false,
+  hasLoadedConversations: false,
   mutedConversationIds: (() => {
     try {
       return JSON.parse(localStorage.getItem("muted-conversations") || "[]");
@@ -49,14 +54,14 @@ export const createConversationsSlice: StateCreator<
       showApiError(err, "Failed to load conversations");
       console.error(err);
     } finally {
-      set({ isLoadingConversations: false });
+      set({ isLoadingConversations: false, hasLoadedConversations: true });
     }
   },
 
   createConversation: async (name, participantIds) => {
     try {
       const res = await createGroup({ name, participants: participantIds });
-      const newConversation = res.data?.conversation;
+      const newConversation = res.data?.conversation ?? null;
       if (newConversation) {
         set((state) => ({
           conversations: [
@@ -64,18 +69,19 @@ export const createConversationsSlice: StateCreator<
             ...state.conversations.filter((c) => c._id !== newConversation._id),
           ],
         }));
-        get().setActiveConversation(newConversation._id);
       }
+      return newConversation;
     } catch (err) {
       showApiError(err, "Failed to create group");
+      return null;
     }
   },
 
   startDm: async (participantId) => {
     try {
       const res = await createOrGetDm(participantId);
-      const conversation = res.data?.conversation;
-      if (!conversation) return;
+      const conversation = res.data?.conversation ?? null;
+      if (!conversation) return null;
 
       set((state) => ({
         conversations: [
@@ -83,9 +89,10 @@ export const createConversationsSlice: StateCreator<
           ...state.conversations.filter((c) => c._id !== conversation._id),
         ],
       }));
-      get().setActiveConversation(conversation._id);
+      return conversation;
     } catch (err) {
       showApiError(err, "Failed to start conversation");
+      return null;
     }
   },
 

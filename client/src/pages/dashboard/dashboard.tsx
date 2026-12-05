@@ -1,8 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGetMe } from "@/api/hooks/user";
 import { useChatSocket } from "@/hooks/use-chat-socket";
 import { cn } from "@/lib/utils";
 import { toPublicUser } from "@/lib/chat-utils";
+import {
+  CHAT_BASE_PATH,
+  getChatPath,
+  resolveChatRouteState,
+  resolveTabForConversation,
+} from "@/lib/chat-routes";
 import { AppNav } from "@/pages/dashboard/app-nav";
 import { ChatWindow } from "@/pages/dashboard/chat-window";
 import { ChatsPanel } from "@/pages/dashboard/chats-panel";
@@ -11,7 +17,7 @@ import { NewGroupDialog } from "@/pages/dashboard/new-group-dialog";
 import { useChatStore } from "@/store/chat";
 import useAuth from "@/context/auth.context";
 import type { PublicUser } from "@/types/chat";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 export default function DashboardPage() {
   const [filter, setFilter] = useState<"dm" | "groups">("dm");
@@ -19,11 +25,21 @@ export default function DashboardPage() {
   const [newDmOpen, setNewDmOpen] = useState(false);
   const { data: meData } = useGetMe();
   const { logout } = useAuth();
+  const { conversationId: routeConversationId } = useParams<{
+    conversationId?: string;
+  }>();
+  const syncedRouteIdRef = useRef<string | null>(null);
 
   useChatSocket();
 
   const fetchConversations = useChatStore((s) => s.fetchConversations);
   const conversations = useChatStore((state) => state.conversations);
+  const isLoadingConversations = useChatStore(
+    (state) => state.isLoadingConversations
+  );
+  const hasLoadedConversations = useChatStore(
+    (state) => state.hasLoadedConversations
+  );
   const activeConversationId = useChatStore(
     (state) => state.activeConversationId
   );
@@ -35,13 +51,26 @@ export default function DashboardPage() {
     ? toPublicUser(meData.data.user)
     : null;
 
-  const activeConversation = useMemo(
+  const routeState = useMemo(
     () =>
-      conversations.find((item) => item._id === activeConversationId) ?? null,
-    [conversations, activeConversationId]
+      resolveChatRouteState({
+        routeConversationId,
+        conversations,
+        hasLoadedConversations,
+        isLoadingConversations,
+      }),
+    [
+      routeConversationId,
+      conversations,
+      hasLoadedConversations,
+      isLoadingConversations,
+    ]
   );
 
-  const showChatOnMobile = !!activeConversation;
+  const activeConversation =
+    routeState.status === "ready" ? routeState.conversation : null;
+
+  const showChatOnMobile = Boolean(routeConversationId);
 
   const navigate = useNavigate();
   const setCurrentUserId = useChatStore((s) => s.setCurrentUserId);
@@ -55,6 +84,28 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchConversations();
   }, [fetchConversations]);
+
+  useEffect(() => {
+    if (routeState.status === "ready") {
+      if (activeConversationId !== routeState.conversation._id) {
+        setActiveConversation(routeState.conversation._id);
+      }
+      if (syncedRouteIdRef.current !== routeState.conversation._id) {
+        syncedRouteIdRef.current = routeState.conversation._id;
+        setFilter((current) =>
+          resolveTabForConversation(current, routeState.conversation)
+        );
+      }
+      return;
+    }
+
+    if (routeState.status === "idle" || routeState.status === "not_found") {
+      syncedRouteIdRef.current = null;
+      if (activeConversationId !== null) {
+        setActiveConversation(null);
+      }
+    }
+  }, [routeState, activeConversationId, setActiveConversation]);
 
   useEffect(() => {
     return () => {
@@ -95,6 +146,7 @@ export default function DashboardPage() {
             filter={filter}
             setNewGroupOpen={setNewGroupOpen}
             setNewDmOpen={setNewDmOpen}
+            onSelectConversation={(id) => navigate(getChatPath(id))}
           />
         </aside>
 
@@ -107,7 +159,11 @@ export default function DashboardPage() {
           <ChatWindow
             conversation={activeConversation}
             currentUser={currentUser}
-            onBack={() => setActiveConversation(null)}
+            routeStatus={routeState.status}
+            hasConversations={conversations.length > 0}
+            onBack={() => navigate(CHAT_BASE_PATH)}
+            onStartDm={() => setNewDmOpen(true)}
+            onCreateGroup={() => setNewGroupOpen(true)}
           />
         </main>
       </div>

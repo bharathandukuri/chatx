@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
+import { getChatPath } from "@/lib/chat-routes";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +23,7 @@ type NewDmDialogProps = {
 
 export function NewDmDialog({ open, onOpenChange }: NewDmDialogProps) {
   const [search, setSearch] = useState("");
+  const navigate = useNavigate();
   const startDm = useChatStore((state) => state.startDm);
 
   const { data, isFetching, fetchNextPage, hasNextPage, isFetchingNextPage } =
@@ -32,9 +35,12 @@ export function NewDmDialog({ open, onOpenChange }: NewDmDialogProps) {
   );
 
   const handleSelect = async (user: User) => {
-    await startDm(user._id);
+    const conversation = await startDm(user._id);
     setSearch("");
     onOpenChange(false);
+    if (conversation) {
+      navigate(getChatPath(conversation._id));
+    }
   };
 
   return (

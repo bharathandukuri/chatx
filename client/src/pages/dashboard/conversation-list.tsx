@@ -13,12 +13,14 @@ type ConversationListProps = {
   currentUserId?: string;
   searchQuery?: string;
   filter: ConversationFilter;
+  onSelectConversation?: (conversationId: string) => void;
 };
 
 export function ConversationList({
   currentUserId,
   searchQuery = "",
   filter,
+  onSelectConversation,
 }: ConversationListProps) {
   const conversations = useChatStore((state) => state.conversations);
   const isLoading = useChatStore((state) => state.isLoadingConversations);
@@ -134,7 +136,13 @@ export function ConversationList({
                 conversation={conversation}
                 currentUserId={currentUserId}
                 isActive={conversation._id === activeId}
-                onSelect={() => setActiveConversation(conversation._id)}
+                onSelect={() => {
+                  if (onSelectConversation) {
+                    onSelectConversation(conversation._id);
+                  } else {
+                    setActiveConversation(conversation._id);
+                  }
+                }}
                 isArchived={conversation.archivedBy?.includes(
                   currentUserId ?? ""
                 )}

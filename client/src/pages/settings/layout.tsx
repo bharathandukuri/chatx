@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { getChatPath } from "@/lib/chat-routes";
+import { useChatStore } from "@/store/chat";
 import {
   ArrowLeft,
   Bell,
@@ -90,6 +92,8 @@ export default function SettingsLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const activeConversationId = useChatStore((s) => s.activeConversationId);
+  const backToChatPath = getChatPath(activeConversationId);
 
   const activeLabel =
     settingsNav.find((item) => item.to === pathname)?.label || "Settings";
@@ -102,7 +106,7 @@ export default function SettingsLayout() {
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => navigate("/")}
+            onClick={() => navigate(backToChatPath)}
             aria-label="Back to chat"
             className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-row-hover hover:text-foreground"
           >
@@ -128,8 +132,8 @@ export default function SettingsLayout() {
               type="button"
               variant="ghost"
               size="icon"
-              onClick={() => navigate(-1)}
-              aria-label="Go back"
+              onClick={() => navigate(backToChatPath)}
+              aria-label="Back to chat"
               className="h-9 w-9 shrink-0 rounded-lg"
             >
               <ArrowLeft className="h-5 w-5" />

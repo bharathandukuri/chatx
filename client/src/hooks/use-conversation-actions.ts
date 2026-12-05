@@ -1,3 +1,4 @@
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   archiveConversation,
@@ -5,6 +6,7 @@ import {
   leaveConversation,
   unarchiveConversation,
 } from "@/api/methods/conversation";
+import { CHAT_BASE_PATH } from "@/lib/chat-routes";
 import { executeLeaveGroup } from "@/lib/conversation-actions";
 import { useChatStore } from "@/store/chat";
 import type { PopulatedConversation } from "@/types/chat";
@@ -25,6 +27,10 @@ type LeaveOptions = {
  * so list items and detail panels avoid calling axios methods directly.
  */
 export function useConversationActions() {
+  const navigate = useNavigate();
+  const { conversationId: routeConversationId } = useParams<{
+    conversationId?: string;
+  }>();
   const markConversationRead = useChatStore((s) => s.markConversationRead);
   const setConversationArchived = useChatStore((s) => s.setConversationArchived);
   const removeConversationLocally = useChatStore(
@@ -74,6 +80,9 @@ export function useConversationActions() {
     try {
       await deleteConversation(conversationId);
       removeConversationLocally(conversationId);
+      if (routeConversationId === conversationId) {
+        navigate(CHAT_BASE_PATH, { replace: true });
+      }
       onSuccess?.();
       toast.success(successMessage);
     } catch (err) {
@@ -91,7 +100,12 @@ export function useConversationActions() {
       leaveConversationFn: leaveConversation,
       onConversationUpdated,
       removeConversationLocally,
-      onClose,
+      onClose: () => {
+        if (routeConversationId === conversationId) {
+          navigate(CHAT_BASE_PATH, { replace: true });
+        }
+        onClose();
+      },
       onSuccess: (msg) => toast.success(msg),
       onError: (msg) => toast.error(msg),
     });

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Check, Search, X } from "lucide-react";
+import { getChatPath } from "@/lib/chat-routes";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +29,7 @@ export function NewGroupDialog({ open, onOpenChange }: NewGroupDialogProps) {
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<User[]>([]);
+  const navigate = useNavigate();
 
   const createConversation = useChatStore((state) => state.createConversation);
 
@@ -52,7 +55,7 @@ export function NewGroupDialog({ open, onOpenChange }: NewGroupDialogProps) {
     const groupName = name.trim();
     if (groupName.length < 3 || selected.length === 0) return;
 
-    await createConversation(
+    const created = await createConversation(
       groupName,
       selected.map((user) => user._id)
     );
@@ -61,6 +64,9 @@ export function NewGroupDialog({ open, onOpenChange }: NewGroupDialogProps) {
     setSearch("");
     setSelected([]);
     onOpenChange(false);
+    if (created) {
+      navigate(getChatPath(created._id));
+    }
   };
 
   const canCreate = name.trim().length >= 3 && selected.length > 0;

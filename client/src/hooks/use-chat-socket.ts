@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useSocket } from "@/context/socket.context";
+import { getChatPath } from "@/lib/chat-routes";
 import { normalizeSocketMessage } from "@/lib/chat-utils";
 import {
   notifyIncomingMessage,
@@ -17,6 +19,7 @@ import type { PopulatedConversation, PopulatedMessage } from "@/types/chat";
 
 export function useChatSocket() {
   const { socket } = useSocket();
+  const navigate = useNavigate();
 
   useEffect(() => {
     void requestNotificationPermissionIfEnabled();
@@ -31,7 +34,7 @@ export function useChatSocket() {
         currentUserId: chatStore.currentUserId,
         mutedConversationIds: chatStore.mutedConversationIds,
         onOpenConversation: (conversationId) => {
-          void useChatStore.getState().setActiveConversation(conversationId);
+          navigate(getChatPath(conversationId));
         },
       });
     };
@@ -151,5 +154,5 @@ export function useChatSocket() {
       socket.off(SocketEvent.CONVERSATION_UPDATED, onConversationUpdated);
       socket.off(SocketEvent.CONVERSATION_REMOVED, onConversationRemoved);
     };
-  }, [socket]);
+  }, [socket, navigate]);
 }

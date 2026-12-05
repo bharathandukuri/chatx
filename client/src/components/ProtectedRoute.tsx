@@ -39,7 +39,7 @@ export function ProtectedRoute() {
   }
 
   if (isProfileComplete && onCompleteProfilePage) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/chat" replace />;
   }
 
   return <Outlet />;

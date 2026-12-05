@@ -17,6 +17,7 @@ export type ConversationMessages = {
 export interface ChatStore {
   conversations: PopulatedConversation[];
   isLoadingConversations: boolean;
+  hasLoadedConversations: boolean;
   messages: Record<string, ConversationMessages>;
   activeConversationId: string | null;
   mutedConversationIds: string[];
@@ -38,8 +39,11 @@ export interface ChatStore {
   cancelMessageSend: (conversationId: string, localId: string) => void;
   retryMessageSend: (conversationId: string, localId: string) => Promise<void>;
 
-  createConversation: (name: string, participantIds: string[]) => void;
-  startDm: (participantId: string) => Promise<void>;
+  createConversation: (
+    name: string,
+    participantIds: string[]
+  ) => Promise<PopulatedConversation | null>;
+  startDm: (participantId: string) => Promise<PopulatedConversation | null>;
 
   onNewMessage: (message: PopulatedMessage) => void;
   onUploadProgress: (data: { localId: string; progress: number }) => void;

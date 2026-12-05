@@ -39,7 +39,7 @@ export function LegalPageShell({
     setTheme(isCurrentlyDark ? "light" : "dark");
   };
 
-  const backTarget = isAuthenticated ? "/" : "/auth/login";
+  const backTarget = isAuthenticated ? "/chat" : "/auth/login";
   const backLabel = isAuthenticated ? "Back to ChatX" : "Back to Sign in";
 
   return (

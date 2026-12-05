@@ -37,6 +37,7 @@ export const useChatStore = create<ChatStore>()(
       set({
         conversations: [],
         isLoadingConversations: false,
+        hasLoadedConversations: false,
         messages: {},
         activeConversationId: null,
         currentUserId: null,
