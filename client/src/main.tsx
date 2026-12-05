@@ -20,7 +20,7 @@ createRoot(document.getElementById("root")!).render(
           <SocketProvider>
             <TooltipProvider>
               <App />
-              <Toaster richColors position="top-right" />
+              <Toaster richColors />
             </TooltipProvider>
           </SocketProvider>
         </AuthProvider>
