@@ -141,7 +141,7 @@ export default function DashboardPage() {
           inert={isDetailOverlayOpen}
           aria-hidden={isDetailOverlayOpen || undefined}
           className={cn(
-            "flex min-h-0 min-w-0 w-full shrink-0 flex-col border-border bg-sidebar md:w-[280px] md:border-r min-[900px]:w-[300px] lg:w-80 xl:w-[340px]",
+            "conv-sidebar-width flex min-h-0 min-w-0 shrink-0 flex-col border-border bg-sidebar md:border-r",
             showChatOnMobile ? "hidden md:flex" : "flex flex-1 md:flex-none"
           )}
         >

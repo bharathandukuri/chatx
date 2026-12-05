@@ -445,6 +445,30 @@
     animation: chatx-hero-float 3.2s ease-in-out infinite;
   }
 
+  .conv-sidebar-width {
+    width: 100%;
+  }
+  @media (min-width: 768px) {
+    .conv-sidebar-width {
+      width: 280px;
+    }
+  }
+  @media (min-width: 900px) {
+    .conv-sidebar-width {
+      width: 300px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .conv-sidebar-width {
+      width: 320px;
+    }
+  }
+  @media (min-width: 1280px) {
+    .conv-sidebar-width {
+      width: 340px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .skeleton-shimmer {
       animation: none;
