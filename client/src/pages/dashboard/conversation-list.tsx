@@ -8,7 +8,9 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { filterConversations } from "@/lib/conversation-list-utils";
+import { getDashboardEmptyStatePlan } from "@/lib/nav-utils";
 import { useChatStore } from "@/store/chat";
 import type { ConversationFilter } from "@/types/chat";
 import { ConversationItem } from "./components/conversation-item";
@@ -67,6 +69,7 @@ export function ConversationList({
   const setActiveConversation = useChatStore(
     (state) => state.setActiveConversation
   );
+  const isDesktop = useMediaQuery("(min-width: 768px)");
 
   const filtered = useMemo(
     () =>
@@ -79,14 +82,32 @@ export function ConversationList({
     [conversations, currentUserId, filter, searchQuery]
   );
 
-  if (isLoading && (!hasLoaded || conversations.length === 0)) {
+  const emptyPlan = getDashboardEmptyStatePlan({
+    totalConversations: conversations.length,
+    filteredCount: filtered.length,
+    isLoading,
+    hasLoaded,
+    filter,
+    searchQuery,
+    isDesktop,
+  });
+
+  if (emptyPlan.listMode === "skeleton") {
     return <ConversationListSkeleton />;
+  }
+
+  if (emptyPlan.listMode === "desktop-no-conversations") {
+    return (
+      <div className="flex flex-1 items-center justify-center px-6 py-12 text-center">
+        <p className="text-sm text-muted-foreground">No conversations yet.</p>
+      </div>
+    );
   }
 
   const trimmedQuery = searchQuery.trim();
 
   if (filtered.length === 0) {
-    if (trimmedQuery) {
+    if (emptyPlan.listMode === "no-results" && trimmedQuery) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-2xs">

@@ -96,50 +96,73 @@ export function EmptyChat({
 
   const isFirstRun = mode === "no_conversations";
 
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-chat-canvas p-8 text-center">
-      <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-[var(--bubble-sent-border)] bg-[var(--bubble-sent)] text-[var(--bubble-quote-accent)] shadow-xs">
-        <MessageSquare className="h-9 w-9" />
+  if (!isFirstRun) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-chat-canvas p-8 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-(--bubble-sent-border) bg-(--bubble-sent) text-(--bubble-quote-accent) shadow-xs">
+          <MessageSquare className="h-8 w-8" aria-hidden="true" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+            Select a conversation
+          </h2>
+          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+            Choose a conversation on the left to read messages and reply.
+          </p>
+        </div>
       </div>
-      <div className="space-y-1.5">
-        <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
-          {isFirstRun ? "No conversations yet" : "Your messages"}
-        </h2>
-        <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-          {isFirstRun
-            ? "Start a direct chat or create a group to begin messaging."
-            : "Select a conversation on the left or start a new chat to begin messaging."}
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center bg-chat-canvas p-8 text-center">
+      <div className="flex w-full max-w-md flex-col items-center gap-5 rounded-3xl border border-border bg-card p-8 shadow-sm">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-(--bubble-sent-border) bg-(--bubble-sent) text-(--bubble-quote-accent) shadow-xs">
+          <MessageSquare className="h-8 w-8" aria-hidden="true" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+            No conversations yet
+          </h2>
+          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+            Start a direct chat or create a group to begin messaging.
+          </p>
+        </div>
+
+        {(onStartDm || onCreateGroup) && (
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {onStartDm && (
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={onStartDm}
+                className="gap-1.5"
+              >
+                <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+                Start a chat
+              </Button>
+            )}
+            {onCreateGroup && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onCreateGroup}
+                className="gap-1.5"
+              >
+                <Users className="h-4 w-4" aria-hidden="true" />
+                Create a group
+              </Button>
+            )}
+          </div>
+        )}
+
+        <p className="w-full rounded-2xl border border-border bg-muted/50 px-4 py-2.5 text-xs leading-relaxed text-muted-foreground">
+          Tip: Search teammates by name or @username, or start a group chat for
+          your project.
         </p>
       </div>
-
-      {(onStartDm || onCreateGroup) && (
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5">
-          {onStartDm && (
-            <Button
-              type="button"
-              variant={isFirstRun ? "default" : "outline"}
-              size="sm"
-              onClick={onStartDm}
-              className="gap-1.5"
-            >
-              <MessageSquarePlus className="h-4 w-4" />
-              Start a chat
-            </Button>
-          )}
-          {onCreateGroup && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onCreateGroup}
-              className="gap-1.5"
-            >
-              <Users className="h-4 w-4" />
-              Create a group
-            </Button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
