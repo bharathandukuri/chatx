@@ -136,7 +136,6 @@ function MessageBubbleComponent({
 
   const [reactPopoverOpen, setReactPopoverOpen] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-  const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [seenByOpen, setSeenByOpen] = useState(false);
 
@@ -319,7 +318,6 @@ function MessageBubbleComponent({
         longPressTimerRef.current = null;
         suppressNextClickRef.current = true;
         armPostLongPressClickGuard();
-        setContextMenuOpen(false);
         setMobileSheetOpen(true);
       }, 450);
     };
@@ -376,18 +374,17 @@ function MessageBubbleComponent({
     };
   }, []);
 
-  const handleContextMenuOpenChange = (open: boolean) => {
-    if (open && (touchLongPressActiveRef.current || mobileSheetOpen)) {
-      return;
-    }
-    setContextMenuOpen(open);
-  };
-
   const handleClickCapture = (event: React.MouseEvent) => {
     if (suppressNextClickRef.current) {
       event.preventDefault();
       event.stopPropagation();
       suppressNextClickRef.current = false;
+    }
+  };
+
+  const handleContextMenu = (event: React.MouseEvent) => {
+    if (touchLongPressActiveRef.current || mobileSheetOpen) {
+      event.preventDefault();
     }
   };
 
@@ -413,13 +410,14 @@ function MessageBubbleComponent({
 
   return (
     <>
-      <ContextMenu open={contextMenuOpen} onOpenChange={handleContextMenuOpenChange}>
-        <ContextMenuTrigger asChild>
+      <ContextMenu>
+        <ContextMenuTrigger asChild disabled={mobileSheetOpen}>
           <div
             ref={msgRowRef}
             id={`msg-${message._id}`}
             data-message-id={message._id}
             onClickCapture={handleClickCapture}
+            onContextMenu={handleContextMenu}
             className={cn(
               "group/msg relative flex scroll-mt-20 items-end gap-2",
               isOwn ? "flex-row-reverse" : "flex-row"
