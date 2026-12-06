@@ -1,7 +1,9 @@
 import { Router } from "express";
+import { ATTACHMENT_MAX_FILES } from "@/config/attachment-rules";
 import {
   deleteMessageHandler,
   editMessageHandler,
+  getConversationMediaHandler,
   getMessagesHandler,
   markMessagesReadHandler,
   reactToMessageHandler,
@@ -13,6 +15,7 @@ import { validate } from "@/middlewares/validate";
 import {
   conversationIdParamSchema,
   editMessageSchema,
+  getMessagesMediaQuerySchema,
   getMessagesQuerySchema,
   messageIdParamSchema,
   reactToMessageSchema,
@@ -25,9 +28,18 @@ router.post(
   "/:conversationId",
   authenticate,
   validate({ params: conversationIdParamSchema }),
-  uploadAttachments("attachments", 10),
+  uploadAttachments("attachments", ATTACHMENT_MAX_FILES),
   validate({ body: sendMessageSchema }),
   sendMessageToConversationHandler,
+);
+router.get(
+  "/:conversationId/media",
+  authenticate,
+  validate({
+    params: conversationIdParamSchema,
+    query: getMessagesMediaQuerySchema,
+  }),
+  getConversationMediaHandler,
 );
 router.get(
   "/:conversationId",

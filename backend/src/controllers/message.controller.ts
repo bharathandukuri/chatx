@@ -4,6 +4,7 @@ import { successResponse } from "@/utils/api-response";
 import {
   deleteMessage,
   editMessage,
+  getConversationMedia,
   getMessages,
   markMessagesRead,
   reactToMessage,
@@ -53,6 +54,31 @@ export const getMessagesHandler = asyncHandler(async (req, res) => {
   );
 
   return successResponse(res, HTTP_STATUS.OK, "Messages retrieved successfully", result);
+});
+
+export const getConversationMediaHandler = asyncHandler(async (req, res) => {
+  const { conversationId } = (req.validated?.params ?? req.params) as {
+    conversationId: string;
+  };
+  const query = (req.validated?.query ?? req.query) as {
+    cursor?: string;
+    limit?: number | string;
+    kind?: "media" | "files";
+  };
+  const result = await getConversationMedia({
+    conversationId,
+    userId: req.user!._id.toString(),
+    cursor: query.cursor,
+    limit: Number(query.limit) || 20,
+    kind: query.kind === "files" ? "files" : "media",
+  });
+
+  return successResponse(
+    res,
+    HTTP_STATUS.OK,
+    "Conversation media retrieved successfully",
+    result,
+  );
 });
 
 export const markMessagesReadHandler = asyncHandler(async (req, res) => {

@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  REPORT_REASON_MAX_LENGTH,
+  REPORT_REASON_MIN_LENGTH,
+  USER_SEARCH_MAX_LENGTH,
+  USER_SEARCH_MIN_LENGTH,
+} from "@/config/attachment-rules";
 import { validateDobString } from "@/utils/dob";
 import { emailSchema, nameSchema, passwordSchema, usernameSchema } from "./auth.schema";
 import { objectIdSchema } from "./common.schema";
@@ -23,8 +29,14 @@ export const reportUserSchema = z.object({
     z
       .string()
       .trim()
-      .min(3, "Reason must be at least 3 characters")
-      .max(500, "Reason cannot exceed 500 characters")
+      .min(
+        REPORT_REASON_MIN_LENGTH,
+        `Reason must be at least ${REPORT_REASON_MIN_LENGTH} characters`,
+      )
+      .max(
+        REPORT_REASON_MAX_LENGTH,
+        `Reason cannot exceed ${REPORT_REASON_MAX_LENGTH} characters`,
+      )
       .optional(),
   ),
 });
@@ -68,8 +80,14 @@ export const getUsersQuerySchema = z.object({
   search: z
     .string("Search query is required")
     .trim()
-    .min(2, "Search query must be at least 2 characters")
-    .max(50, "Search query cannot exceed 50 characters"),
+    .min(
+      USER_SEARCH_MIN_LENGTH,
+      `Search query must be at least ${USER_SEARCH_MIN_LENGTH} characters`,
+    )
+    .max(
+      USER_SEARCH_MAX_LENGTH,
+      `Search query cannot exceed ${USER_SEARCH_MAX_LENGTH} characters`,
+    ),
   cursor: z.preprocess(
     (val) => (val === "" ? undefined : val),
     objectIdSchema.optional(),

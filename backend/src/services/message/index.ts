@@ -2,6 +2,7 @@ export {
   assertParticipant,
   sendMessage,
   getMessages,
+  getConversationMedia,
   markMessagesRead,
 } from "./message.service";
 export {

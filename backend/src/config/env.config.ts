@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_FILE_SIZE_MB } from "@/config/attachment-rules";
 import { validateTime } from "@/utils/date-time";
 import { getEnv } from "@/utils/get-env";
 
@@ -114,7 +115,7 @@ export const env = {
     getEnv("VERIFICATION_TOKEN_EXPIRES_IN", "1h"),
   ),
 
-  MAX_FILE_SIZE_MB: getEnv("MAX_FILE_SIZE_MB", "25"),
+  MAX_FILE_SIZE_MB: getEnv("MAX_FILE_SIZE_MB", String(DEFAULT_MAX_FILE_SIZE_MB)),
   UPLOAD_DIR: getEnv("UPLOAD_DIR", "./uploads"),
   RATE_LIMIT_ENABLED:
     getEnv("RATE_LIMIT_ENABLED", "false").toLowerCase() === "true",

@@ -40,6 +40,18 @@ export const getMessagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+export const getMessagesMediaQuerySchema = z.object({
+  cursor: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z
+      .string()
+      .refine((val) => parseMessageCursor(val) !== null, "Invalid cursor")
+      .optional(),
+  ),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  kind: z.enum(["media", "files"]).default("media"),
+});
+
 export const editMessageSchema = z.object({
   text: z
     .string("Message text is required")

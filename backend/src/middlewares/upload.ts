@@ -4,6 +4,13 @@ import path from "node:path";
 import { NextFunction, Request, Response } from "express";
 import { fileTypeFromFile } from "file-type";
 import multer, { FileFilterCallback } from "multer";
+import {
+  ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION,
+  ATTACHMENT_MAX_FILES,
+  AVATAR_ACCEPTED_MIMES_BY_EXTENSION,
+  AVATAR_MAX_FILE_SIZE_MB,
+  DANGEROUS_OR_KNOWN_EXTENSIONS_LIST,
+} from "@/config/attachment-rules";
 import { env } from "@/config/env.config";
 import { storage } from "@/storage";
 import { BadRequestError, ERROR_CODES } from "@/utils/app-error";
@@ -17,22 +24,22 @@ interface UploadRule {
 
 const AVATAR_RULES: Record<string, UploadRule> = {
   ".jpg": {
-    acceptedClientMimes: ["image/jpeg", "image/jpg"],
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".jpg"],
     canonicalMime: "image/jpeg",
     expectedSniffedMimes: ["image/jpeg"],
   },
   ".jpeg": {
-    acceptedClientMimes: ["image/jpeg", "image/jpg"],
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".jpeg"],
     canonicalMime: "image/jpeg",
     expectedSniffedMimes: ["image/jpeg"],
   },
   ".png": {
-    acceptedClientMimes: ["image/png"],
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".png"],
     canonicalMime: "image/png",
     expectedSniffedMimes: ["image/png"],
   },
   ".webp": {
-    acceptedClientMimes: ["image/webp"],
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".webp"],
     canonicalMime: "image/webp",
     expectedSniffedMimes: ["image/webp"],
   },
@@ -41,90 +48,73 @@ const AVATAR_RULES: Record<string, UploadRule> = {
 const ATTACHMENT_RULES: Record<string, UploadRule> = {
   ...AVATAR_RULES,
   ".gif": {
-    acceptedClientMimes: ["image/gif"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".gif"],
     canonicalMime: "image/gif",
     expectedSniffedMimes: ["image/gif"],
   },
   ".avif": {
-    acceptedClientMimes: ["image/avif"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".avif"],
     canonicalMime: "image/avif",
     expectedSniffedMimes: ["image/avif"],
   },
   ".mp4": {
-    acceptedClientMimes: ["video/mp4"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mp4"],
     canonicalMime: "video/mp4",
     expectedSniffedMimes: ["video/mp4"],
   },
   ".mov": {
-    acceptedClientMimes: ["video/quicktime"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mov"],
     canonicalMime: "video/quicktime",
     expectedSniffedMimes: ["video/quicktime"],
   },
   ".webm": {
-    acceptedClientMimes: ["video/webm", "audio/webm"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".webm"],
     canonicalMime: (clientMime) =>
       clientMime.toLowerCase().startsWith("audio/") ? "audio/webm" : "video/webm",
     expectedSniffedMimes: ["video/webm", "audio/webm"],
   },
   ".mkv": {
-    acceptedClientMimes: [
-      "video/x-matroska",
-      "video/matroska",
-      "application/octet-stream",
-    ],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mkv"],
     canonicalMime: "video/x-matroska",
     expectedSniffedMimes: ["video/x-matroska", "video/matroska"],
   },
   ".mp3": {
-    acceptedClientMimes: ["audio/mpeg", "audio/mp3"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mp3"],
     canonicalMime: "audio/mpeg",
     expectedSniffedMimes: ["audio/mpeg"],
   },
   ".wav": {
-    acceptedClientMimes: [
-      "audio/wav",
-      "audio/x-wav",
-      "audio/wave",
-      "audio/vnd.wave",
-    ],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".wav"],
     canonicalMime: "audio/wav",
     expectedSniffedMimes: ["audio/vnd.wave", "audio/wav", "audio/x-wav"],
   },
   ".ogg": {
-    acceptedClientMimes: ["audio/ogg", "application/ogg"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".ogg"],
     canonicalMime: "audio/ogg",
     expectedSniffedMimes: ["audio/ogg", "application/ogg", "video/ogg"],
   },
   ".m4a": {
-    acceptedClientMimes: ["audio/mp4", "audio/x-m4a", "audio/m4a"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".m4a"],
     canonicalMime: "audio/mp4",
     expectedSniffedMimes: ["audio/mp4", "audio/x-m4a", "video/mp4"],
   },
   ".aac": {
-    acceptedClientMimes: ["audio/aac", "audio/x-aac"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".aac"],
     canonicalMime: "audio/aac",
     expectedSniffedMimes: ["audio/aac", "audio/x-aac", "audio/x-hx-aac-adts"],
   },
   ".pdf": {
-    acceptedClientMimes: ["application/pdf"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".pdf"],
     canonicalMime: "application/pdf",
     expectedSniffedMimes: ["application/pdf"],
   },
   ".zip": {
-    acceptedClientMimes: [
-      "application/zip",
-      "application/x-zip-compressed",
-      "multipart/x-zip",
-      "application/octet-stream",
-    ],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".zip"],
     canonicalMime: "application/zip",
     expectedSniffedMimes: ["application/zip"],
   },
   ".docx": {
-    acceptedClientMimes: [
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/zip",
-    ],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".docx"],
     canonicalMime:
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     expectedSniffedMimes: [
@@ -133,10 +123,7 @@ const ATTACHMENT_RULES: Record<string, UploadRule> = {
     ],
   },
   ".xlsx": {
-    acceptedClientMimes: [
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "application/zip",
-    ],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".xlsx"],
     canonicalMime:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     expectedSniffedMimes: [
@@ -145,10 +132,7 @@ const ATTACHMENT_RULES: Record<string, UploadRule> = {
     ],
   },
   ".pptx": {
-    acceptedClientMimes: [
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "application/zip",
-    ],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".pptx"],
     canonicalMime:
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     expectedSniffedMimes: [
@@ -157,108 +141,35 @@ const ATTACHMENT_RULES: Record<string, UploadRule> = {
     ],
   },
   ".doc": {
-    acceptedClientMimes: ["application/msword"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".doc"],
     canonicalMime: "application/msword",
     expectedSniffedMimes: ["application/x-cfb", "application/msword"],
   },
   ".xls": {
-    acceptedClientMimes: ["application/vnd.ms-excel"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".xls"],
     canonicalMime: "application/vnd.ms-excel",
     expectedSniffedMimes: ["application/x-cfb", "application/vnd.ms-excel"],
   },
   ".ppt": {
-    acceptedClientMimes: ["application/vnd.ms-powerpoint"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".ppt"],
     canonicalMime: "application/vnd.ms-powerpoint",
     expectedSniffedMimes: ["application/x-cfb", "application/vnd.ms-powerpoint"],
   },
   ".txt": {
-    acceptedClientMimes: ["text/plain"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".txt"],
     canonicalMime: "text/plain",
     textCheck: true,
   },
   ".csv": {
-    acceptedClientMimes: ["text/csv", "application/csv", "text/plain"],
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".csv"],
     canonicalMime: "text/csv",
     textCheck: true,
   },
 };
 
-const DANGEROUS_OR_KNOWN_EXTENSIONS = new Set([
-  "exe",
-  "dll",
-  "bat",
-  "cmd",
-  "com",
-  "msi",
-  "scr",
-  "pif",
-  "vbs",
-  "vbe",
-  "js",
-  "mjs",
-  "cjs",
-  "jsx",
-  "ts",
-  "tsx",
-  "wsf",
-  "wsh",
-  "ps1",
-  "sh",
-  "bash",
-  "zsh",
-  "php",
-  "phtml",
-  "py",
-  "rb",
-  "pl",
-  "cgi",
-  "jsp",
-  "asp",
-  "aspx",
-  "htm",
-  "html",
-  "xhtml",
-  "svg",
-  "svgz",
-  "xml",
-  "swf",
-  "jar",
-  "apk",
-  "dmg",
-  "iso",
-  "app",
-  "lnk",
-  "tar",
-  "gz",
-  "bz2",
-  "7z",
-  "rar",
-  "jpg",
-  "jpeg",
-  "png",
-  "webp",
-  "gif",
-  "avif",
-  "mp4",
-  "mov",
-  "webm",
-  "mkv",
-  "mp3",
-  "wav",
-  "ogg",
-  "m4a",
-  "aac",
-  "pdf",
-  "zip",
-  "doc",
-  "docx",
-  "xls",
-  "xlsx",
-  "ppt",
-  "pptx",
-  "txt",
-  "csv",
-]);
+const DANGEROUS_OR_KNOWN_EXTENSIONS = new Set(
+  DANGEROUS_OR_KNOWN_EXTENSIONS_LIST,
+);
 
 interface UploadTrackedRequest extends Request {
   uploadedTempPaths?: string[];
@@ -495,7 +406,7 @@ function buildUploadMiddleware(options: {
 export function uploadAvatar(fieldName: "avatar" | "groupAvatar") {
   return buildUploadMiddleware({
     rules: AVATAR_RULES,
-    maxFileSizeBytes: 5 * 1024 * 1024,
+    maxFileSizeBytes: AVATAR_MAX_FILE_SIZE_MB * 1024 * 1024,
     maxFiles: 1,
     invokeMulter: (instance) => instance.single(fieldName),
   });
@@ -503,7 +414,7 @@ export function uploadAvatar(fieldName: "avatar" | "groupAvatar") {
 
 export function uploadAttachments(
   fieldName: string = "attachments",
-  maxFiles: number = 10,
+  maxFiles: number = ATTACHMENT_MAX_FILES,
 ) {
   return buildUploadMiddleware({
     rules: ATTACHMENT_RULES,

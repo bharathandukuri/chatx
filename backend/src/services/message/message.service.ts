@@ -288,3 +288,165 @@ export async function markMessagesRead(
 
   return { modifiedCount: result.modifiedCount };
 }
+
+const MEDIA_MIME_REGEX = /^(image|video)\//i;
+const MEDIA_EXT_REGEX = /\.(png|jpe?g|gif|webp|avif|mp4|webm|mov|mkv)$/i;
+const AUDIO_MIME_REGEX = /^audio\//i;
+const AUDIO_EXT_REGEX = /\.(mp3|wav|ogg|m4a|aac)$/i;
+
+export type ConversationMediaKind = "media" | "files";
+
+function matchesMediaKind(
+  file: { type?: string; url?: string; name?: string },
+  kind: ConversationMediaKind,
+): boolean {
+  const mime = (file.type ?? "").toLowerCase();
+  const target = file.url || file.name || "";
+  const isVisualMedia =
+    MEDIA_MIME_REGEX.test(mime) || MEDIA_EXT_REGEX.test(target);
+  if (kind === "media") return isVisualMedia;
+  const isAudio = AUDIO_MIME_REGEX.test(mime) || AUDIO_EXT_REGEX.test(target);
+  return !isVisualMedia && !isAudio;
+}
+
+/**
+ * Returns cursor-paginated shared visual media or document files for a
+ * conversation, enforcing participant membership and excluding deleted messages.
+ */
+export async function getConversationMedia(params: {
+  conversationId: string;
+  userId: string;
+  kind?: ConversationMediaKind;
+  cursor?: string;
+  limit?: number;
+}) {
+  const {
+    conversationId,
+    userId,
+    kind = "media",
+    cursor,
+    limit = 20,
+  } = params;
+
+  const conversation = await assertParticipant(conversationId, userId);
+
+  const elemMatchFilter =
+    kind === "media"
+      ? {
+          $or: [
+            { type: { $regex: MEDIA_MIME_REGEX } },
+            { url: { $regex: MEDIA_EXT_REGEX } },
+          ],
+        }
+      : {
+          type: { $not: /^(image|video|audio)\//i },
+          url: {
+            $not: /\.(png|jpe?g|gif|webp|avif|mp4|webm|mov|mkv|mp3|wav|ogg|m4a|aac)$/i,
+          },
+        };
+
+  const baseMatch: Record<string, any> = {
+    conversationId: conversation._id,
+    isDeleted: { $ne: true },
+  };
+
+  const pagedQuery: Record<string, any> = {
+    ...baseMatch,
+    attachments: { $elemMatch: elemMatchFilter },
+  };
+
+  if (cursor) {
+    const parsed = parseMessageCursor(cursor);
+    if (!parsed) {
+      throw new BadRequestError("Invalid pagination cursor", "VALIDATION_ERROR");
+    }
+
+    if (parsed.id) {
+      pagedQuery.$or = [
+        { createdAt: { $lt: parsed.createdAt } },
+        {
+          createdAt: parsed.createdAt,
+          _id: { $lt: new mongoose.Types.ObjectId(parsed.id) },
+        },
+      ];
+    } else {
+      pagedQuery.createdAt = { $lt: parsed.createdAt };
+    }
+  }
+
+  const aggregateAttachmentMatch =
+    kind === "media"
+      ? {
+          $or: [
+            { "attachments.type": { $regex: MEDIA_MIME_REGEX } },
+            { "attachments.url": { $regex: MEDIA_EXT_REGEX } },
+          ],
+        }
+      : {
+          "attachments.type": { $not: /^(image|video|audio)\//i },
+          "attachments.url": {
+            $not: /\.(png|jpe?g|gif|webp|avif|mp4|webm|mov|mkv|mp3|wav|ogg|m4a|aac)$/i,
+          },
+        };
+
+  const [rawMessages, countRows] = await Promise.all([
+    Message.find(pagedQuery)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .populate("senderId", "name username avatar"),
+    Message.aggregate<{ total: number }>([
+      { $match: baseMatch },
+      { $unwind: "$attachments" },
+      { $match: aggregateAttachmentMatch },
+      { $count: "total" },
+    ]),
+  ]);
+
+  const hasMore = rawMessages.length > limit;
+  const pageMessages = hasMore ? rawMessages.slice(0, limit) : rawMessages;
+  const oldestMessage = pageMessages[pageMessages.length - 1];
+  const nextCursor =
+    hasMore && oldestMessage
+      ? encodeMessageCursor(oldestMessage.createdAt, oldestMessage._id.toString())
+      : null;
+
+  const items = pageMessages.flatMap((message) => {
+    const msgObj = message.toObject() as {
+      _id: mongoose.Types.ObjectId;
+      createdAt: Date;
+      senderId?: any;
+      attachments?: FileSubDocument[];
+    };
+    const attachments = msgObj.attachments ?? [];
+    const results: Array<{
+      mediaId: string;
+      messageId: string;
+      attachmentIndex: number;
+      file: FileSubDocument;
+      sender: any;
+      createdAt: Date;
+    }> = [];
+
+    attachments.forEach((file, index) => {
+      if (!matchesMediaKind(file, kind)) return;
+      const messageId = msgObj._id.toString();
+      results.push({
+        mediaId: `${messageId}:${index}:${file.url}`,
+        messageId,
+        attachmentIndex: index,
+        file,
+        sender: msgObj.senderId ?? null,
+        createdAt: msgObj.createdAt,
+      });
+    });
+
+    return results;
+  });
+
+  return {
+    items,
+    totalCount: countRows[0]?.total ?? 0,
+    hasMore,
+    nextCursor,
+  };
+}
