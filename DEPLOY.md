@@ -47,8 +47,16 @@ VERIFICATION_TOKEN_EXPIRES_IN=1h
 MAX_FILE_SIZE_MB=25
 UPLOAD_DIR=/var/lib/chatx/uploads
 RATE_LIMIT_ENABLED=false
-RESEND_API_KEY=<resend-api-key>
+SMTP_HOST=email-smtp.us-east-1.amazonaws.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=<provider-smtp-username>
+SMTP_PASS=<provider-smtp-password>
+EMAIL_FROM="ChatX <no-reply@yourdomain.com>"
+EMAIL_REPLY_TO=support@yourdomain.com
 ```
+
+> **Rotation note:** Resend has been replaced by SMTP/Nodemailer. Revoke any old `RESEND_API_KEY` in the Resend dashboard and remove it from server `.env` files.
 
 ### Client Build (`client/.env.production`)
 
@@ -126,6 +134,90 @@ ChatX renders emoji pickers via pinned **`frimousse@0.4.0`** paired with self-ho
   - `data.json`: `735,588 bytes` (~718 KiB)
   - `messages.json`: `6,499 bytes` (~6.3 KiB)
 - **Caching:** Nginx serves `/emoji/` with `expires 30d` and `Cache-Control "public, max-age=2592000, must-revalidate"` so browsers cache long-term, support offline reopens via Frimousse's local cache, and still revalidate ETags cleanly after an `emojibase-data` upgrade.
+
+## Outbound Email (SMTP / Nodemailer)
+
+ChatX sends transactional email using **Nodemailer** over pooled SMTP (`connectionTimeout`/`greetingTimeout`: `12s`, `socketTimeout`: `15s`, TLS certificate verification strictly enabled, `requireTLS` active when `SMTP_SECURE=false` outside local unauthenticated dev). In `development` and `test`, if `SMTP_HOST` is omitted, no real mail is sent (`DEV ONLY` console logger in dev; `jsonTransport` in tests). In `production`, startup fails fast if `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, or `EMAIL_FROM` is missing.
+
+> **Important:** Obtain credentials directly from your email provider and **never commit real `SMTP_USER` / `SMTP_PASS` secrets to version control**. You can test the active `.env` anytime with:
+> `cd backend && npm run email:test -- recipient@example.com`
+
+### Copy-Paste Provider Examples
+
+- **Mailpit (local development, `docker compose up -d mailpit`, UI at `http://127.0.0.1:8025`):**
+  ```env
+  SMTP_HOST=127.0.0.1
+  SMTP_PORT=1025
+  SMTP_SECURE=false
+  SMTP_USER=
+  SMTP_PASS=
+  EMAIL_FROM="ChatX <no-reply@chatx.local>"
+  ```
+- **Gmail** *(requires 2-Step Verification and a generated Google App Password as `SMTP_PASS`; ~500 recipients/day limit; Gmail rewrites `From` to the authenticated account address)*:
+  ```env
+  SMTP_HOST=smtp.gmail.com
+  SMTP_PORT=587
+  SMTP_SECURE=false
+  SMTP_USER=you@gmail.com
+  SMTP_PASS=<16-char-google-app-password>
+  EMAIL_FROM="ChatX <you@gmail.com>"
+  ```
+  *(Or set `SMTP_PORT=465` and `SMTP_SECURE=true` for implicit TLS.)*
+- **Microsoft 365 / Outlook:**
+  ```env
+  SMTP_HOST=smtp.office365.com
+  SMTP_PORT=587
+  SMTP_SECURE=false
+  SMTP_USER=you@yourdomain.com
+  SMTP_PASS=<mailbox-or-app-password>
+  EMAIL_FROM="ChatX <you@yourdomain.com>"
+  ```
+- **Brevo:**
+  ```env
+  SMTP_HOST=smtp-relay.brevo.com
+  SMTP_PORT=587
+  SMTP_SECURE=false
+  SMTP_USER=<brevo-smtp-login>
+  SMTP_PASS=<brevo-smtp-key>
+  EMAIL_FROM="ChatX <no-reply@yourdomain.com>"
+  ```
+- **Amazon SES SMTP:**
+  ```env
+  SMTP_HOST=email-smtp.us-east-1.amazonaws.com
+  SMTP_PORT=587
+  SMTP_SECURE=false
+  SMTP_USER=<ses-smtp-username>
+  SMTP_PASS=<ses-smtp-password>
+  EMAIL_FROM="ChatX <no-reply@yourdomain.com>"
+  ```
+  *(Replace `us-east-1` with your SES region, or use `SMTP_PORT=465` + `SMTP_SECURE=true`.)*
+- **Mailgun:**
+  ```env
+  SMTP_HOST=smtp.mailgun.org
+  SMTP_PORT=587
+  SMTP_SECURE=false
+  SMTP_USER=postmaster@mg.yourdomain.com
+  SMTP_PASS=<mailgun-smtp-password>
+  EMAIL_FROM="ChatX <no-reply@yourdomain.com>"
+  ```
+  *(Use `smtp.eu.mailgun.org` for EU domains, or `SMTP_PORT=465` + `SMTP_SECURE=true`.)*
+- **Zoho Mail:**
+  ```env
+  SMTP_HOST=smtp.zoho.com
+  SMTP_PORT=465
+  SMTP_SECURE=true
+  SMTP_USER=you@yourdomain.com
+  SMTP_PASS=<zoho-app-password>
+  EMAIL_FROM="ChatX <you@yourdomain.com>"
+  ```
+  *(Or `smtppro.zoho.com` / regional hosts like `smtp.zoho.in`, and `SMTP_PORT=587` + `SMTP_SECURE=false`.)*
+
+### Going Live Checklist
+
+1. **Authenticate your own domain:** Send from a domain you control and configure **SPF, DKIM, and DMARC** DNS records so messages do not land in spam or get rejected.
+2. **EC2 outbound ports:** Always use **port `587` (STARTTLS) or `465` (implicit TLS)** on AWS EC2 because outbound port `25` is blocked by default.
+3. **Check spam first during verification:** If a test registration or password reset message does not appear in Inbox, inspect the Spam/Junk folder before debugging SMTP settings.
+4. **Use a transactional provider:** For real users, prefer a transactional relay (Amazon SES, Brevo, Mailgun, etc.) over a personal Gmail/Zoho mailbox to avoid daily caps, rate throttling, and `From` header rewrites.
 
 ## Cross-Origin Assumptions & Notes
 
