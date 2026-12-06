@@ -9,19 +9,28 @@ type ReplyEditBannerProps = {
   onClearReply: () => void;
 };
 
+/**
+ * Displays active reply or message-edit context banners above the composer
+ * using semantic design tokens and accessible close buttons.
+ */
 export function ReplyEditBanner({
   editingMessage,
   replyingTo,
   onCancelEdit,
   onClearReply,
 }: ReplyEditBannerProps) {
+  if (!editingMessage && !replyingTo) return null;
+
   return (
-    <>
+    <div className="space-y-2">
       {editingMessage && (
-        <div className="flex animate-in items-center gap-3 rounded-l-none rounded-r-xl border border-l-4 border-y-border/50 border-r-border/50 border-l-amber-500 bg-amber-50/40 px-3 py-2.5 text-sm duration-150 slide-in-from-bottom-2 dark:bg-amber-500/5">
+        <div
+          data-slot="composer-edit-banner"
+          className="flex animate-in items-center gap-3 rounded-l-none rounded-r-xl border border-l-4 border-y-border border-r-border border-l-primary bg-row-selected/70 px-3 py-2 text-sm duration-150 slide-in-from-bottom-2 motion-reduce:animate-none"
+        >
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400">
-              <Edit className="h-3 w-3" />
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-primary-text uppercase">
+              <Edit className="h-3 w-3" aria-hidden="true" />
               Editing message
             </p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -29,37 +38,44 @@ export function ReplyEditBanner({
             </p>
           </div>
           <Button
+            type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon"
+            aria-label="Cancel editing message"
             onClick={onCancelEdit}
-            className="h-6 w-6 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            className="h-9 w-9 shrink-0 rounded-lg text-muted-foreground hover:bg-row-hover hover:text-foreground"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       )}
 
       {replyingTo && (
-        <div className="flex animate-in items-center gap-3 rounded-l-none rounded-r-xl border border-l-4 border-y-border/50 border-r-border/50 border-l-primary bg-muted/60 px-3 py-2.5 text-sm duration-150 slide-in-from-bottom-2 dark:bg-muted/30">
+        <div
+          data-slot="composer-reply-banner"
+          className="flex animate-in items-center gap-3 rounded-l-none rounded-r-xl border border-l-4 border-y-border border-r-border border-l-primary bg-muted/65 px-3 py-2 text-sm duration-150 slide-in-from-bottom-2 motion-reduce:animate-none"
+        >
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold tracking-wider text-primary uppercase">
+            <p className="text-[11px] font-semibold tracking-wider text-primary-text uppercase">
               Replying to {replyingTo.senderId?.name ?? "Deleted user"}
             </p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {replyingTo.text ||
-                (replyingTo.attachments?.length ? "📎 Attachment" : "Message")}
+                (replyingTo.attachments?.length ? "Attachment" : "Message")}
             </p>
           </div>
           <Button
+            type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon"
+            aria-label="Cancel reply"
             onClick={onClearReply}
-            className="h-6 w-6 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            className="h-9 w-9 shrink-0 rounded-lg text-muted-foreground hover:bg-row-hover hover:text-foreground"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }

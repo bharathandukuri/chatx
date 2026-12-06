@@ -24,3 +24,11 @@ export function useMediaQuery(query: string): boolean {
 export function useIsXlViewport(): boolean {
   return useMediaQuery(XL_BREAKPOINT_QUERY);
 }
+
+export function useIsTouchDevice(): boolean {
+  return useMediaQuery("(pointer: coarse)");
+}
+
+export function useIsMobileViewport(): boolean {
+  return useMediaQuery("(max-width: 767px)");
+}
