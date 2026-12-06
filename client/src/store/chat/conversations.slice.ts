@@ -4,6 +4,7 @@ import { type ChatStore, type PopulatedConversation } from "@/types/chat";
 import {
   createGroup,
   createOrGetDm,
+  editConversationDetails,
   getMyConversations,
 } from "@/api/methods/conversation";
 import { usePresenceStore } from "@/store/presence";
@@ -18,7 +19,8 @@ export interface ConversationsSlice {
   fetchConversations: () => Promise<void>;
   createConversation: (
     name: string,
-    participantIds: string[]
+    participantIds: string[],
+    avatarFile?: File | null
   ) => Promise<PopulatedConversation | null>;
   startDm: (participantId: string) => Promise<PopulatedConversation | null>;
   onConversationCreated: (conversation: PopulatedConversation) => void;
@@ -58,18 +60,38 @@ export const createConversationsSlice: StateCreator<
     }
   },
 
-  createConversation: async (name, participantIds) => {
+  createConversation: async (name, participantIds, avatarFile) => {
     try {
       const res = await createGroup({ name, participants: participantIds });
-      const newConversation = res.data?.conversation ?? null;
-      if (newConversation) {
-        set((state) => ({
-          conversations: [
-            newConversation,
-            ...state.conversations.filter((c) => c._id !== newConversation._id),
-          ],
-        }));
+      let newConversation = res.data?.conversation ?? null;
+      if (!newConversation) return null;
+
+      if (avatarFile) {
+        try {
+          const formData = new FormData();
+          formData.append("name", newConversation.name || name);
+          formData.append("groupAvatar", avatarFile);
+          const updatedRes = await editConversationDetails(
+            newConversation._id,
+            formData
+          );
+          if (updatedRes.data?.conversation) {
+            newConversation = updatedRes.data.conversation;
+          }
+        } catch (uploadErr) {
+          showApiError(
+            uploadErr,
+            "Group created, but failed to upload group photo"
+          );
+        }
       }
+
+      set((state) => ({
+        conversations: [
+          newConversation,
+          ...state.conversations.filter((c) => c._id !== newConversation._id),
+        ],
+      }));
       return newConversation;
     } catch (err) {
       showApiError(err, "Failed to create group");

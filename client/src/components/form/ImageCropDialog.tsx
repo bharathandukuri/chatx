@@ -79,7 +79,7 @@ export function ImageCropDialog({
           <DialogTitle className="text-base">Crop & Edit Image</DialogTitle>
         </DialogHeader>
 
-        <div className="relative h-96 w-full bg-zinc-950">
+        <div className="relative h-96 w-full bg-lightbox-scrim">
           {imageSrc && (
             <Cropper
               image={imageSrc}

@@ -61,7 +61,8 @@ export interface ChatStore {
 
   createConversation: (
     name: string,
-    participantIds: string[]
+    participantIds: string[],
+    avatarFile?: File | null
   ) => Promise<PopulatedConversation | null>;
   startDm: (participantId: string) => Promise<PopulatedConversation | null>;
 
