@@ -10,6 +10,7 @@ type AddMemberBoxProps = {
   onQueryChange: (value: string) => void;
   isSearching: boolean;
   results: PublicUser[];
+  busyMemberId?: string | null;
   onAddMember: (userId: string) => void;
 };
 
@@ -18,6 +19,7 @@ export function AddMemberBox({
   onQueryChange,
   isSearching,
   results,
+  busyMemberId,
   onAddMember,
 }: AddMemberBoxProps) {
   const trimmedLength = query.trim().length;
@@ -53,16 +55,14 @@ export function AddMemberBox({
           {results.map((user) => (
             <div
               key={user._id}
-              className="flex items-center justify-between rounded-lg p-2 transition-colors hover:bg-muted/40"
+              className="flex items-center justify-between rounded-lg p-2 transition-colors hover:bg-row-hover"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <UserAvatar
-                  user={user}
-                  size="sm"
-                  fallbackClassName="bg-primary/10 text-[10px] font-bold text-primary"
-                />
+                <UserAvatar user={user} size="sm" />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold">{user.name}</p>
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {user.name}
+                  </p>
                   <p className="truncate text-[10px] text-muted-foreground">
                     @{user.username}
                   </p>
@@ -71,9 +71,10 @@ export function AddMemberBox({
               <Button
                 size="sm"
                 className="h-7 shrink-0 px-3 text-xs"
+                disabled={busyMemberId === user._id}
                 onClick={() => onAddMember(user._id)}
               >
-                Add
+                {busyMemberId === user._id ? "Adding..." : "Add"}
               </Button>
             </div>
           ))}

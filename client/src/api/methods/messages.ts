@@ -1,7 +1,8 @@
 import api from "../axios";
 import { type AxiosProgressEvent } from "axios";
 import type { ApiResponse } from "@/types/api";
-import type { PopulatedMessage } from "@/types/chat";
+import type { PopulatedMessage, PublicUser } from "@/types/chat";
+import type { FileDetails } from "@/types/file-details";
 
 export interface SendMessagePayload {
   text?: string;
@@ -84,6 +85,41 @@ export async function reactToMessage(messageId: string, emoji: string) {
   const res = await api.post<ApiResponse<{ message: PopulatedMessage }>>(
     `/messages/${messageId}/react`,
     { emoji }
+  );
+  return res.data;
+}
+
+export type ConversationMediaKind = "media" | "files";
+
+export interface ConversationMediaItem {
+  mediaId: string;
+  messageId: string;
+  attachmentIndex: number;
+  file: FileDetails;
+  sender: PublicUser | null;
+  createdAt: string;
+}
+
+export interface GetConversationMediaData {
+  items: ConversationMediaItem[];
+  totalCount: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export type GetConversationMediaResponse = ApiResponse<GetConversationMediaData>;
+
+export async function getConversationMedia(
+  conversationId: string,
+  params: {
+    kind?: ConversationMediaKind;
+    cursor?: string;
+    limit?: number;
+  } = {}
+) {
+  const res = await api.get<GetConversationMediaResponse>(
+    `/messages/${conversationId}/media`,
+    { params }
   );
   return res.data;
 }

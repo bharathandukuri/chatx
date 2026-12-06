@@ -2,11 +2,13 @@ import type { RefObject } from "react";
 import { useConversationConfirm } from "@/hooks/use-conversation-confirm";
 import { useConversationDetails } from "@/hooks/use-conversation-details";
 import { getAvatarUrl, getUserDisplayName } from "@/lib/chat-utils";
+import { cn } from "@/lib/utils";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
 import { ConversationConfirmDialog } from "./components/conversation-confirm-dialog";
 import DetailPanelActions from "./components/detail-panel/DetailPanelActions";
 import DetailPanelAvatar from "./components/detail-panel/DetailPanelAvatar";
 import DetailPanelHeader from "./components/detail-panel/DetailPanelHeader";
+import { DetailPanelMediaSection } from "./components/detail-panel/DetailPanelMediaSection";
 import { DetailPanelProfileInfo } from "./components/detail-panel/DetailPanelProfileInfo";
 import GroupMembersSection from "./components/detail-panel/GroupMembersSection";
 
@@ -15,6 +17,7 @@ type ConversationDetailPanelProps = {
   headingId?: string;
   panelRef?: RefObject<HTMLElement | null>;
   isModalOverlay?: boolean;
+  isClosing?: boolean;
   onClose: () => void;
   conversation: PopulatedConversation;
   currentUser: PublicUser;
@@ -25,6 +28,7 @@ export function ConversationDetailPanel({
   headingId,
   panelRef,
   isModalOverlay = false,
+  isClosing = false,
   onClose,
   conversation,
   currentUser,
@@ -36,6 +40,9 @@ export function ConversationDetailPanel({
     isOnlyAdmin,
     isBlocked,
     checkingBlock,
+    isUpdatingBlock,
+    isMuted,
+    handleToggleMute,
     isEditingDetails,
     editName,
     setEditName,
@@ -68,9 +75,17 @@ export function ConversationDetailPanel({
       role={isModalOverlay ? "dialog" : undefined}
       aria-modal={isModalOverlay ? true : undefined}
       aria-labelledby={isModalOverlay && headingId ? headingId : undefined}
-      aria-label={!isModalOverlay ? (isGroup ? "Group details" : "Contact details") : undefined}
+      aria-label={
+        !isModalOverlay ? (isGroup ? "Group details" : "Contact details") : undefined
+      }
+      aria-hidden={isClosing || undefined}
+      inert={isClosing || undefined}
       tabIndex={isModalOverlay ? -1 : undefined}
-      className="fixed inset-0 z-(--z-drawer) flex h-full w-full flex-col overflow-hidden bg-sidebar outline-none md:inset-y-0 md:left-auto md:right-0 md:w-80 md:border-l md:border-border md:shadow-2xl xl:static xl:z-auto xl:w-[340px] xl:shrink-0 xl:shadow-none"
+      className={cn(
+        "fixed inset-0 z-(--z-drawer) flex h-full w-full flex-col overflow-hidden bg-sidebar outline-none md:inset-y-0 md:right-0 md:left-auto md:w-80 md:border-l md:border-border md:shadow-2xl xl:static xl:z-auto xl:w-[340px] xl:shrink-0 xl:shadow-none",
+        "animate-in slide-in-from-right duration-200 transition-[transform,opacity] ease-out motion-reduce:animate-none motion-reduce:transition-none",
+        isClosing && "pointer-events-none translate-x-full opacity-0"
+      )}
     >
       <DetailPanelHeader
         isGroup={isGroup}
@@ -78,8 +93,8 @@ export function ConversationDetailPanel({
         headingId={headingId}
       />
 
-      <div className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5">
-        <div className="flex flex-col items-center space-y-3 border-b border-border/40 pb-6 text-center">
+      <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
+        <div className="flex flex-col items-center space-y-3 border-b border-border/50 pb-5 text-center">
           <DetailPanelAvatar
             isGroup={isGroup}
             avatarPreview={avatarPreview}
@@ -116,6 +131,13 @@ export function ConversationDetailPanel({
           />
         </div>
 
+        {!isGroup && (
+          <DetailPanelMediaSection
+            conversationId={conversation._id}
+            lastMessageId={conversation.lastMessage?._id}
+          />
+        )}
+
         {isGroup && (
           <GroupMembersSection
             conversationId={conversation._id}
@@ -129,14 +151,25 @@ export function ConversationDetailPanel({
 
         <DetailPanelActions
           isGroup={isGroup}
+          otherUser={otherUser}
           isBlocked={isBlocked}
           checkingBlock={checkingBlock}
+          isUpdatingBlock={isUpdatingBlock}
+          isMuted={isMuted}
           isOnlyAdmin={!!isOnlyAdmin}
           isCurrentUserAdmin={!!isCurrentUserAdmin}
+          onToggleMute={handleToggleMute}
           onBlockToggle={handleBlockToggle}
           onLeaveGroup={requestLeave}
           onDeleteGroup={requestDelete}
         />
+
+        {isGroup && (
+          <DetailPanelMediaSection
+            conversationId={conversation._id}
+            lastMessageId={conversation.lastMessage?._id}
+          />
+        )}
       </div>
 
       <ConversationConfirmDialog {...confirmDialogProps} />

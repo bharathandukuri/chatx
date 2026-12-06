@@ -27,6 +27,7 @@ export function useGroupMembers({
   const [memberSearchQuery, setMemberSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<PublicUser[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
 
   useEffect(() => {
     const trimmed = memberSearchQuery.trim();
@@ -70,6 +71,7 @@ export function useGroupMembers({
     memberSearchQuery.trim().length >= 2 ? searchResults : [];
 
   const handleAddMember = async (userId: string) => {
+    setBusyMemberId(userId);
     try {
       const res = await addParticipant(conversationId, userId);
       if (res.data?.conversation) {
@@ -80,10 +82,13 @@ export function useGroupMembers({
       }
     } catch (err) {
       showApiError(err, "Failed to add member");
+    } finally {
+      setBusyMemberId(null);
     }
   };
 
   const handleRemoveMember = async (userId: string) => {
+    setBusyMemberId(userId);
     try {
       const res = await removeParticipant(conversationId, userId);
       if (res.data?.conversation) {
@@ -93,10 +98,13 @@ export function useGroupMembers({
     } catch (err) {
       console.error(err);
       showApiError(err, "Failed to remove member");
+    } finally {
+      setBusyMemberId(null);
     }
   };
 
   const handleMakeAdmin = async (userId: string) => {
+    setBusyMemberId(userId);
     try {
       const res = await makeAdmin(conversationId, userId);
       if (res.data?.conversation) {
@@ -106,6 +114,8 @@ export function useGroupMembers({
     } catch (err) {
       console.error(err);
       showApiError(err, "Failed to promote member");
+    } finally {
+      setBusyMemberId(null);
     }
   };
 
@@ -116,6 +126,7 @@ export function useGroupMembers({
     setMemberSearchQuery,
     displayedSearchResults,
     isSearching,
+    busyMemberId,
     handleAddMember,
     handleRemoveMember,
     handleMakeAdmin,

@@ -21,6 +21,7 @@ import {
   blockUser,
   unblockUser,
   getBlockedUsers,
+  reportUser,
   type GetMeReturnType,
   type CheckUsernameReturnType,
   type SearchUsersResponse,
@@ -184,5 +185,12 @@ export const useUnblockUser = () => {
       queryClient.invalidateQueries({ queryKey: ["blocked-users"] });
       queryClient.invalidateQueries({ queryKey: ["me"] });
     },
+  });
+};
+
+export const useReportUser = () => {
+  return useMutation({
+    mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
+      reportUser(userId, reason),
   });
 };

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { UploadCloud } from "lucide-react";
 import { useChatComposer } from "@/hooks/use-chat-composer";
 import { useModalFocusTrap } from "@/hooks/use-focus-trap";
@@ -43,6 +43,8 @@ export function ChatWindow({
   const [editingMessage, setEditingMessage] =
     useState<PopulatedMessage | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isClosingDetail, setIsClosingDetail] = useState(false);
+  const closeDetailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const detailPanelId = useId();
   const detailHeadingId = useId();
@@ -53,8 +55,45 @@ export function ChatWindow({
   const isModalOverlay =
     Boolean(conversation && currentUser) && isDetailOpen && !isXlViewport;
 
+  const openDetails = () => {
+    if (closeDetailTimerRef.current) {
+      clearTimeout(closeDetailTimerRef.current);
+      closeDetailTimerRef.current = null;
+    }
+    setIsClosingDetail(false);
+    setIsDetailOpen(true);
+  };
+
+  const closeDetails = useCallback(() => {
+    setIsDetailOpen((currentlyOpen) => {
+      if (!currentlyOpen) return false;
+      setIsClosingDetail(true);
+      if (closeDetailTimerRef.current) {
+        clearTimeout(closeDetailTimerRef.current);
+      }
+      closeDetailTimerRef.current = setTimeout(() => {
+        setIsClosingDetail(false);
+        closeDetailTimerRef.current = null;
+      }, 200);
+      return false;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (closeDetailTimerRef.current) {
+        clearTimeout(closeDetailTimerRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (shouldCloseDetailsOnResize(prevIsXlRef.current, isXlViewport)) {
+      if (closeDetailTimerRef.current) {
+        clearTimeout(closeDetailTimerRef.current);
+        closeDetailTimerRef.current = null;
+      }
+      setIsClosingDetail(false);
       setIsDetailOpen(false);
     }
     prevIsXlRef.current = isXlViewport;
@@ -74,7 +113,7 @@ export function ChatWindow({
     active: isModalOverlay,
     containerRef: detailPanelRef,
     restoreFocusRef: detailTriggerRef,
-    onClose: () => setIsDetailOpen(false),
+    onClose: closeDetails,
   });
 
   useEffect(() => {
@@ -83,12 +122,12 @@ export function ChatWindow({
       const panel = detailPanelRef.current;
       if (e.key === "Escape" && !e.defaultPrevented) {
         if (panel && isInsideExternalDialog(e.target, panel)) return;
-        setIsDetailOpen(false);
+        closeDetails();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isDetailOpen, isXlViewport]);
+  }, [isDetailOpen, isXlViewport, closeDetails]);
 
   // Reset per-thread reply/edit banners when switching threads
   const activeConversationId = conversation?._id ?? null;
@@ -129,7 +168,9 @@ export function ChatWindow({
       editingMessage={editingMessage}
       onEdit={setEditingMessage}
       isDetailOpen={isDetailOpen}
-      setIsDetailOpen={setIsDetailOpen}
+      isClosingDetail={isClosingDetail}
+      onOpenDetails={openDetails}
+      onCloseDetails={closeDetails}
       detailPanelId={detailPanelId}
       detailHeadingId={detailHeadingId}
       detailPanelRef={detailPanelRef}
@@ -148,7 +189,9 @@ type ActiveChatPaneProps = {
   editingMessage: PopulatedMessage | null;
   onEdit: (message: PopulatedMessage | null) => void;
   isDetailOpen: boolean;
-  setIsDetailOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  isClosingDetail: boolean;
+  onOpenDetails: () => void;
+  onCloseDetails: () => void;
   detailPanelId: string;
   detailHeadingId: string;
   detailPanelRef: React.RefObject<HTMLElement | null>;
@@ -165,7 +208,9 @@ function ActiveChatPane({
   editingMessage,
   onEdit,
   isDetailOpen,
-  setIsDetailOpen,
+  isClosingDetail,
+  onOpenDetails,
+  onCloseDetails,
   detailPanelId,
   detailHeadingId,
   detailPanelRef,
@@ -264,7 +309,9 @@ function ActiveChatPane({
           conversation={conversation}
           currentUser={currentUser}
           onBack={onBack}
-          onOpenDetail={() => setIsDetailOpen((prev) => !prev)}
+          onOpenDetail={() =>
+            isDetailOpen ? onCloseDetails() : onOpenDetails()
+          }
           isDetailOpen={isDetailOpen}
           detailPanelId={detailPanelId}
           detailTriggerRef={detailTriggerRef}
@@ -297,20 +344,23 @@ function ActiveChatPane({
         />
       </div>
 
-      {isDetailOpen && (
+      {(isDetailOpen || isClosingDetail) && (
         <>
           <div
             role="presentation"
             aria-hidden="true"
-            onClick={() => setIsDetailOpen(false)}
-            className="fixed inset-0 z-(--z-drawer) bg-scrim backdrop-blur-[1px] xl:hidden"
+            onClick={onCloseDetails}
+            className={`fixed inset-0 z-(--z-drawer) bg-scrim backdrop-blur-[1px] transition-opacity duration-200 motion-reduce:transition-none xl:hidden ${
+              isClosingDetail ? "pointer-events-none opacity-0" : "opacity-100"
+            }`}
           />
           <ConversationDetailPanel
             id={detailPanelId}
             headingId={detailHeadingId}
             panelRef={detailPanelRef}
             isModalOverlay={isModalOverlay}
-            onClose={() => setIsDetailOpen(false)}
+            isClosing={isClosingDetail}
+            onClose={onCloseDetails}
             conversation={conversation}
             currentUser={currentUser}
           />

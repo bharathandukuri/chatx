@@ -1,6 +1,7 @@
 import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGroupMembers } from "@/hooks/use-group-members";
+import { GROUP_MAX_PARTICIPANTS } from "@/lib/dialog-utils";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
 import { AddMemberBox } from "./AddMemberBox";
 import { GroupMemberRow } from "./GroupMemberRow";
@@ -29,6 +30,7 @@ export function GroupMembersSection({
     setMemberSearchQuery,
     displayedSearchResults,
     isSearching,
+    busyMemberId,
     handleAddMember,
     handleRemoveMember,
     handleMakeAdmin,
@@ -38,21 +40,30 @@ export function GroupMembersSection({
     onConversationUpdated,
   });
 
+  const isAtParticipantLimit = participants.length >= GROUP_MAX_PARTICIPANTS;
+
   return (
-    <div className="space-y-3 border-b border-border/40 pb-6">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">
-          Participants ({participants.length})
+    <div className="space-y-3 border-b border-border/50 pb-5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Members ({participants.length})
         </h3>
         {isCurrentUserAdmin && (
           <Button
-            size="sm"
+            type="button"
+            size="xs"
             variant="outline"
-            className="h-8 gap-1 border-emerald-500/20 text-xs text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-500"
+            disabled={isAtParticipantLimit}
+            title={
+              isAtParticipantLimit
+                ? `Maximum ${GROUP_MAX_PARTICIPANTS} participants reached`
+                : "Add member"
+            }
             onClick={() => setIsAddingMember(!isAddingMember)}
+            className="gap-1 text-primary-text hover:bg-row-hover"
           >
-            <UserPlus className="h-3.5 w-3.5" />
-            Add
+            <UserPlus className="size-3.5" />
+            {isAddingMember ? "Close" : "Add"}
           </Button>
         )}
       </div>
@@ -63,11 +74,12 @@ export function GroupMembersSection({
           onQueryChange={setMemberSearchQuery}
           isSearching={isSearching}
           results={displayedSearchResults}
+          busyMemberId={busyMemberId}
           onAddMember={handleAddMember}
         />
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-1">
         {participants.map((member, idx) => (
           <GroupMemberRow
             key={member ? member._id : `deleted-member-${idx}`}
@@ -78,6 +90,7 @@ export function GroupMembersSection({
               adminList.some((a) => Boolean(a) && a!._id === member!._id)
             }
             isCurrentUserAdmin={isCurrentUserAdmin}
+            isBusy={Boolean(member) && busyMemberId === member!._id}
             onMakeAdmin={handleMakeAdmin}
             onRemoveMember={handleRemoveMember}
           />

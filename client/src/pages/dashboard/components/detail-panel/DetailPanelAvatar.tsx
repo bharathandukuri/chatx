@@ -1,8 +1,9 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { AVATAR_INPUT_ACCEPT } from "@/lib/dialog-utils";
 
 type DetailPanelAvatarProps = {
   isGroup: boolean;
@@ -46,10 +47,9 @@ export function DetailPanelAvatar({
           "shadow-xs ring-4 ring-card transition-opacity",
           isLoading && "opacity-50"
         )}
-        fallbackClassName="bg-linear-to-br from-primary/20 to-primary/5 font-semibold text-primary"
       >
         {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/10">
+          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-scrim">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         )}
@@ -61,7 +61,8 @@ export function DetailPanelAvatar({
             type="file"
             ref={fileInputRef}
             onChange={onFileChange}
-            accept="image/*"
+            accept={AVATAR_INPUT_ACCEPT}
+            aria-label="Change group photo"
             className="hidden"
             disabled={isLoading}
           />

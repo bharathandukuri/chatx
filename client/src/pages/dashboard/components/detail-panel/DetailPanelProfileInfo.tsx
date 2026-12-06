@@ -39,17 +39,12 @@ export function DetailPanelProfileInfo({
 }: DetailPanelProfileInfoProps) {
   if (!isGroup) {
     return (
-      <div className="w-full space-y-1">
-        <h2 className="max-w-55 truncate text-xl font-bold tracking-tight">
+      <div className="w-full space-y-1 text-center">
+        <h2 className="mx-auto max-w-55 truncate text-xl font-bold tracking-tight text-foreground">
           {getUserDisplayName(otherUser)}
         </h2>
         {otherUser?.username && (
           <p className="text-xs text-muted-foreground">@{otherUser.username}</p>
-        )}
-        {otherUser?.email && (
-          <p className="truncate pt-1 text-xs text-muted-foreground opacity-80">
-            {otherUser.email}
-          </p>
         )}
       </div>
     );
@@ -100,8 +95,10 @@ export function DetailPanelProfileInfo({
         </h2>
         {isCurrentUserAdmin && (
           <button
+            type="button"
             onClick={onStartEditing}
-            className="text-muted-foreground transition-all hover:text-foreground"
+            aria-label="Edit group details"
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Edit2 className="h-4 w-4" />
           </button>

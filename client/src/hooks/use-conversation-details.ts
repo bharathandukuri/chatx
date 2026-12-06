@@ -5,9 +5,12 @@ import { useGetBlockedUsers } from "@/api/hooks/user";
 import { editConversationDetails } from "@/api/methods/conversation";
 import { blockUser, unblockUser } from "@/api/methods/user";
 import { useConversationActions } from "@/hooks/use-conversation-actions";
+import { showApiError } from "@/lib/api-error";
 import { revokeBlobUrl } from "@/lib/blob-urls";
 import { getOtherParticipant } from "@/lib/chat-utils";
+import { getGroupNameError, validateAvatarFile } from "@/lib/dialog-utils";
 import { useChatStore } from "@/store/chat";
+import { GROUP_DESCRIPTION_MAX_LENGTH } from "../../../shared/attachment-rules.mjs";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
 
 type UseConversationDetailsOptions = {
@@ -33,10 +36,14 @@ export function useConversationDetails({
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUpdatingBlock, setIsUpdatingBlock] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const onConversationUpdated = useChatStore((s) => s.onConversationUpdated);
+  const mutedConversationIds = useChatStore((s) => s.mutedConversationIds);
+  const toggleMuteConversation = useChatStore((s) => s.toggleMuteConversation);
   const { removeConversation, leaveGroup } = useConversationActions();
+  const isMuted = mutedConversationIds.includes(conversation._id);
 
   useEffect(() => {
     return () => {
@@ -98,6 +105,12 @@ export function useConversationDetails({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
+      e.target.value = "";
+      const validation = validateAvatarFile(file);
+      if (!validation.valid) {
+        toast.error(validation.reason);
+        return;
+      }
       revokeBlobUrl(avatarPreview);
       setAvatarFile(file);
       setAvatarPreview(URL.createObjectURL(file));
@@ -113,15 +126,23 @@ export function useConversationDetails({
   };
 
   const handleSaveDetails = async () => {
-    if (!editName.trim()) {
-      toast.error("Group name cannot be empty");
+    const nameError = getGroupNameError(editName, true);
+    if (nameError) {
+      toast.error(nameError);
+      return;
+    }
+    const trimmedDesc = editDesc.trim();
+    if (trimmedDesc.length > GROUP_DESCRIPTION_MAX_LENGTH) {
+      toast.error(
+        `Description cannot exceed ${GROUP_DESCRIPTION_MAX_LENGTH} characters.`
+      );
       return;
     }
     setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.append("name", editName.trim());
-      formData.append("description", editDesc.trim());
+      formData.append("description", trimmedDesc);
       if (avatarFile) formData.append("groupAvatar", avatarFile);
       if (removeAvatar) formData.append("removeAvatar", "true");
 
@@ -136,7 +157,7 @@ export function useConversationDetails({
         toast.success("Group details updated");
       }
     } catch (err) {
-      toast.error("Failed to update group details");
+      showApiError(err, "Failed to update group details");
       console.error(err);
     } finally {
       setIsSubmitting(false);
@@ -144,7 +165,8 @@ export function useConversationDetails({
   };
 
   const handleBlockToggle = async () => {
-    if (!otherUser) return;
+    if (!otherUser || isUpdatingBlock) return;
+    setIsUpdatingBlock(true);
     try {
       if (isBlocked) {
         await unblockUser(otherUser._id);
@@ -156,9 +178,20 @@ export function useConversationDetails({
       queryClient.invalidateQueries({ queryKey: ["blocked-users"] });
       queryClient.invalidateQueries({ queryKey: ["me"] });
     } catch (err) {
-      toast.error("Failed to update block status");
+      showApiError(err, "Failed to update block status");
       console.error(err);
+    } finally {
+      setIsUpdatingBlock(false);
     }
+  };
+
+  const handleToggleMute = () => {
+    toggleMuteConversation(conversation._id);
+    toast.success(
+      isMuted
+        ? "Notifications unmuted for this chat"
+        : "Notifications muted for this chat"
+    );
   };
 
   const handleLeaveGroup = async () => {
@@ -180,6 +213,9 @@ export function useConversationDetails({
     isOnlyAdmin,
     isBlocked,
     checkingBlock,
+    isUpdatingBlock,
+    isMuted,
+    handleToggleMute,
     isEditingDetails,
     editName,
     setEditName,
