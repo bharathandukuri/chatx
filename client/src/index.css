@@ -607,6 +607,13 @@
     box-shadow: var(--card-elevated-shadow);
   }
 
+  .theme-transitions-disabled *,
+  .theme-transitions-disabled *::before,
+  .theme-transitions-disabled *::after {
+    transition: none !important;
+    -webkit-transition: none !important;
+  }
+
   .media-controls-gradient {
     background-image: linear-gradient(
       to top,

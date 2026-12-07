@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MessageSquare, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,10 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/UserAvatar";
-import {
-  computeInboxUnreadBadge,
-  formatInboxDocumentTitle,
-} from "@/lib/nav-utils";
+import { computeInboxUnreadBadge } from "@/lib/nav-utils";
 import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
 import type { PublicUser } from "@/types/chat";
@@ -57,13 +54,6 @@ export function AppNav({
       ),
     [conversations, currentUserId, mutedConversationIds]
   );
-
-  useEffect(() => {
-    document.title = formatInboxDocumentTitle(badge);
-    return () => {
-      document.title = "ChatX";
-    };
-  }, [badge]);
 
   const isSettingsActive = pathname.startsWith("/settings");
   const isChatsActive = !isSettingsActive;

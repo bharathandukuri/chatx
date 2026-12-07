@@ -32,6 +32,31 @@ export default defineConfig(({ mode }) => {
         "@": path.resolve(__dirname, "./src"),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (
+              id.includes("/react/") ||
+              id.includes("/react-dom/") ||
+              id.includes("/react-router")
+            ) {
+              return "vendor-react";
+            }
+            if (
+              id.includes("/socket.io-client/") ||
+              id.includes("/engine.io-client/") ||
+              id.includes("/axios/") ||
+              id.includes("/@tanstack/")
+            ) {
+              return "vendor-network";
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       allowedHosts: ["a8e2-103-193-77-231.ngrok-free.app"],
       proxy: {
