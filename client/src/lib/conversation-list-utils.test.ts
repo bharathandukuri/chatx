@@ -10,6 +10,7 @@ import {
   computeConversationFilterCounts,
   filterConversations,
   getConversationPreviewMeta,
+  getNextRovingConversationId,
 } from "./conversation-list-utils.ts";
 
 const alice: PublicUser = {
@@ -172,4 +173,16 @@ test("getConversationPreviewMeta computes attachment icons and own-message tick 
   assert.equal(groupMeta.attachmentKind, "audio");
   assert.equal(groupMeta.senderPrefix, "Bob: ");
   assert.equal(groupMeta.ownTickStatus, null);
+});
+
+test("getNextRovingConversationId moves focus across ArrowDown, ArrowUp, Home, and End with wrapping", () => {
+  const ids = ["c1", "c2", "c3"];
+  assert.equal(getNextRovingConversationId({ ids, currentId: "c1", key: "ArrowDown" }), "c2");
+  assert.equal(getNextRovingConversationId({ ids, currentId: "c3", key: "ArrowDown" }), "c1");
+  assert.equal(getNextRovingConversationId({ ids, currentId: "c1", key: "ArrowUp" }), "c3");
+  assert.equal(getNextRovingConversationId({ ids, currentId: "c2", key: "ArrowUp" }), "c1");
+  assert.equal(getNextRovingConversationId({ ids, currentId: "c2", key: "Home" }), "c1");
+  assert.equal(getNextRovingConversationId({ ids, currentId: "c2", key: "End" }), "c3");
+  assert.equal(getNextRovingConversationId({ ids, currentId: "c2", key: "Enter" }), null);
+  assert.equal(getNextRovingConversationId({ ids: [], currentId: null, key: "ArrowDown" }), null);
 });

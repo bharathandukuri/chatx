@@ -92,7 +92,7 @@ export default function VerifyEmailPendingPage() {
         <MailHeroIllustration variant="inbox" compact />
 
         <div className="space-y-1.5">
-          <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+          <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
             Check your inbox
           </CardTitle>
           <CardDescription>

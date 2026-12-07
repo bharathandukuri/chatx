@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGetMe } from "@/api/hooks/user";
 import { useChatSocket } from "@/hooks/use-chat-socket";
-import { cn } from "@/lib/utils";
+import { useIsMobileViewport } from "@/hooks/use-media-query";
 import { toPublicUser } from "@/lib/chat-utils";
 import {
   CHAT_BASE_PATH,
@@ -30,6 +30,7 @@ export default function DashboardPage() {
     conversationId?: string;
   }>();
   const syncedRouteIdRef = useRef<string | null>(null);
+  const isMobile = useIsMobileViewport();
 
   useChatSocket();
 
@@ -125,6 +126,19 @@ export default function DashboardPage() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
+      {activeConversation && (
+        <a
+          href="#message-log"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("message-log")?.focus();
+          }}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--z-toast) focus:rounded-lg focus:border focus:border-border focus:bg-popover focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring focus:outline-none"
+        >
+          Skip to messages
+        </a>
+      )}
+
       <AppNav
         onChatsClick={handleChatsClick}
         currentUser={currentUser}
@@ -133,44 +147,83 @@ export default function DashboardPage() {
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-        <aside
-          aria-label="Conversations"
-          inert={isDetailOverlayOpen}
-          aria-hidden={isDetailOverlayOpen || undefined}
-          className={cn(
-            "conv-sidebar-width flex min-h-0 min-w-0 shrink-0 flex-col border-border bg-sidebar md:border-r",
-            showChatOnMobile ? "hidden md:flex" : "flex flex-1 md:flex-none"
-          )}
-        >
-          <ChatsPanel
-            currentUserId={currentUser?._id}
-            currentUser={currentUser}
-            onLogout={handleLogout}
-            filter={filter}
-            setFilter={setFilter}
-            setNewGroupOpen={setNewGroupOpen}
-            setNewDmOpen={setNewDmOpen}
-            onSelectConversation={(id) => navigate(getChatPath(id))}
-          />
-        </aside>
+        {isMobile ? (
+          showChatOnMobile ? (
+            <main
+              id="main-content"
+              tabIndex={-1}
+              aria-label="Conversation messages"
+              className="flex min-h-0 min-w-0 flex-1 flex-col bg-chat-canvas outline-none"
+            >
+              <ChatWindow
+                conversation={activeConversation}
+                currentUser={currentUser}
+                routeStatus={routeState.status}
+                hasConversations={conversations.length > 0}
+                onBack={() => navigate(CHAT_BASE_PATH)}
+                onStartDm={() => setNewDmOpen(true)}
+                onCreateGroup={() => setNewGroupOpen(true)}
+                onDetailOverlayChange={setIsDetailOverlayOpen}
+              />
+            </main>
+          ) : (
+            <main
+              id="main-content"
+              tabIndex={-1}
+              aria-label="Conversations"
+              className="flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar outline-none"
+            >
+              <ChatsPanel
+                currentUserId={currentUser?._id}
+                currentUser={currentUser}
+                onLogout={handleLogout}
+                filter={filter}
+                setFilter={setFilter}
+                setNewGroupOpen={setNewGroupOpen}
+                setNewDmOpen={setNewDmOpen}
+                onSelectConversation={(id) => navigate(getChatPath(id))}
+              />
+            </main>
+          )
+        ) : (
+          <>
+            <aside
+              aria-label="Conversations"
+              inert={isDetailOverlayOpen}
+              aria-hidden={isDetailOverlayOpen || undefined}
+              className="conv-sidebar-width flex min-h-0 min-w-0 shrink-0 flex-col border-r border-border bg-sidebar"
+            >
+              <ChatsPanel
+                currentUserId={currentUser?._id}
+                currentUser={currentUser}
+                onLogout={handleLogout}
+                filter={filter}
+                setFilter={setFilter}
+                setNewGroupOpen={setNewGroupOpen}
+                setNewDmOpen={setNewDmOpen}
+                onSelectConversation={(id) => navigate(getChatPath(id))}
+              />
+            </aside>
 
-        <main
-          className={cn(
-            "min-h-0 min-w-0 flex-1 flex-col bg-chat-canvas",
-            showChatOnMobile ? "flex" : "hidden md:flex"
-          )}
-        >
-          <ChatWindow
-            conversation={activeConversation}
-            currentUser={currentUser}
-            routeStatus={routeState.status}
-            hasConversations={conversations.length > 0}
-            onBack={() => navigate(CHAT_BASE_PATH)}
-            onStartDm={() => setNewDmOpen(true)}
-            onCreateGroup={() => setNewGroupOpen(true)}
-            onDetailOverlayChange={setIsDetailOverlayOpen}
-          />
-        </main>
+            <main
+              id="main-content"
+              tabIndex={-1}
+              aria-label="Conversation messages"
+              className="flex min-h-0 min-w-0 flex-1 flex-col bg-chat-canvas outline-none"
+            >
+              <ChatWindow
+                conversation={activeConversation}
+                currentUser={currentUser}
+                routeStatus={routeState.status}
+                hasConversations={conversations.length > 0}
+                onBack={() => navigate(CHAT_BASE_PATH)}
+                onStartDm={() => setNewDmOpen(true)}
+                onCreateGroup={() => setNewGroupOpen(true)}
+                onDetailOverlayChange={setIsDetailOverlayOpen}
+              />
+            </main>
+          </>
+        )}
       </div>
 
       <NewDmDialog open={newDmOpen} onOpenChange={setNewDmOpen} />

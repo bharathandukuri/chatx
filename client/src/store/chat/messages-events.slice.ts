@@ -1,5 +1,6 @@
 import { reactToMessage } from "@/api/methods/messages";
 import { showApiError } from "@/lib/api-error";
+import { selectIncomingLiveAnnouncement } from "@/lib/live-announcer";
 import {
   dedupeMessages,
   updateConversationLastMessagePreview,
@@ -23,10 +24,12 @@ export type MessagesEventActions = Pick<
 >;
 
 const reactionOpRegistry = createReactionOpRegistry();
+const announcedLiveMessageIds = new Set<string>();
 
 export function clearPendingReactionOps(): void {
   reactionOpRegistry.pending.clear();
   reactionOpRegistry.nextOpId = 0;
+  announcedLiveMessageIds.clear();
 }
 
 export const createMessagesEventsSlice = (
@@ -41,8 +44,9 @@ export const createMessagesEventsSlice = (
     }
 
     const isActive = get().activeConversationId === conversationId;
+    const currentUserId = get().currentUserId;
     const isSentByMe = Boolean(
-      message.senderId?._id && message.senderId._id === get().currentUserId
+      message.senderId?._id && message.senderId._id === currentUserId
     );
 
     set((state) => {
@@ -59,6 +63,16 @@ export const createMessagesEventsSlice = (
         ? existingMessages
         : dedupeMessages([...existingMessages, message]);
 
+      const nextAnnouncement = selectIncomingLiveAnnouncement({
+        message,
+        conversationId,
+        activeConversationId: state.activeConversationId,
+        currentUserId: state.currentUserId,
+        alreadyExistsInHistory: alreadyExists,
+        announcedIds: announcedLiveMessageIds,
+        prevSeq: state.liveIncomingAnnouncement?.seq ?? 0,
+      });
+
       return {
         conversations: updateConversationLastMessagePreview(
           state.conversations,
@@ -72,6 +86,7 @@ export const createMessagesEventsSlice = (
               [conversationId]: { ...slice, messages: updatedMessages },
             }
           : state.messages,
+        ...(nextAnnouncement ? { liveIncomingAnnouncement: nextAnnouncement } : {}),
       };
     });
 

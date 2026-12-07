@@ -158,7 +158,7 @@ export default function CompleteProfilePage() {
             <Sparkles className="h-5 w-5" />
           </div>
           <div className="space-y-0.5">
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
               Welcome to ChatX
             </CardTitle>
             <CardDescription className="leading-snug">

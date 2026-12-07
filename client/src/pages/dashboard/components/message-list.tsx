@@ -59,6 +59,9 @@ export function MessageList({
 }: MessageListProps) {
   const messageSlice = useChatStore((s) => s.messages[conversationId]);
   const loadMoreMessages = useChatStore((s) => s.loadMoreMessages);
+  const liveIncomingAnnouncement = useChatStore(
+    (s) => s.liveIncomingAnnouncement
+  );
 
   const messages = messageSlice?.messages ?? EMPTY_MESSAGES;
   const unreadDivider = messageSlice?.unreadDivider ?? null;
@@ -223,9 +226,23 @@ export function MessageList({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-slot="message-live-announcer"
+        className="sr-only"
+      >
+        {liveIncomingAnnouncement?.text ?? ""}
+      </div>
+      <div
+        id="message-log"
         ref={scrollRef}
+        tabIndex={-1}
+        role="log"
+        aria-label="Messages"
+        aria-relevant="additions"
         onScroll={handleScroll}
-        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain bg-chat-canvas px-3 py-4 [overflow-anchor:none] md:px-5"
+        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain bg-chat-canvas px-3 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [overflow-anchor:none] md:px-5"
       >
         {messageSlice?.hasMore && (
           <div className="mb-4 flex justify-center">

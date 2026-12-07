@@ -96,7 +96,7 @@ export function ForgotPasswordForm({
           <MailHeroIllustration variant="sent" />
 
           <div className="space-y-1.5">
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
               Check your email
             </CardTitle>
             <CardDescription className="mx-auto max-w-sm leading-relaxed">
@@ -186,7 +186,7 @@ export function ForgotPasswordForm({
           <KeyRound className="h-5 w-5" />
         </div>
         <div className="space-y-1.5">
-          <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+          <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
             Forgot password?
           </CardTitle>
           <CardDescription className="leading-relaxed">

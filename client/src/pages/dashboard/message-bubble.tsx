@@ -728,7 +728,7 @@ function MessageBubbleComponent({
                           variant="ghost"
                           size="icon-xs"
                           aria-label="Add reaction"
-                          className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                          className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <SmilePlus className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
@@ -772,7 +772,7 @@ function MessageBubbleComponent({
                         size="icon-xs"
                         aria-label="Reply to message"
                         onClick={() => onReply?.(message as PopulatedMessage)}
-                        className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                        className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Reply className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
@@ -788,7 +788,7 @@ function MessageBubbleComponent({
                           variant="ghost"
                           size="icon-xs"
                           aria-label="Message actions"
-                          className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                          className="h-7 w-7 rounded-full text-muted-foreground hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>

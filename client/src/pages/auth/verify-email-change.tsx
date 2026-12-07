@@ -61,7 +61,7 @@ export default function VerifyEmailChangePage() {
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive">
               <XCircle className="h-6 w-6" />
             </div>
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
               Invalid confirmation link
             </CardTitle>
             <CardDescription>
@@ -75,7 +75,7 @@ export default function VerifyEmailChangePage() {
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Spinner className="h-5 w-5" />
             </div>
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
               Updating your email…
             </CardTitle>
             <CardDescription>
@@ -89,7 +89,7 @@ export default function VerifyEmailChangePage() {
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-success-soft text-success">
               <CheckCircle2 className="h-6 w-6" />
             </div>
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
               Email address updated
             </CardTitle>
             <CardDescription>
@@ -103,7 +103,7 @@ export default function VerifyEmailChangePage() {
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-warning-soft text-warning">
               <Clock className="h-6 w-6" />
             </div>
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
               Confirmation link expired
             </CardTitle>
             <CardDescription>
@@ -117,7 +117,7 @@ export default function VerifyEmailChangePage() {
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive">
               <XCircle className="h-6 w-6" />
             </div>
-            <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+            <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
               Confirmation failed
             </CardTitle>
             <CardDescription>

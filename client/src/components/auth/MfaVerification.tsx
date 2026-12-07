@@ -146,7 +146,7 @@ export function MfaVerification({
         <div className="mb-1 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <LockKeyhole className="h-5 w-5" />
         </div>
-        <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+        <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
           Two-factor verification
         </CardTitle>
         <CardDescription>

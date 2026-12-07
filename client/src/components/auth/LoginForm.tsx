@@ -124,7 +124,7 @@ export function LoginForm({
   return (
     <>
       <CardHeader className="space-y-1.5 pb-4 text-left">
-        <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+        <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
           Sign in
         </CardTitle>
         <CardDescription>

@@ -93,7 +93,7 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
   return (
     <>
       <CardHeader className="space-y-1 pb-0 text-left">
-        <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+        <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
           Create your account
         </CardTitle>
         <CardDescription>

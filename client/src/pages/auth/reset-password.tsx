@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
               <XCircle className="h-6 w-6" />
             )}
           </div>
-          <CardTitle className="font-heading text-2xl font-bold tracking-tight">
+          <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
             {isExpired ? "Reset link expired" : "Invalid reset link"}
           </CardTitle>
           <CardDescription>

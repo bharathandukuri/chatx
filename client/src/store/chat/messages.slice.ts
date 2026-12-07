@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import type { LiveAnnouncementEntry } from "@/lib/live-announcer";
 import type {
   ChatStore,
   ConversationMessages,
@@ -16,6 +17,7 @@ export interface MessagesSlice {
   messages: Record<string, ConversationMessages>;
   activeConversationId: string | null;
   currentUserId: string | null;
+  liveIncomingAnnouncement: LiveAnnouncementEntry | null;
 
   setCurrentUserId: (id: string | null) => void;
   setActiveConversation: (conversationId: string | null) => Promise<void>;
@@ -61,6 +63,7 @@ export const createMessagesSlice: StateCreator<
   messages: {},
   activeConversationId: null,
   currentUserId: null,
+  liveIncomingAnnouncement: null,
 
   ...createMessagesHistorySlice(set, get),
   ...createMessagesSendSlice(set, get),

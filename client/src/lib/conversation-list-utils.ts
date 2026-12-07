@@ -200,3 +200,30 @@ export function getConversationPreviewMeta(
     ownTickStatus,
   };
 }
+
+/**
+ * Computes the next focused conversation ID for keyboard ArrowUp/ArrowDown/Home/End
+ * roving-tabindex navigation across the visible filtered conversation list.
+ */
+export function getNextRovingConversationId(params: {
+  ids: readonly string[];
+  currentId: string | null;
+  key: string;
+}): string | null {
+  const { ids, currentId, key } = params;
+  if (ids.length === 0) return null;
+
+  if (key === "Home") return ids[0];
+  if (key === "End") return ids[ids.length - 1];
+
+  const currentIdx = currentId ? ids.indexOf(currentId) : -1;
+  if (key === "ArrowDown") {
+    return currentIdx < 0 ? ids[0] : ids[(currentIdx + 1) % ids.length];
+  }
+  if (key === "ArrowUp") {
+    return currentIdx < 0
+      ? ids[ids.length - 1]
+      : ids[(currentIdx - 1 + ids.length) % ids.length];
+  }
+  return null;
+}

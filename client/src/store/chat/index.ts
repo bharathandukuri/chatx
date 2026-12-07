@@ -47,6 +47,7 @@ export const useChatStore = create<ChatStore>()(
         messages: {},
         activeConversationId: null,
         currentUserId: null,
+        liveIncomingAnnouncement: null,
       });
     },
   }))

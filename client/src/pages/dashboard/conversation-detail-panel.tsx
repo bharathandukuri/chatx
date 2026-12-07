@@ -79,7 +79,7 @@ export function ConversationDetailPanel({
     <aside
       id={id}
       ref={panelRef}
-      role={isModalOverlay ? "dialog" : undefined}
+      role={isModalOverlay ? "dialog" : "complementary"}
       aria-modal={isModalOverlay ? true : undefined}
       aria-labelledby={isModalOverlay && headingId ? headingId : undefined}
       aria-label={

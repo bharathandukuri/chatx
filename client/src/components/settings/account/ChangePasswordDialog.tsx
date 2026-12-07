@@ -172,9 +172,10 @@ export function ChangePasswordDialog({
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={changePasswordMutation.isPending}
                 aria-invalid={mismatch}
+                aria-describedby={mismatch ? "confirm-pass-error" : undefined}
               />
               {mismatch && (
-                <p role="alert" className="px-1 text-xs text-destructive">
+                <p id="confirm-pass-error" role="alert" className="px-1 text-xs text-destructive">
                   Passwords do not match
                 </p>
               )}

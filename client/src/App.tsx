@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useRouteFocus } from "@/hooks/use-route-focus";
 import Login from "@/pages/auth/login";
 import Register from "@/pages/auth/register";
 import VerifyEmail from "@/pages/auth/verify-email";
@@ -27,6 +28,7 @@ function LegacyVerifyEmailRedirect() {
 }
 
 export function App() {
+  useRouteFocus();
   return (
     <Routes>
       <Route path="/auth/login" element={<Login />} />

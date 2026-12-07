@@ -48,6 +48,10 @@ export type ConversationItemProps = {
   isActive: boolean;
   onSelect: () => void;
   isArchived?: boolean;
+  tabIndex?: number;
+  buttonRef?: (el: HTMLButtonElement | null) => void;
+  onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
+  onFocus?: React.FocusEventHandler<HTMLButtonElement>;
 };
 
 function PreviewTickIcon({ status }: { status: PreviewTickStatus }) {
@@ -106,6 +110,10 @@ export function ConversationItem({
   isActive,
   onSelect,
   isArchived = false,
+  tabIndex,
+  buttonRef,
+  onKeyDown,
+  onFocus,
 }: ConversationItemProps) {
   const otherUser = getOtherParticipant(conversation.participants, currentUserId);
   const showOnline = usePresenceStore(
@@ -177,8 +185,12 @@ export function ConversationItem({
       <ContextMenu>
       <ContextMenuTrigger asChild>
         <button
+          ref={buttonRef}
           type="button"
+          tabIndex={tabIndex}
           onClick={onSelect}
+          onKeyDown={onKeyDown}
+          onFocus={onFocus}
           aria-current={isActive ? "true" : undefined}
           className={cn(
             "relative flex w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none",

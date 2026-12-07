@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Archive,
   CheckCheck,
@@ -9,7 +9,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { filterConversations } from "@/lib/conversation-list-utils";
+import {
+  filterConversations,
+  getNextRovingConversationId,
+} from "@/lib/conversation-list-utils";
 import { getDashboardEmptyStatePlan } from "@/lib/nav-utils";
 import { useChatStore } from "@/store/chat";
 import type { ConversationFilter } from "@/types/chat";
@@ -70,6 +73,8 @@ export function ConversationList({
     (state) => state.setActiveConversation
   );
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const itemButtonRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
 
   const filtered = useMemo(
     () =>
@@ -81,6 +86,14 @@ export function ConversationList({
       }),
     [conversations, currentUserId, filter, searchQuery]
   );
+
+  const filteredIds = useMemo(() => filtered.map((c) => c._id), [filtered]);
+  const effectiveFocusedId =
+    focusedId && filteredIds.includes(focusedId)
+      ? focusedId
+      : activeId && filteredIds.includes(activeId)
+        ? activeId
+        : (filteredIds[0] ?? null);
 
   const emptyPlan = getDashboardEmptyStatePlan({
     totalConversations: conversations.length,
@@ -245,7 +258,25 @@ export function ConversationList({
               conversation={conversation}
               currentUserId={currentUserId}
               isActive={conversation._id === activeId}
+              tabIndex={conversation._id === effectiveFocusedId ? 0 : -1}
+              buttonRef={(el) => {
+                if (el) itemButtonRefs.current.set(conversation._id, el);
+                else itemButtonRefs.current.delete(conversation._id);
+              }}
+              onFocus={() => setFocusedId(conversation._id)}
+              onKeyDown={(event) => {
+                const nextId = getNextRovingConversationId({
+                  ids: filteredIds,
+                  currentId: conversation._id,
+                  key: event.key,
+                });
+                if (!nextId) return;
+                event.preventDefault();
+                setFocusedId(nextId);
+                itemButtonRefs.current.get(nextId)?.focus();
+              }}
               onSelect={() => {
+                setFocusedId(conversation._id);
                 if (onSelectConversation) {
                   onSelectConversation(conversation._id);
                 } else {

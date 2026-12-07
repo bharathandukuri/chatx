@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -76,7 +77,10 @@ export function ImageCropDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-2xl overflow-hidden p-0 sm:rounded-2xl">
         <DialogHeader className="border-b p-5">
-          <DialogTitle className="text-base">Crop & Edit Image</DialogTitle>
+          <DialogTitle className="text-base">Crop &amp; Edit Image</DialogTitle>
+          <DialogDescription className="sr-only">
+            Adjust crop area, zoom, and rotation before applying your image.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="relative h-96 w-full bg-lightbox-scrim">

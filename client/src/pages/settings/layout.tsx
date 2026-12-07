@@ -175,7 +175,11 @@ export default function SettingsLayout() {
           )}
         </header>
 
-        <main className="scrollbar-thin min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-background p-4 md:p-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="scrollbar-thin min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-background p-4 outline-none md:p-8"
+        >
           <div className="mx-auto w-full min-w-0 max-w-2xl">
             <Outlet />
           </div>

@@ -1,4 +1,5 @@
 import type { PopulatedConversation } from '@/types/conversation';
+import type { LiveAnnouncementEntry } from '@/lib/live-announcer';
 import type {
   MessageReaction,
   PopulatedMessage,
@@ -43,6 +44,7 @@ export interface ChatStore {
   removedMemberGroupIds: string[];
   messages: Record<string, ConversationMessages>;
   activeConversationId: string | null;
+  liveIncomingAnnouncement: LiveAnnouncementEntry | null;
 
   currentUserId: string | null;
   setCurrentUserId: (id: string | null) => void;
