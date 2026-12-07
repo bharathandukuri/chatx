@@ -103,6 +103,13 @@ server {
     root /var/www/chatx/dist;
     index index.html;
 
+    # Strict security headers (served on HTML/static responses; repeated inside location blocks that declare add_header)
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-LYWKB3nKM3VC9ISO6S+AD4m9vBLo3Z6Bel1es1p9HGc='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' wss://chat.yourdomain.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    add_header X-Frame-Options "DENY" always;
+
     # REST API (preserves /api prefix for cookie Path=/api/auth)
     location /api/ {
         proxy_pass http://127.0.0.1:8000;
@@ -135,9 +142,12 @@ server {
     }
 
     # Self-hosted emoji dataset (built into /var/www/chatx/dist/emoji/en/{data,messages}.json)
+    # Note: nginx drops server-level add_header inside any location that defines add_header,
+    # so repeat core security headers alongside Cache-Control (or extract a shared include file).
     location ^~ /emoji/ {
         expires 30d;
         add_header Cache-Control "public, max-age=2592000, must-revalidate";
+        add_header X-Content-Type-Options "nosniff" always;
         try_files $uri =404;
     }
 
@@ -147,6 +157,14 @@ server {
     }
 }
 ```
+
+### Content Security Policy (CSP) Notes
+
+- **Verified working CSP (`0` runtime policy violations):** Tested locally against built `client/dist` across login, chat, media uploads, audio/video playback, Frimousse emoji picker, lightbox, theme switching, and settings views.
+- **`script-src` (`'self' 'sha256-LYWKB3nKM3VC9ISO6S+AD4m9vBLo3Z6Bel1es1p9HGc='`):** Zero `'unsafe-inline'` for scripts. The single SHA-256 hash matches the pre-paint theme bootstrap script inside `client/index.html` (`THEME_BOOTSTRAP_INLINE_SCRIPT`, verified by `theme-bootstrap.test.ts` and synced hash). **Important:** If you ever modify that inline script in `client/index.html`, recompute its SHA-256 hash and update both `nginx` and `THEME_BOOTSTRAP_CSP_HASH` (`client/src/lib/theme-bootstrap.ts`).
+- **`style-src` (`'self' 'unsafe-inline'`):** `style-src 'self'` alone blocks `sonner` (which injects a runtime `<style>` tag into `<head>`) and inline `style="..."` element attributes used by Radix Popper positioning and media seek/progress bars (`style-src-attr`). Keeping `'unsafe-inline'` restricted to `style-src` while keeping `script-src` hash-locked avoids breaking UI popovers/toasts/controls without exposing script injection.
+- **`connect-src` (`'self' wss://chat.yourdomain.com`):** Permits same-origin `/api/*` REST requests, `/emoji/en/*.json`, and production Socket.IO WebSockets over TLS (`wss://`).
+- **`img-src` / `media-src`:** `img-src 'self' blob: data:` permits self-hosted uploads, pending file `blob:` previews, and `data:` canvas/QR exports; `media-src 'self' blob:` permits uploaded audio/video `/uploads/*` and local preview `blob:` URLs.
 
 ## Self-Hosted Emoji Assets
 
