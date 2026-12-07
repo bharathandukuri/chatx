@@ -167,7 +167,7 @@ ChatX sends transactional email using **Nodemailer** over pooled SMTP (`connecti
 
 ### Copy-Paste Provider Examples
 
-- **Mailpit (local development, `docker compose up -d mailpit`, UI at `http://127.0.0.1:8025`):**
+- **Mailpit (pinned `axllent/mailpit:v1.34.1` in `docker-compose.yml`, local development via `docker compose up -d mailpit`, UI at `http://127.0.0.1:8025`):**
   ```env
   SMTP_HOST=127.0.0.1
   SMTP_PORT=1025
