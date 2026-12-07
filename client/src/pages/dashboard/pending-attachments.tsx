@@ -92,7 +92,7 @@ function AudioChip({
 
 function VideoThumbnail({ url }: { url: string }) {
   return (
-    <div className="relative h-20 w-20 overflow-hidden rounded-xl border border-border bg-black shadow-2xs">
+    <div className="relative h-20 w-20 overflow-hidden rounded-xl border border-border bg-lightbox-scrim shadow-2xs">
       <video
         src={url ? `${url}#t=0.1` : undefined}
         className="h-full w-full object-cover"
@@ -102,7 +102,7 @@ function VideoThumbnail({ url }: { url: string }) {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center bg-scrim"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground shadow-xs">
           <Play className="ml-0.5 h-3.5 w-3.5" />
@@ -173,7 +173,7 @@ export function PendingAttachments({
                   />
                 )
               ) : null}
-              <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+              <div className="absolute inset-0 flex items-center justify-center bg-scrim">
                 <UploadProgressRing progress={item.progress} />
               </div>
             </div>
@@ -185,7 +185,7 @@ export function PendingAttachments({
                 ) : (
                   <FileText className="h-4 w-4 opacity-30" aria-hidden="true" />
                 )}
-                <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/55">
+                <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-scrim">
                   <UploadProgressRing progress={item.progress} />
                 </div>
               </div>

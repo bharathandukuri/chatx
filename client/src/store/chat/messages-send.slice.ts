@@ -1,4 +1,4 @@
-import { AxiosError } from "axios";
+import axios, { AxiosError } from "axios";
 import { sendMessage } from "@/api/methods/messages";
 import { showApiError } from "@/lib/api-error";
 import {
@@ -129,7 +129,11 @@ export const createMessagesSendSlice = (
     } catch (err) {
       for (const url of optimisticUrls) revokeBlobUrl(url);
 
-      if (err instanceof AxiosError && err.code === "ERR_CANCELED") {
+      if (
+        abortController.signal.aborted ||
+        axios.isCancel(err) ||
+        (err instanceof AxiosError && err.code === "ERR_CANCELED")
+      ) {
         deletePendingUpload(localId);
         get().removeLocalMessage(conversationId, localId);
         return;

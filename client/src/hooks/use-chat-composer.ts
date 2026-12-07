@@ -97,6 +97,7 @@ export function useChatComposer({
   });
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingEmitRef = useRef(0);
+  const isComposingRef = useRef(false);
 
   const sendNewMessage = useChatStore((s) => s.sendNewMessage);
   const cancelMessageSend = useChatStore((s) => s.cancelMessageSend);
@@ -374,6 +375,14 @@ export function useChatComposer({
     );
   };
 
+  const handleCompositionStart = useCallback(() => {
+    isComposingRef.current = true;
+  }, []);
+
+  const handleCompositionEnd = useCallback(() => {
+    isComposingRef.current = false;
+  }, []);
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Escape") {
       if (isEmojiOpen) {
@@ -398,7 +407,7 @@ export function useChatComposer({
       shouldSubmitComposerKey({
         key: event.key,
         shiftKey: event.shiftKey,
-        isComposing: event.nativeEvent.isComposing,
+        isComposing: event.nativeEvent.isComposing || isComposingRef.current,
         keyCode: event.keyCode,
         isTouchDevice,
       })
@@ -487,6 +496,8 @@ export function useChatComposer({
     focusTextarea,
     handleCancelEdit,
     handleSend,
+    handleCompositionStart,
+    handleCompositionEnd,
     handleKeyDown,
     handleAttachmentSelect,
     onFilesSelected,

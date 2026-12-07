@@ -161,6 +161,7 @@ export function DetailPanelMediaSection({
   const [lightboxState, setLightboxState] = useState<{
     items: LightboxMediaItem[];
     index: number;
+    fromViewAll: boolean;
   } | null>(null);
   const restoreLightboxFocusRef = useRef<HTMLElement | null>(null);
 
@@ -181,7 +182,7 @@ export function DetailPanelMediaSection({
     conversationId,
     "media",
     24,
-    viewAllMediaOpen
+    viewAllMediaOpen || Boolean(lightboxState?.fromViewAll)
   );
   const previewFilesQuery = useConversationMedia(
     conversationId,
@@ -224,7 +225,8 @@ export function DetailPanelMediaSection({
 
   const openItemsInLightbox = (
     rawItems: ConversationMediaItem[],
-    clickedIndex: number
+    clickedIndex: number,
+    fromViewAll: boolean = false
   ) => {
     const mapped = rawItems
       .map(toLightboxMediaItem)
@@ -240,10 +242,22 @@ export function DetailPanelMediaSection({
     const mappedIndex = targetItem
       ? mapped.findIndex((entry) => entry.id === targetItem.mediaId)
       : 0;
+    if (fromViewAll) {
+      setViewAllMediaOpen(false);
+    }
     setLightboxState({
       items: mapped,
       index: mappedIndex >= 0 ? mappedIndex : 0,
+      fromViewAll,
     });
+  };
+
+  const closeLightbox = () => {
+    const shouldReopenViewAll = Boolean(lightboxState?.fromViewAll);
+    setLightboxState(null);
+    if (shouldReopenViewAll) {
+      setViewAllMediaOpen(true);
+    }
   };
 
   return (
@@ -348,15 +362,7 @@ export function DetailPanelMediaSection({
       </section>
 
       <Dialog open={viewAllMediaOpen} onOpenChange={setViewAllMediaOpen}>
-        <DialogContent
-          className="flex max-h-[85dvh] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
-          onEscapeKeyDown={(event) => {
-            if (lightboxState) event.preventDefault();
-          }}
-          onPointerDownOutside={(event) => {
-            if (lightboxState) event.preventDefault();
-          }}
-        >
+        <DialogContent className="flex max-h-[85dvh] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
           <DialogHeader className="border-b border-border/80 px-5 py-4">
             <DialogTitle>Shared media ({totalMediaCount})</DialogTitle>
             <DialogDescription>
@@ -388,7 +394,7 @@ export function DetailPanelMediaSection({
                     <MediaTile
                       key={item.mediaId}
                       item={item}
-                      onClick={() => openItemsInLightbox(allMediaItems, idx)}
+                      onClick={() => openItemsInLightbox(allMediaItems, idx, true)}
                     />
                   ))}
                 </div>
@@ -486,7 +492,7 @@ export function DetailPanelMediaSection({
                 prev ? { ...prev, index: nextIdx } : null
               )
             }
-            onClose={() => setLightboxState(null)}
+            onClose={closeLightbox}
             restoreFocusRef={restoreLightboxFocusRef}
           />
         </Suspense>

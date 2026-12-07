@@ -57,6 +57,8 @@ export function ChatInput({
     focusTextarea,
     handleCancelEdit,
     handleSend,
+    handleCompositionStart,
+    handleCompositionEnd,
     handleKeyDown,
     handleAttachmentSelect,
     onFilesSelected,
@@ -175,6 +177,8 @@ export function ChatInput({
             disabled={isComposerDisabled}
             aria-label="Message input"
             onChange={(e) => handleDraftChange(e.target.value)}
+            onCompositionStart={handleCompositionStart}
+            onCompositionEnd={handleCompositionEnd}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             onSelect={syncSelection}
