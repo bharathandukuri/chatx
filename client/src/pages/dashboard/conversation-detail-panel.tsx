@@ -1,4 +1,7 @@
 import type { RefObject } from "react";
+import { AlertCircle, RefreshCw, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useConversationConfirm } from "@/hooks/use-conversation-confirm";
 import { useConversationDetails } from "@/hooks/use-conversation-details";
 import { getAvatarUrl, getUserDisplayName } from "@/lib/chat-utils";
@@ -52,6 +55,10 @@ export function ConversationDetailPanel({
     removeAvatar,
     fileInputRef,
     isSubmitting,
+    failedGroupAvatarFile,
+    isRetryingGroupAvatar,
+    handleRetryGroupAvatar,
+    handleDismissFailedGroupAvatar,
     onConversationUpdated,
     startEditing,
     cancelEditing,
@@ -129,6 +136,55 @@ export function ConversationDetailPanel({
             onCancelEditing={cancelEditing}
             onSaveDetails={handleSaveDetails}
           />
+
+          {isGroup && isCurrentUserAdmin && failedGroupAvatarFile && (
+            <div
+              data-slot="group-avatar-retry-banner"
+              role="alert"
+              className="w-full rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-left text-destructive-soft-foreground"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-start gap-2">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">
+                      Group created, photo upload failed
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] opacity-85">
+                      {failedGroupAvatarFile.name}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDismissFailedGroupAvatar}
+                  disabled={isRetryingGroupAvatar}
+                  aria-label="Dismiss group photo upload failure notice"
+                  className="rounded-md p-1 opacity-75 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+
+              <div className="mt-2.5 flex justify-end">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={isRetryingGroupAvatar}
+                  onClick={() => void handleRetryGroupAvatar()}
+                  className="border-destructive/30 bg-card text-foreground hover:bg-muted"
+                >
+                  {isRetryingGroupAvatar ? (
+                    <Spinner className="mr-1.5 size-3" />
+                  ) : (
+                    <RefreshCw className="mr-1.5 size-3" />
+                  )}
+                  {isRetryingGroupAvatar ? "Retrying..." : "Retry upload"}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {!isGroup && (

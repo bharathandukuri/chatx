@@ -37,11 +37,17 @@ export function useConversationDetails({
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUpdatingBlock, setIsUpdatingBlock] = useState(false);
+  const [isRetryingGroupAvatar, setIsRetryingGroupAvatar] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const onConversationUpdated = useChatStore((s) => s.onConversationUpdated);
   const mutedConversationIds = useChatStore((s) => s.mutedConversationIds);
   const toggleMuteConversation = useChatStore((s) => s.toggleMuteConversation);
+  const failedGroupAvatarFile = useChatStore(
+    (s) => s.failedGroupAvatars[conversation._id] ?? null
+  );
+  const retryGroupAvatarUpload = useChatStore((s) => s.retryGroupAvatarUpload);
+  const clearFailedGroupAvatar = useChatStore((s) => s.clearFailedGroupAvatar);
   const { removeConversation, leaveGroup } = useConversationActions();
   const isMuted = mutedConversationIds.includes(conversation._id);
 
@@ -149,6 +155,7 @@ export function useConversationDetails({
       const res = await editConversationDetails(conversation._id, formData);
       if (res.data?.conversation) {
         onConversationUpdated(res.data.conversation);
+        clearFailedGroupAvatar(conversation._id);
         revokeBlobUrl(avatarPreview);
         setAvatarFile(null);
         setAvatarPreview(null);
@@ -194,6 +201,20 @@ export function useConversationDetails({
     );
   };
 
+  const handleRetryGroupAvatar = async () => {
+    if (isRetryingGroupAvatar || !failedGroupAvatarFile) return;
+    setIsRetryingGroupAvatar(true);
+    try {
+      await retryGroupAvatarUpload(conversation._id);
+    } finally {
+      setIsRetryingGroupAvatar(false);
+    }
+  };
+
+  const handleDismissFailedGroupAvatar = () => {
+    clearFailedGroupAvatar(conversation._id);
+  };
+
   const handleLeaveGroup = async () => {
     await leaveGroup(conversation._id, { onConversationUpdated, onClose });
   };
@@ -225,6 +246,10 @@ export function useConversationDetails({
     removeAvatar,
     fileInputRef,
     isSubmitting,
+    failedGroupAvatarFile,
+    isRetryingGroupAvatar,
+    handleRetryGroupAvatar,
+    handleDismissFailedGroupAvatar,
     onConversationUpdated,
     startEditing,
     cancelEditing,

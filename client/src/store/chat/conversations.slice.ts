@@ -1,5 +1,10 @@
 import { type StateCreator } from "zustand";
+import { toast } from "sonner";
 import { revokeMessageBlobUrls } from "@/lib/blob-urls";
+import {
+  executeCreateGroupWithOptionalAvatar,
+  executeRetryGroupAvatarUpload,
+} from "@/lib/group-avatar-retry";
 import { type ChatStore, type PopulatedConversation } from "@/types/chat";
 import {
   createGroup,
@@ -16,12 +21,15 @@ export interface ConversationsSlice {
   isLoadingConversations: boolean;
   hasLoadedConversations: boolean;
   mutedConversationIds: string[];
+  failedGroupAvatars: Record<string, File>;
   fetchConversations: () => Promise<void>;
   createConversation: (
     name: string,
     participantIds: string[],
     avatarFile?: File | null
   ) => Promise<PopulatedConversation | null>;
+  retryGroupAvatarUpload: (conversationId: string) => Promise<boolean>;
+  clearFailedGroupAvatar: (conversationId: string) => void;
   startDm: (participantId: string) => Promise<PopulatedConversation | null>;
   onConversationCreated: (conversation: PopulatedConversation) => void;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
@@ -46,6 +54,7 @@ export const createConversationsSlice: StateCreator<
       return [];
     }
   })(),
+  failedGroupAvatars: {},
 
   fetchConversations: async () => {
     set({ isLoadingConversations: true });
@@ -61,42 +70,68 @@ export const createConversationsSlice: StateCreator<
   },
 
   createConversation: async (name, participantIds, avatarFile) => {
-    try {
-      const res = await createGroup({ name, participants: participantIds });
-      let newConversation = res.data?.conversation ?? null;
-      if (!newConversation) return null;
+    const result = await executeCreateGroupWithOptionalAvatar({
+      name,
+      participantIds,
+      avatarFile,
+      createGroupFn: createGroup,
+      uploadGroupAvatarFn: editConversationDetails,
+      onCreated: (conversation) => {
+        set((state) => ({
+          conversations: [
+            conversation,
+            ...state.conversations.filter((c) => c._id !== conversation._id),
+          ],
+        }));
+      },
+      setPendingRetryAvatar: (conversationId, file) => {
+        set((state) => ({
+          failedGroupAvatars: {
+            ...state.failedGroupAvatars,
+            [conversationId]: file,
+          },
+        }));
+      },
+      clearPendingRetryAvatar: (conversationId) => {
+        get().clearFailedGroupAvatar(conversationId);
+      },
+      onCreateError: (err, fallback) => {
+        showApiError(err, fallback);
+      },
+      onAvatarUploadFailed: (message) => {
+        toast.error(message);
+      },
+    });
+    return result.conversation;
+  },
 
-      if (avatarFile) {
-        try {
-          const formData = new FormData();
-          formData.append("name", newConversation.name || name);
-          formData.append("groupAvatar", avatarFile);
-          const updatedRes = await editConversationDetails(
-            newConversation._id,
-            formData
-          );
-          if (updatedRes.data?.conversation) {
-            newConversation = updatedRes.data.conversation;
-          }
-        } catch (uploadErr) {
-          showApiError(
-            uploadErr,
-            "Group created, but failed to upload group photo"
-          );
-        }
-      }
+  retryGroupAvatarUpload: async (conversationId) => {
+    const target = get().conversations.find((c) => c._id === conversationId);
+    return executeRetryGroupAvatarUpload({
+      conversationId,
+      conversationName: target?.name,
+      getPendingRetryAvatar: (id) => get().failedGroupAvatars[id],
+      clearPendingRetryAvatar: (id) => get().clearFailedGroupAvatar(id),
+      uploadGroupAvatarFn: editConversationDetails,
+      onConversationUpdated: (conversation) => {
+        get().onConversationUpdated(conversation);
+      },
+      onSuccess: (msg) => {
+        toast.success(msg);
+      },
+      onError: (err, fallback) => {
+        showApiError(err, fallback);
+      },
+    });
+  },
 
-      set((state) => ({
-        conversations: [
-          newConversation,
-          ...state.conversations.filter((c) => c._id !== newConversation._id),
-        ],
-      }));
-      return newConversation;
-    } catch (err) {
-      showApiError(err, "Failed to create group");
-      return null;
-    }
+  clearFailedGroupAvatar: (conversationId) => {
+    set((state) => {
+      if (!(conversationId in state.failedGroupAvatars)) return state;
+      const next = { ...state.failedGroupAvatars };
+      delete next[conversationId];
+      return { failedGroupAvatars: next };
+    });
   },
 
   startDm: async (participantId) => {
@@ -178,11 +213,14 @@ export const createConversationsSlice: StateCreator<
       }
       const nextMessages = { ...state.messages };
       delete nextMessages[conversationId];
+      const nextFailedAvatars = { ...state.failedGroupAvatars };
+      delete nextFailedAvatars[conversationId];
       return {
         conversations: state.conversations.filter(
           (c) => c._id !== conversationId
         ),
         messages: nextMessages,
+        failedGroupAvatars: nextFailedAvatars,
         activeConversationId:
           state.activeConversationId === conversationId
             ? null

@@ -42,6 +42,7 @@ export const useChatStore = create<ChatStore>()(
         conversations: [],
         isLoadingConversations: false,
         hasLoadedConversations: false,
+        failedGroupAvatars: {},
         messages: {},
         activeConversationId: null,
         currentUserId: null,

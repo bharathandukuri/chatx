@@ -38,9 +38,10 @@ export interface ChatStore {
   conversations: PopulatedConversation[];
   isLoadingConversations: boolean;
   hasLoadedConversations: boolean;
+  mutedConversationIds: string[];
+  failedGroupAvatars: Record<string, File>;
   messages: Record<string, ConversationMessages>;
   activeConversationId: string | null;
-  mutedConversationIds: string[];
 
   currentUserId: string | null;
   setCurrentUserId: (id: string | null) => void;
@@ -64,6 +65,8 @@ export interface ChatStore {
     participantIds: string[],
     avatarFile?: File | null
   ) => Promise<PopulatedConversation | null>;
+  retryGroupAvatarUpload: (conversationId: string) => Promise<boolean>;
+  clearFailedGroupAvatar: (conversationId: string) => void;
   startDm: (participantId: string) => Promise<PopulatedConversation | null>;
 
   onNewMessage: (message: PopulatedMessage) => void;
