@@ -2,6 +2,9 @@
   "name": "chatx",
   "private": true,
   "version": "0.0.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "type": "module",
   "scripts": {
     "sync:emoji": "node scripts/sync-emoji-data.mjs",

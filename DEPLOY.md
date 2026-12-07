@@ -8,6 +8,29 @@ ChatX is designed to deploy on a **single AWS EC2 instance** serving both the Re
 - The `accessToken` is kept strictly **in memory** inside the SPA (never stored in `localStorage` or `document.cookie`), and restored on page load via `POST /api/auth/refresh`.
 - Serving the frontend (`/`), REST API (`/api/`), WebSockets (`/socket.io/`), and local media (`/uploads/`) under the **same origin** eliminates third-party cookie blocking in modern browsers (`SameSite=Lax` works everywhere without `SameSite=None` or cross-site preflight overhead).
 
+## Runtime & Deployment Layout (Node >= 22.12.0 & `shared/`)
+
+- **Minimum Node.js version:** **`22.12.0`** or newer (declared under `"engines"` in both `backend/package.json` and `client/package.json`). Node `22.12+` supports unflagged native CommonJS `require()` of ESM `.mjs` modules so the compiled backend loads `<repo>/shared/attachment-rules.mjs` directly.
+- **Required EC2 directory layout:** When copying release artifacts onto EC2, **always copy `shared/` as a sibling next to `backend/`** (never deploy `backend/dist` alone without `shared/`):
+  ```text
+  /opt/chatx/
+  ├── backend/          # dist/, package.json, package-lock.json, node_modules/, .env
+  └── shared/           # MUST sit alongside backend/ (contains attachment-rules.mjs)
+  /var/www/chatx/dist/  # Built client static files served by nginx (includes emoji/en/)
+  ```
+- **Example deploy copy steps:**
+  ```bash
+  # Build artifacts cleanly
+  cd client && npm ci && npm run build
+  cd ../backend && npm ci && npm run build
+
+  # Copy to server preserving sibling shared/ directory
+  rsync -az --delete backend/dist backend/package.json backend/package-lock.json user@ec2:/opt/chatx/backend/
+  rsync -az --delete shared/ user@ec2:/opt/chatx/shared/
+  rsync -az --delete client/dist/ user@ec2:/var/www/chatx/dist/
+  ```
+- **Startup fail-fast check:** `backend/src/config/attachment-rules.ts` (`dist/config/attachment-rules.js`) resolves `../../../shared/attachment-rules.mjs`, and `startServer()` explicitly verifies the module and exports at boot so missing `shared/` or an unsupported Node version fails immediately with a clear error message.
+
 ## Local Setup
 
 1. Copy `client/.env.example` to `client/.env`:

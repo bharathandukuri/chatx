@@ -2,6 +2,7 @@ import "dotenv/config";
 import http from "http";
 import mongoose from "mongoose";
 import app from "@/app";
+import { verifySharedAttachmentRules } from "@/config/attachment-rules";
 import { env } from "@/config/env.config";
 import {
   clearAllPresenceTimers,
@@ -13,6 +14,7 @@ import { verifyEmailTransport } from "@/utils/email";
 import connectDB from "./config/database.config";
 
 async function startServer() {
+  verifySharedAttachmentRules();
   storage.ensureDirectories();
   await connectDB();
   await resetAllPresence();
