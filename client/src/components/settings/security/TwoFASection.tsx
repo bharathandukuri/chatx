@@ -1,6 +1,7 @@
 import { use2FAStatus } from "@/api/hooks/user";
 import { Button } from "@/components/ui/button";
-import { Smartphone, Mail, Check, ChevronRight } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Smartphone, Mail, Check, ChevronRight, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface TwoFASectionProps {
@@ -12,7 +13,12 @@ export function TwoFASection({
   onOpenSetup,
   onOpenDisable,
 }: TwoFASectionProps) {
-  const { data: twoFAStatusData, isLoading: statusLoading } = use2FAStatus();
+  const {
+    data: twoFAStatusData,
+    isLoading: statusLoading,
+    isError: statusError,
+    refetch,
+  } = use2FAStatus();
   const twoFAStatus = twoFAStatusData?.data;
 
   const handleToggle = (method: "totp" | "email", isEnabled: boolean) => {
@@ -22,6 +28,52 @@ export function TwoFASection({
       onOpenSetup(method);
     }
   };
+
+  if (statusLoading) {
+    return (
+      <div>
+        <h2 className="mb-3 px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          Two-Factor Authentication
+        </h2>
+        <div
+          aria-busy="true"
+          aria-label="Loading two-factor status"
+          className="space-y-3 rounded-xl border border-border/80 bg-card p-4 shadow-xs"
+        >
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+        </div>
+      </div>
+    );
+  }
+
+  if (statusError) {
+    return (
+      <div>
+        <h2 className="mb-3 px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          Two-Factor Authentication
+        </h2>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-4 shadow-xs"
+        >
+          <p className="text-sm text-foreground">
+            Could not load two-factor authentication status.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="gap-1.5"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

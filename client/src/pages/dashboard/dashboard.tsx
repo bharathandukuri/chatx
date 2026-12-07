@@ -125,7 +125,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background md:flex-row">
       {activeConversation && (
         <a
           href="#message-log"

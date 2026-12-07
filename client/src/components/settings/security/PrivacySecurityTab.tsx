@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Ban, ChevronRight, Monitor } from "lucide-react";
+import { Ban, ChevronRight, Monitor, RefreshCw } from "lucide-react";
 import { useGetMe } from "@/api/hooks/user";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 import { useDialogParam } from "@/hooks/use-dialog-param";
 import { TwoFASection } from "./TwoFASection";
@@ -13,7 +14,7 @@ import { TwoFADisableDialog } from "./TwoFADisableDialog";
 type SecurityDialog = "2fa-setup" | "2fa-disable";
 
 export function PrivacySecurityTab() {
-  const { data: meData } = useGetMe();
+  const { data: meData, isLoading, isError, refetch } = useGetMe();
   const currentUser = meData?.data?.user;
 
   const { activeDialog, openDialog, closeDialog } =
@@ -37,6 +38,38 @@ export function PrivacySecurityTab() {
         title="Privacy & Security"
         description="Manage two-factor authentication, visibility controls, active sessions, and blocked accounts."
       />
+
+      {isLoading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading security settings"
+          className="space-y-4 rounded-xl border border-border/80 bg-card p-4 shadow-xs"
+        >
+          <Skeleton className="h-14 w-full rounded-lg" />
+          <Skeleton className="h-14 w-full rounded-lg" />
+          <Skeleton className="h-14 w-full rounded-lg" />
+        </div>
+      ) : isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border/80 bg-card p-8 text-center shadow-xs"
+        >
+          <p className="text-sm font-medium text-foreground">
+            Could not load privacy and security settings
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="gap-1.5"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <>
 
       <TwoFASection
         onOpenSetup={handleOpenSetup}
@@ -139,6 +172,8 @@ export function PrivacySecurityTab() {
         onClose={closeDialog}
         method={twoFAMethod}
       />
+        </>
+      )}
     </div>
   );
 }

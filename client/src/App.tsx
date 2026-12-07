@@ -20,7 +20,9 @@ import SettingsPrivacySecurityPage from "@/pages/settings/security";
 import SettingsBlockedPage from "@/pages/settings/blocked";
 import TermsOfService from "@/pages/legal/terms-of-service";
 import PrivacyPolicy from "@/pages/legal/privacy-policy";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import NotFoundPage from "@/pages/not-found";
 
 function LegacyVerifyEmailRedirect() {
   const { search } = useLocation();
@@ -29,8 +31,10 @@ function LegacyVerifyEmailRedirect() {
 
 export function App() {
   useRouteFocus();
+  const location = useLocation();
   return (
-    <Routes>
+    <ErrorBoundary level="route" resetKey={location.pathname}>
+      <Routes>
       <Route path="/auth/login" element={<Login />} />
       <Route path="/auth/register" element={<Register />} />
       <Route path="/auth/verify-email" element={<VerifyEmail />} />
@@ -66,8 +70,9 @@ export function App() {
       </Route>
 
       <Route path="/verify-email" element={<LegacyVerifyEmailRedirect />} />
-      <Route path="*" element={<Navigate to="/auth/login" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </ErrorBoundary>
   );
 }
 

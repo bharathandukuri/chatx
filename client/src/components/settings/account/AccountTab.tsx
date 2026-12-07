@@ -2,8 +2,9 @@ import { Link } from "react-router-dom";
 import { useGetMe } from "@/api/hooks/user";
 import { useDialogParam } from "@/hooks/use-dialog-param";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
-import { AtSign, ChevronRight, KeyRound, Mail, Trash2 } from "lucide-react";
+import { AtSign, ChevronRight, KeyRound, Mail, RefreshCw, Trash2 } from "lucide-react";
 import { ChangeUsernameDialog } from "./ChangeUsernameDialog";
 import { ChangeEmailDialog } from "./ChangeEmailDialog";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
@@ -12,7 +13,7 @@ import { DeleteAccountDialog } from "./DeleteAccountDialog";
 type DialogType = "username" | "email" | "password" | "delete";
 
 export function AccountTab() {
-  const { data: meData } = useGetMe();
+  const { data: meData, isLoading, isError, refetch } = useGetMe();
   const currentUser = meData?.data?.user;
 
   const { activeDialog, openDialog, closeDialog } =
@@ -24,6 +25,38 @@ export function AccountTab() {
         title="Account"
         description="Manage your sign-in credentials, password, and account deletion."
       />
+
+      {isLoading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading account settings"
+          className="space-y-3 rounded-xl border border-border/80 bg-card p-4 shadow-xs"
+        >
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+        </div>
+      ) : isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border/80 bg-card p-8 text-center shadow-xs"
+        >
+          <p className="text-sm font-medium text-foreground">
+            Could not load account details
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="gap-1.5"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <>
 
       <div className="divide-y divide-border/60 rounded-xl border border-border/80 bg-card shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -177,6 +210,8 @@ export function AccountTab() {
         </Link>
         .
       </p>
+        </>
+      )}
     </div>
   );
 }

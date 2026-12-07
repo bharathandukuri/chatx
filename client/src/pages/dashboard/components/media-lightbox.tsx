@@ -1,5 +1,5 @@
-import { useEffect, useRef, type RefObject } from "react";
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { AlertCircle, ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModalFocusTrap } from "@/hooks/use-focus-trap";
 import { formatFileSize } from "@/lib/attachment-utils";
@@ -29,6 +29,7 @@ export function MediaLightbox({
   restoreFocusRef,
 }: MediaLightboxProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [failedMediaId, setFailedMediaId] = useState<string | null>(null);
   const isOpen = items.length > 0 && activeIndex >= 0 && activeIndex < items.length;
   const current = isOpen ? items[activeIndex] : null;
   const hasMultiple = items.length > 1;
@@ -156,13 +157,48 @@ export function MediaLightbox({
           </Button>
         )}
 
-        {current.kind === "video" ? (
+        {current && failedMediaId === current.id ? (
+          <div
+            data-slot="lightbox-media-error"
+            className="flex max-w-sm flex-col items-center gap-3 rounded-2xl border border-media-overlay-border bg-media-overlay-bg px-6 py-8 text-center text-media-overlay-foreground backdrop-blur-md"
+          >
+            <AlertCircle className="h-7 w-7 text-media-overlay-foreground" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">
+                {current.kind === "video"
+                  ? "Video could not be played"
+                  : "Image could not be loaded"}
+              </p>
+              <p className="truncate text-xs text-media-overlay-muted">
+                {current.name}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              asChild
+              className="border-media-overlay-border bg-media-overlay-pill-hover text-media-overlay-foreground hover:bg-media-overlay-hover-bg"
+            >
+              <a
+                href={current.url}
+                download={current.name}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Download file
+              </a>
+            </Button>
+          </div>
+        ) : current.kind === "video" ? (
           <video
             key={current.id}
             src={current.url}
             controls
             autoPlay
             playsInline
+            onError={() => setFailedMediaId(current.id)}
             onPlay={(e) => {
               const video = e.currentTarget;
               registerActiveMedia(`lightbox-${current.id}`, () => {
@@ -178,6 +214,7 @@ export function MediaLightbox({
             key={current.id}
             src={current.url}
             alt={current.name}
+            onError={() => setFailedMediaId(current.id)}
             className="max-h-[calc(100dvh-7rem)] max-w-full rounded-xl object-contain shadow-2xl select-none"
           />
         )}

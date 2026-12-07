@@ -89,7 +89,7 @@ export default function SettingsLayout() {
     "Settings";
 
   return (
-    <div className="flex h-dvh min-w-0 overflow-hidden bg-background">
+    <div className="flex h-full min-h-0 min-w-0 overflow-hidden bg-background">
       <AppNav
         currentUser={currentUser}
         onChatsClick={() => navigate(backToChatPath)}

@@ -122,9 +122,22 @@ export function useChatSocket() {
       }
     };
 
+    const onBrowserOffline = () => {
+      hadDisconnect = true;
+    };
+
+    const onBrowserOnline = () => {
+      hadDisconnect = true;
+      if (socket.connected) {
+        onConnect();
+      }
+    };
+
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onConnectError);
     socket.on("connect", onConnect);
+    window.addEventListener("offline", onBrowserOffline);
+    window.addEventListener("online", onBrowserOnline);
     socket.on(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
     socket.on(SocketEvent.CHAT_TYPING, onTyping);
     socket.on(SocketEvent.CHAT_MESSAGES_READ, onMessagesRead);
@@ -143,6 +156,8 @@ export function useChatSocket() {
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
       socket.off("connect", onConnect);
+      window.removeEventListener("offline", onBrowserOffline);
+      window.removeEventListener("online", onBrowserOnline);
       socket.off(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
       socket.off(SocketEvent.CHAT_TYPING, onTyping);
       socket.off(SocketEvent.CHAT_MESSAGES_READ, onMessagesRead);

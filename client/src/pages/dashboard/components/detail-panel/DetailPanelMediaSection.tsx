@@ -71,10 +71,12 @@ function MediaTile({
   item: ConversationMediaItem;
   onClick: () => void;
 }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const resolvedUrl = getFileUrl(item.file.url);
   const kind = getAttachmentKind(item.file.type, item.file.url);
   const isVideo = kind === "video";
   const label = item.file.name || (isVideo ? "Shared video" : "Shared image");
+  const isBroken = !resolvedUrl || failedUrl === resolvedUrl;
 
   return (
     <button
@@ -83,7 +85,7 @@ function MediaTile({
       aria-label={`Open ${label}`}
       className="group relative aspect-square w-full overflow-hidden rounded-lg border border-border/70 bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {resolvedUrl ? (
+      {!isBroken ? (
         isVideo ? (
           <>
             <video
@@ -91,6 +93,7 @@ function MediaTile({
               preload="metadata"
               muted
               playsInline
+              onError={() => setFailedUrl(resolvedUrl)}
               className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
             />
             <span className="absolute inset-0 flex items-center justify-center bg-scrim/60">
@@ -104,6 +107,7 @@ function MediaTile({
             src={resolvedUrl}
             alt={label}
             loading="lazy"
+            onError={() => setFailedUrl(resolvedUrl)}
             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
           />
         )

@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   Archive,
   CheckCheck,
   MessageCircle,
   MessageSquarePlus,
+  RefreshCw,
   SearchX,
   Users,
 } from "lucide-react";
@@ -68,6 +70,8 @@ export function ConversationList({
   const conversations = useChatStore((state) => state.conversations);
   const isLoading = useChatStore((state) => state.isLoadingConversations);
   const hasLoaded = useChatStore((state) => state.hasLoadedConversations);
+  const conversationsError = useChatStore((state) => state.conversationsError);
+  const fetchConversations = useChatStore((state) => state.fetchConversations);
   const activeId = useChatStore((state) => state.activeConversationId);
   const setActiveConversation = useChatStore(
     (state) => state.setActiveConversation
@@ -107,6 +111,38 @@ export function ConversationList({
 
   if (emptyPlan.listMode === "skeleton") {
     return <ConversationListSkeleton />;
+  }
+
+  if (conversationsError && conversations.length === 0) {
+    return (
+      <div
+        role="alert"
+        data-slot="conversation-list-error"
+        className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center"
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive-soft text-destructive">
+          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <p className="font-heading text-sm font-semibold text-foreground">
+            Could not load conversations
+          </p>
+          <p className="max-w-56 text-xs text-muted-foreground">
+            {conversationsError}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void fetchConversations()}
+          className="gap-1.5"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          Retry
+        </Button>
+      </div>
+    );
   }
 
   if (emptyPlan.listMode === "desktop-no-conversations") {

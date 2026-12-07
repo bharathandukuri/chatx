@@ -1,5 +1,5 @@
 import { getMessages, markMessagesRead } from "@/api/methods/messages";
-import { showApiError } from "@/lib/api-error";
+import { getApiErrorMessage, showApiError } from "@/lib/api-error";
 import {
   createInitialMessageSlice,
   isMessageReadBy,
@@ -15,6 +15,7 @@ export type MessagesHistoryActions = Pick<
   MessagesSlice,
   | "setCurrentUserId"
   | "setActiveConversation"
+  | "retryLoadMessages"
   | "refreshActiveConversation"
   | "loadMoreMessages"
   | "markConversationRead"
@@ -74,23 +75,50 @@ export const createMessagesHistorySlice = (
     }
 
     try {
+      set((state) => {
+        if (!(conversationId in state.messageLoadErrors)) return state;
+        const nextErrors = { ...state.messageLoadErrors };
+        delete nextErrors[conversationId];
+        return { messageLoadErrors: nextErrors };
+      });
       const res = await getMessages(conversationId);
       const currentUserId = get().currentUserId ?? undefined;
-      set((state) => ({
-        messages: {
-          ...state.messages,
-          [conversationId]: createInitialMessageSlice(
-            res.data?.messages ?? [],
-            res.data?.nextCursor ?? null,
-            currentUserId
-          ),
-        },
-      }));
+      set((state) => {
+        const nextErrors = { ...state.messageLoadErrors };
+        delete nextErrors[conversationId];
+        return {
+          messageLoadErrors: nextErrors,
+          messages: {
+            ...state.messages,
+            [conversationId]: createInitialMessageSlice(
+              res.data?.messages ?? [],
+              res.data?.nextCursor ?? null,
+              currentUserId
+            ),
+          },
+        };
+      });
       get().markConversationRead(conversationId);
     } catch (err) {
+      const msg = getApiErrorMessage(err, "Failed to load messages");
+      set((state) => ({
+        messageLoadErrors: {
+          ...state.messageLoadErrors,
+          [conversationId]: msg,
+        },
+      }));
       showApiError(err, "Failed to load messages");
       console.error(err);
     }
+  },
+
+  retryLoadMessages: async (conversationId) => {
+    set((state) => {
+      const nextErrors = { ...state.messageLoadErrors };
+      delete nextErrors[conversationId];
+      return { messageLoadErrors: nextErrors };
+    });
+    await get().setActiveConversation(conversationId);
   },
 
   refreshActiveConversation: async (conversationId) => {
@@ -144,7 +172,7 @@ export const createMessagesHistorySlice = (
       return {
         messages: {
           ...s.messages,
-          [conversationId]: { ...current, isLoadingMore: true },
+          [conversationId]: { ...current, isLoadingMore: true, loadMoreError: null },
         },
       };
     });
@@ -166,6 +194,7 @@ export const createMessagesHistorySlice = (
               hasMore: !!nextCursor,
               nextCursor,
               isLoadingMore: false,
+              loadMoreError: null,
             },
           },
         };
@@ -173,13 +202,18 @@ export const createMessagesHistorySlice = (
 
       return older.length;
     } catch (err) {
+      const msg = getApiErrorMessage(err, "Could not load older messages");
       set((s) => {
         const current = s.messages[conversationId];
         if (!current) return s;
         return {
           messages: {
             ...s.messages,
-            [conversationId]: { ...current, isLoadingMore: false },
+            [conversationId]: {
+              ...current,
+              isLoadingMore: false,
+              loadMoreError: msg,
+            },
           },
         };
       });

@@ -1,6 +1,7 @@
 import useAuth from "@/context/auth.context";
 import { useGetMe } from "@/api/hooks/user";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { ConnectionBanner } from "@/components/ConnectionBanner";
 import { Spinner } from "@/components/ui/spinner";
 
 export function ProtectedRoute() {
@@ -28,7 +29,14 @@ export function ProtectedRoute() {
 
   // Keep user on current route on transient /user/me errors instead of misrouting to profile completion
   if (meError || !meData?.data) {
-    return <Outlet />;
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-background">
+        <ConnectionBanner />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Outlet />
+        </div>
+      </div>
+    );
   }
 
   const isProfileComplete = meData.data.isProfileComplete;
@@ -42,5 +50,12 @@ export function ProtectedRoute() {
     return <Navigate to="/chat" replace />;
   }
 
-  return <Outlet />;
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <ConnectionBanner />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <Outlet />
+      </div>
+    </div>
+  );
 }

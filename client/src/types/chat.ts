@@ -32,6 +32,7 @@ export type ConversationMessages = {
   hasMore: boolean;
   nextCursor: string | null;
   isLoaded?: boolean;
+  loadMoreError?: string | null;
   unreadDivider?: UnreadDividerAnchor | null;
 };
 
@@ -39,10 +40,12 @@ export interface ChatStore {
   conversations: PopulatedConversation[];
   isLoadingConversations: boolean;
   hasLoadedConversations: boolean;
+  conversationsError: string | null;
   mutedConversationIds: string[];
   failedGroupAvatars: Record<string, File>;
   removedMemberGroupIds: string[];
   messages: Record<string, ConversationMessages>;
+  messageLoadErrors: Record<string, string>;
   activeConversationId: string | null;
   liveIncomingAnnouncement: LiveAnnouncementEntry | null;
 
@@ -50,6 +53,7 @@ export interface ChatStore {
   setCurrentUserId: (id: string | null) => void;
 
   setActiveConversation: (id: string | null) => void;
+  retryLoadMessages: (conversationId: string) => Promise<void>;
   refreshActiveConversation: (conversationId: string) => Promise<void>;
   loadMoreMessages: (conversationId: string) => Promise<number>;
   fetchConversations: () => Promise<void>;

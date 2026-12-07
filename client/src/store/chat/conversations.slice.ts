@@ -20,6 +20,7 @@ export interface ConversationsSlice {
   conversations: PopulatedConversation[];
   isLoadingConversations: boolean;
   hasLoadedConversations: boolean;
+  conversationsError: string | null;
   mutedConversationIds: string[];
   failedGroupAvatars: Record<string, File>;
   removedMemberGroupIds: string[];
@@ -49,6 +50,7 @@ export const createConversationsSlice: StateCreator<
   conversations: [],
   isLoadingConversations: false,
   hasLoadedConversations: false,
+  conversationsError: null,
   mutedConversationIds: (() => {
     try {
       return JSON.parse(localStorage.getItem("muted-conversations") || "[]");
@@ -60,11 +62,14 @@ export const createConversationsSlice: StateCreator<
   removedMemberGroupIds: [],
 
   fetchConversations: async () => {
-    set({ isLoadingConversations: true });
+    set({ isLoadingConversations: true, conversationsError: null });
     try {
       const res = await getMyConversations();
-      set({ conversations: res.data?.conversations ?? [] });
+      set({ conversations: res.data?.conversations ?? [], conversationsError: null });
     } catch (err) {
+      const msg =
+        err instanceof Error && err.message ? err.message : "Failed to load conversations";
+      set({ conversationsError: msg });
       showApiError(err, "Failed to load conversations");
       console.error(err);
     } finally {

@@ -15,12 +15,14 @@ export { clearPendingUploads } from "./messages-pending";
 
 export interface MessagesSlice {
   messages: Record<string, ConversationMessages>;
+  messageLoadErrors: Record<string, string>;
   activeConversationId: string | null;
   currentUserId: string | null;
   liveIncomingAnnouncement: LiveAnnouncementEntry | null;
 
   setCurrentUserId: (id: string | null) => void;
   setActiveConversation: (conversationId: string | null) => Promise<void>;
+  retryLoadMessages: (conversationId: string) => Promise<void>;
   refreshActiveConversation: (conversationId: string) => Promise<void>;
   loadMoreMessages: (conversationId: string) => Promise<number>;
   markConversationRead: (conversationId: string) => void;
@@ -61,6 +63,7 @@ export const createMessagesSlice: StateCreator<
   MessagesSlice
 > = (set, get) => ({
   messages: {},
+  messageLoadErrors: {},
   activeConversationId: null,
   currentUserId: null,
   liveIncomingAnnouncement: null,

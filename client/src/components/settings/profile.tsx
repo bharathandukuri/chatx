@@ -10,9 +10,10 @@ import {
 import type { User } from "@/types/user";
 import { toast } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "../ui/field";
-import { CheckCircle, Camera } from "lucide-react";
+import { CheckCircle, Camera, RefreshCw } from "lucide-react";
 
 function ProfileForm({ user }: { user: User }) {
   const updateProfile = useUpdateProfile();
@@ -145,14 +146,52 @@ function ProfileForm({ user }: { user: User }) {
   );
 }
 
+function ProfileSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading profile" className="space-y-6">
+      <div className="flex flex-col items-center gap-3 pb-2">
+        <Skeleton className="h-24 w-24 rounded-full" />
+        <Skeleton className="h-3 w-28" />
+      </div>
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-full rounded-xl" />
+        <Skeleton className="h-10 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
 function ProfileTab() {
-  const { data: userData, isLoading } = useGetMe();
+  const { data: userData, isLoading, isError, refetch } = useGetMe();
   const user = userData?.data?.user;
 
-  if (isLoading || !user) {
+  if (isLoading) {
+    return <ProfileSkeleton />;
+  }
+
+  if (isError || !user) {
     return (
-      <div className="flex h-40 items-center justify-center">
-        <Spinner className="h-8 w-8" />
+      <div
+        role="alert"
+        className="flex flex-col items-center justify-center gap-3 py-10 text-center"
+      >
+        <p className="text-sm font-medium text-foreground">
+          Could not load profile details
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Please check your connection and try again.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => refetch()}
+          className="gap-1.5"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          Try again
+        </Button>
       </div>
     );
   }

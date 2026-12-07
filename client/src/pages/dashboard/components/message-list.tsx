@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ArrowDown } from "lucide-react";
+import { AlertCircle, ArrowDown, MessageSquare, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -47,6 +47,32 @@ type MessageListProps = {
 
 const EMPTY_MESSAGES: PopulatedMessage[] = [];
 
+function MessageListSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading messages"
+      data-slot="message-list-skeleton"
+      className="mx-auto flex w-full max-w-[820px] flex-col gap-3 py-4"
+    >
+      <div className="flex max-w-[65%] items-end gap-2 self-start">
+        <div className="skeleton-shimmer size-8 shrink-0 rounded-full" />
+        <div className="skeleton-shimmer h-12 w-56 rounded-2xl rounded-bl-sm" />
+      </div>
+      <div className="flex max-w-[60%] items-end self-end">
+        <div className="skeleton-shimmer h-10 w-44 rounded-2xl rounded-br-sm" />
+      </div>
+      <div className="flex max-w-[70%] items-end gap-2 self-start">
+        <div className="skeleton-shimmer size-8 shrink-0 rounded-full" />
+        <div className="skeleton-shimmer h-16 w-72 rounded-2xl rounded-bl-sm" />
+      </div>
+      <div className="flex max-w-[55%] items-end self-end">
+        <div className="skeleton-shimmer h-12 w-52 rounded-2xl rounded-br-sm" />
+      </div>
+    </div>
+  );
+}
+
 export function MessageList({
   conversationId,
   currentUser,
@@ -58,7 +84,11 @@ export function MessageList({
   participants,
 }: MessageListProps) {
   const messageSlice = useChatStore((s) => s.messages[conversationId]);
+  const messageLoadError = useChatStore(
+    (s) => s.messageLoadErrors[conversationId] ?? null
+  );
   const loadMoreMessages = useChatStore((s) => s.loadMoreMessages);
+  const retryLoadMessages = useChatStore((s) => s.retryLoadMessages);
   const liveIncomingAnnouncement = useChatStore(
     (s) => s.liveIncomingAnnouncement
   );
@@ -244,6 +274,26 @@ export function MessageList({
         onScroll={handleScroll}
         className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain bg-chat-canvas px-3 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [overflow-anchor:none] md:px-5"
       >
+        {messageSlice?.loadMoreError && (
+          <div
+            role="alert"
+            data-slot="load-older-error"
+            className="mb-3 flex items-center justify-center gap-2"
+          >
+            <div className="inline-flex items-center gap-2 rounded-full border border-destructive/30 bg-destructive-soft px-3 py-1 text-xs font-medium text-destructive-soft-foreground">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{messageSlice.loadMoreError}</span>
+              <button
+                type="button"
+                onClick={() => void handleLoadMore()}
+                className="rounded-full bg-background/80 px-2 py-0.5 text-[11px] font-semibold text-foreground hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
         {messageSlice?.hasMore && (
           <div className="mb-4 flex justify-center">
             <Button
@@ -265,9 +315,54 @@ export function MessageList({
           </div>
         )}
 
-        {!messageSlice && (
-          <div className="flex justify-center py-16">
-            <Spinner className="size-6 text-muted-foreground" />
+        {!messageSlice && messageLoadError && (
+          <div
+            role="alert"
+            data-slot="message-list-error"
+            className="flex flex-col items-center justify-center gap-3 py-16 text-center"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive-soft text-destructive">
+              <AlertCircle className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-heading text-sm font-semibold text-foreground">
+                Could not load messages
+              </p>
+              <p className="max-w-xs text-xs text-muted-foreground">
+                {messageLoadError}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void retryLoadMessages(conversationId)}
+              className="gap-1.5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {!messageSlice && !messageLoadError && <MessageListSkeleton />}
+
+        {messageSlice?.isLoaded && messages.length === 0 && (
+          <div
+            data-slot="message-list-empty"
+            className="flex flex-col items-center justify-center gap-2.5 py-16 text-center"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-2xs">
+              <MessageSquare className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-heading text-sm font-semibold text-foreground">
+                No messages yet
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Send a message to start the conversation.
+              </p>
+            </div>
           </div>
         )}
 
