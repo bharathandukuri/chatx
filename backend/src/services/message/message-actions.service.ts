@@ -45,6 +45,8 @@ export async function editMessage(
     );
   }
 
+  await assertParticipant(message.conversationId.toString(), userId);
+
   if (message.isDeleted) {
     throw new BadRequestError("Cannot edit a deleted message", "BAD_REQUEST");
   }
@@ -76,6 +78,8 @@ export async function deleteMessage(
       "UNAUTHORIZED",
     );
   }
+
+  await assertParticipant(message.conversationId.toString(), userId);
 
   const keys = (message.attachments ?? [])
     .map((a) => getFileStorageKey(a))

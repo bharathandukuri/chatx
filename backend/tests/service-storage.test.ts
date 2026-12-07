@@ -166,6 +166,11 @@ describe("Service storage integration & cleanup", () => {
       save: vi.fn().mockResolvedValue(undefined),
     };
 
+    vi.spyOn(Conversation, "findById").mockResolvedValue({
+      _id: "conv-1",
+      isGroup: true,
+      participants: ["user-1", "user-2"],
+    } as never);
     vi.spyOn(Message, "findById")
       .mockResolvedValueOnce(mockMsg as never)
       .mockReturnValueOnce({
