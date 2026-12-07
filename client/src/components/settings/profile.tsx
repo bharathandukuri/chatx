@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useGetMe, useUpdateProfile } from "@/api/hooks/user";
 import { useAppForm } from "@/components/form/hooks";
+import { showApiError } from "@/lib/api-error";
 import { normalizeStoredDobToYmd } from "@/lib/dob";
 import {
   createProfileSettingsSchema,
@@ -50,12 +51,11 @@ function ProfileForm({ user }: { user: User }) {
 
       await updateProfile.mutateAsync(formData, {
         onSuccess: () => {
+          form.reset(value);
           toast.success("Profile updated successfully");
         },
         onError: (err) => {
-          toast.error(
-            err.response?.data?.message || "Failed to update profile"
-          );
+          showApiError(err, "Failed to update profile");
         },
       });
     },
@@ -113,13 +113,17 @@ function ProfileForm({ user }: { user: User }) {
 
         <div className="flex justify-end pt-6">
           <form.Subscribe
-            selector={(state) => [state.canSubmit, state.isSubmitting]}
+            selector={(state) => [
+              state.canSubmit,
+              state.isSubmitting,
+              state.isDirty,
+            ]}
           >
-            {([canSubmit, isSubmitting]) => (
+            {([canSubmit, isSubmitting, isDirty]) => (
               <Button
                 type="submit"
-                disabled={!canSubmit || isSubmitting}
-                className="min-w-30"
+                disabled={!isDirty || !canSubmit || isSubmitting}
+                className="min-w-32"
               >
                 {isSubmitting ? (
                   <>
@@ -128,7 +132,7 @@ function ProfileForm({ user }: { user: User }) {
                   </>
                 ) : (
                   <>
-                    <CheckCircle className="ml-2 h-4 w-4" />
+                    <CheckCircle className="mr-2 h-4 w-4" />
                     Save Changes
                   </>
                 )}

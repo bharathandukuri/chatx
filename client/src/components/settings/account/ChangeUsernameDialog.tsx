@@ -127,7 +127,7 @@ export function ChangeUsernameDialog({
                     <Spinner className="h-4 w-4" />
                   ) : newUsername.length >= 3 ? (
                     usernameAvailable ? (
-                      <span className="text-xs font-semibold text-teal-700 dark:text-teal-300">
+                      <span className="text-xs font-semibold text-success-foreground">
                         Available
                       </span>
                     ) : (

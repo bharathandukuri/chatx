@@ -109,7 +109,7 @@ export function CurrentPasswordField({
       {confirmDiscard && (
         <div
           role="alert"
-          className="space-y-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-100"
+          className="space-y-2 rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-xs text-destructive-soft-foreground"
         >
           <p>
             Discard your current inputs? Continuing will close this dialog and

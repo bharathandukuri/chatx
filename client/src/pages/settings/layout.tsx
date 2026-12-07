@@ -6,18 +6,7 @@ import { getChatPath } from "@/lib/chat-routes";
 import { toPublicUser } from "@/lib/chat-utils";
 import { AppNav } from "@/pages/dashboard/app-nav";
 import { useChatStore } from "@/store/chat";
-import {
-  ArrowLeft,
-  Bell,
-  Mail,
-  Menu,
-  MessageSquare,
-  Monitor,
-  Palette,
-  ShieldCheck,
-  User,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowLeft, Menu, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -28,25 +17,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-
-type SettingsNav = {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-};
-
-const settingsNav: SettingsNav[] = [
-  { to: "/settings/profile", label: "Profile", icon: User },
-  { to: "/settings/account", label: "Account", icon: Mail },
-  { to: "/settings/notifications", label: "Notifications", icon: Bell },
-  { to: "/settings/appearance", label: "Appearance", icon: Palette },
-  { to: "/settings/security", label: "Privacy & Security", icon: ShieldCheck },
-  { to: "/settings/sessions", label: "Sessions", icon: Monitor },
-];
+import { SETTINGS_NAV_ITEMS } from "./settings-nav";
 
 const NavItems = ({ onClick }: { onClick?: () => void }) => (
   <nav aria-label="Settings sections" className="flex-1 space-y-1 p-2">
-    {settingsNav.map(({ to, label, icon: Icon }) => (
+    {SETTINGS_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
       <NavLink key={to} to={to} onClick={onClick}>
         {({ isActive }) => (
           <div
@@ -65,7 +40,7 @@ const NavItems = ({ onClick }: { onClick?: () => void }) => (
             >
               <Icon className="h-4 w-4" />
             </div>
-            <span className="text-sm font-medium">{label}</span>
+            <span className="truncate text-sm font-medium">{label}</span>
           </div>
         )}
       </NavLink>
@@ -74,7 +49,7 @@ const NavItems = ({ onClick }: { onClick?: () => void }) => (
 );
 
 const SettingsLegalFooter = ({ onClick }: { onClick?: () => void }) => (
-  <div className="flex items-center gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+  <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
     <Link
       to="/terms"
       onClick={onClick}
@@ -108,11 +83,13 @@ export default function SettingsLayout() {
     navigate("/auth/login", { replace: true });
   }
 
+  const isIndexRoute = pathname === "/settings" || pathname === "/settings/";
   const activeLabel =
-    settingsNav.find((item) => item.to === pathname)?.label || "Settings";
+    SETTINGS_NAV_ITEMS.find((item) => item.to === pathname)?.label ||
+    "Settings";
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background">
+    <div className="flex h-dvh min-w-0 overflow-hidden bg-background">
       <AppNav
         currentUser={currentUser}
         onChatsClick={() => navigate(backToChatPath)}
@@ -144,53 +121,62 @@ export default function SettingsLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="z-(--z-sticky) flex h-14 shrink-0 items-center justify-between border-b border-border bg-sidebar px-4 md:hidden">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="z-(--z-sticky) flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3 sm:px-4 md:hidden">
+          <div className="flex min-w-0 items-center gap-2">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              onClick={() => navigate(backToChatPath)}
-              aria-label="Back to chat"
+              onClick={() =>
+                navigate(isIndexRoute ? backToChatPath : "/settings")
+              }
+              aria-label={isIndexRoute ? "Back to chats" : "Back to settings"}
               className="h-9 w-9 shrink-0 rounded-lg"
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <h1 className="font-heading truncate text-sm font-bold">{activeLabel}</h1>
+            <h1 className="font-heading truncate text-sm font-bold text-foreground">
+              {activeLabel}
+            </h1>
           </div>
 
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Open settings menu"
-                className="h-9 w-9 shrink-0 rounded-lg"
+          {!isIndexRoute && (
+            <Sheet open={open} onOpenChange={setOpen}>
+              <SheetTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Open settings menu"
+                  className="h-9 w-9 shrink-0 rounded-lg"
+                >
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                className="flex w-72 flex-col bg-sidebar p-0"
               >
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="flex w-72 flex-col bg-sidebar p-0">
-              <SheetHeader className="border-b border-border p-4 text-left">
-                <SheetTitle className="flex items-center gap-2 font-heading">
-                  <MessageSquare className="h-5 w-5 text-primary-text" />
-                  Settings
-                </SheetTitle>
-                <SheetDescription className="sr-only">
-                  Navigation menu for settings sections
-                </SheetDescription>
-              </SheetHeader>
-              <div className="mt-2 flex-1 overflow-y-auto">
-                <NavItems onClick={() => setOpen(false)} />
-              </div>
-              <SettingsLegalFooter onClick={() => setOpen(false)} />
-            </SheetContent>
-          </Sheet>
+                <SheetHeader className="border-b border-border p-4 text-left">
+                  <SheetTitle className="flex items-center gap-2 font-heading">
+                    <MessageSquare className="h-5 w-5 text-primary-text" />
+                    Settings
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">
+                    Navigation menu for settings sections
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-2 flex-1 overflow-y-auto">
+                  <NavItems onClick={() => setOpen(false)} />
+                </div>
+                <SettingsLegalFooter onClick={() => setOpen(false)} />
+              </SheetContent>
+            </Sheet>
+          )}
         </header>
 
-        <main className="scrollbar-thin flex-1 overflow-y-auto bg-background p-4 md:p-8">
-          <div className="mx-auto max-w-2xl">
+        <main className="scrollbar-thin min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-background p-4 md:p-8">
+          <div className="mx-auto w-full min-w-0 max-w-2xl">
             <Outlet />
           </div>
         </main>

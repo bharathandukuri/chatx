@@ -47,6 +47,7 @@ export async function issueSessionAndTokens(
   const expiresAt = parseDate(env.JWT.REFRESH_TOKEN_EXPIRES_IN);
   const sessionCount = user.sessions.push({
     ...requestInfo,
+    lastActive: new Date(),
     expiresAt,
   });
 
@@ -161,6 +162,7 @@ export async function refreshTokens(
         "sessions.$.previousToken": incomingHash,
         "sessions.$.previousTokenExpiresAt": graceExpiry,
         "sessions.$.token": newHash,
+        "sessions.$.lastActive": new Date(),
       },
     },
     { returnDocument: "after" },
@@ -202,6 +204,7 @@ export async function refreshTokens(
             "sessions.$.previousToken": incomingHash,
             "sessions.$.previousTokenExpiresAt": graceExpiry,
             "sessions.$.token": newHash,
+            "sessions.$.lastActive": new Date(),
           },
         },
         { returnDocument: "after" },

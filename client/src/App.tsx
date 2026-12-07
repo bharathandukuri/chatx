@@ -9,12 +9,14 @@ import VerifyEmailChange from "@/pages/auth/verify-email-change";
 import Dashboard from "@/pages/dashboard/dashboard";
 import CompleteProfile from "@/pages/complete-profile";
 import SettingsLayout from "@/pages/settings/layout";
+import SettingsIndexPage from "@/pages/settings/index";
 import SettingsProfilePage from "@/pages/settings/profile";
 import SettingsSessionsPage from "@/pages/settings/sessions";
 import SettingsAccountPage from "@/pages/settings/account";
 import SettingsNotificationsPage from "@/pages/settings/notifications";
 import SettingsAppearancePage from "@/pages/settings/appearance";
 import SettingsPrivacySecurityPage from "@/pages/settings/security";
+import SettingsBlockedPage from "@/pages/settings/blocked";
 import TermsOfService from "@/pages/legal/terms-of-service";
 import PrivacyPolicy from "@/pages/legal/privacy-policy";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -50,13 +52,14 @@ export function App() {
         <Route path="/complete-profile" element={<CompleteProfile />} />
 
         <Route path="/settings" element={<SettingsLayout />}>
-          <Route index element={<Navigate to="/settings/profile" replace />} />
+          <Route index element={<SettingsIndexPage />} />
           <Route path="profile" element={<SettingsProfilePage />} />
           <Route path="sessions" element={<SettingsSessionsPage />} />
           <Route path="account" element={<SettingsAccountPage />} />
           <Route path="notifications" element={<SettingsNotificationsPage />} />
           <Route path="appearance" element={<SettingsAppearancePage />} />
           <Route path="security" element={<SettingsPrivacySecurityPage />} />
+          <Route path="blocked" element={<SettingsBlockedPage />} />
         </Route>
       </Route>
 

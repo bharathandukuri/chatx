@@ -4,6 +4,7 @@ import { Bell, CheckCircle2, RefreshCw, Send, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 import { cn } from "@/lib/utils";
 import {
   getNotificationPermission,
@@ -86,31 +87,27 @@ export default function SettingsNotificationsPage() {
 
   return (
     <div className="animate-in space-y-6 duration-300 fade-in">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">Notifications</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Control browser notification permission and alert preferences for new
-          messages on this device.
-        </p>
-      </div>
+      <SettingsPageHeader
+        title="Notifications"
+        description="Control browser notification permission and alert preferences for new messages on this device."
+      />
 
-      {/* Browser Permission Status */}
-      <div className="space-y-4 rounded-xl border border-border/50 bg-card p-6 shadow-xs">
+      <div className="space-y-4 rounded-xl border border-border/80 bg-card p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Bell className="h-4.5 w-4.5 text-primary" />
-              <h2 className="text-sm font-semibold">Browser Permission</h2>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Bell className="h-4.5 w-4.5 text-primary-text" />
+              <h2 className="text-sm font-semibold text-foreground">
+                Browser Permission
+              </h2>
               <span
                 className={cn(
                   "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
                   permission === "granted" &&
-                    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                    "bg-success-soft text-success-foreground",
                   permission === "denied" &&
-                    "bg-destructive/15 text-destructive",
-                  permission === "default" &&
-                    "bg-amber-500/15 text-amber-800 dark:text-amber-300",
-                  permission === "unsupported" &&
+                    "bg-destructive-soft text-destructive-soft-foreground",
+                  (permission === "default" || permission === "unsupported") &&
                     "bg-muted text-muted-foreground"
                 )}
               >
@@ -147,17 +144,16 @@ export default function SettingsNotificationsPage() {
         </div>
 
         {permissionMeta.instructions && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive">
+          <div className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-xs text-destructive-soft-foreground">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{permissionMeta.instructions}</p>
           </div>
         )}
       </div>
 
-      {/* Notification Preferences */}
-      <div className="space-y-5 rounded-xl border border-border/50 bg-card p-6 shadow-xs">
+      <div className="space-y-5 rounded-xl border border-border/80 bg-card p-4 shadow-xs sm:p-6">
         <div className="flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <Label
               htmlFor="desktop-notifications"
               className="text-sm font-medium"
@@ -165,8 +161,8 @@ export default function SettingsNotificationsPage() {
               Desktop notifications
             </Label>
             <p className="text-xs text-muted-foreground">
-              Show an alert for incoming unmuted messages when ChatX is hidden or
-              unfocused.
+              Show an alert for incoming unmuted messages when ChatX is hidden
+              or unfocused.
             </p>
           </div>
           <Switch
@@ -180,11 +176,11 @@ export default function SettingsNotificationsPage() {
 
         <div
           className={cn(
-            "flex items-center justify-between gap-4 border-t border-border/40 pt-4 transition-opacity",
+            "flex items-center justify-between gap-4 border-t border-border/60 pt-4 transition-opacity",
             !notifSettings.desktopNotifications && "opacity-60"
           )}
         >
-          <div className="space-y-0.5">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <Label htmlFor="message-previews" className="text-sm font-medium">
               Message previews
             </Label>
@@ -202,8 +198,8 @@ export default function SettingsNotificationsPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-4">
-          <div className="space-y-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <p className="text-sm font-medium">Test alert</p>
             <p className="text-xs text-muted-foreground">
               {notifSettings.desktopNotifications

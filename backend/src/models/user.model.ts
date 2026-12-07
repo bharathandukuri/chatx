@@ -26,6 +26,7 @@ export interface SessionSubDocument extends mongoose.Types.Subdocument {
     location?: Location;
     isRevoked: boolean;
     revokedAt?: Date;
+    lastActive?: Date;
     createdAt: Date;
     expiresAt: Date;
 }
@@ -47,6 +48,7 @@ const sessionSchema = new Schema<SessionSubDocument>(
         },
         isRevoked: {type: Boolean, default: false},
         revokedAt: Date,
+        lastActive: Date,
         expiresAt: {type: Date, required: true},
     },
     {_id: true, timestamps: {createdAt: true, updatedAt: false}},

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useGetMe } from "@/api/hooks/user";
 import { useDialogParam } from "@/hooks/use-dialog-param";
 import { Button } from "@/components/ui/button";
+import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 import { AtSign, ChevronRight, KeyRound, Mail, Trash2 } from "lucide-react";
 import { ChangeUsernameDialog } from "./ChangeUsernameDialog";
 import { ChangeEmailDialog } from "./ChangeEmailDialog";
@@ -19,27 +20,26 @@ export function AccountTab() {
 
   return (
     <div className="animate-in space-y-6 duration-300 fade-in">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">Account</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your account credentials, password, and access settings.
-        </p>
-      </div>
+      <SettingsPageHeader
+        title="Account"
+        description="Manage your sign-in credentials, password, and account deletion."
+      />
 
-      <div className="divide-y divide-border/50 rounded-xl border border-border/50 bg-card shadow-xs">
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-              <AtSign className="h-4.5 w-4.5 text-primary" />
+      <div className="divide-y divide-border/60 rounded-xl border border-border/80 bg-card shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+              <AtSign className="h-4.5 w-4.5" />
             </div>
-            <div>
-              <p className="text-sm font-medium">Username</p>
-              <p className="text-xs text-muted-foreground">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Username</p>
+              <p className="truncate text-xs text-muted-foreground">
                 {currentUser?.username ? `@${currentUser.username}` : "Not set"}
               </p>
             </div>
           </div>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             className="shrink-0 gap-1.5"
@@ -50,19 +50,22 @@ export function AccountTab() {
           </Button>
         </div>
 
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-              <Mail className="h-4.5 w-4.5 text-primary" />
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+              <Mail className="h-4.5 w-4.5" />
             </div>
-            <div>
-              <p className="text-sm font-medium">Email Address</p>
-              <p className="text-xs text-muted-foreground">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">
+                Email Address
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
                 {currentUser?.email || "Not set"}
               </p>
             </div>
           </div>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             className="shrink-0 gap-1.5"
@@ -73,19 +76,20 @@ export function AccountTab() {
           </Button>
         </div>
 
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-              <KeyRound className="h-4.5 w-4.5 text-primary" />
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+              <KeyRound className="h-4.5 w-4.5" />
             </div>
-            <div>
-              <p className="text-sm font-medium">Password</p>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Password</p>
               <p className="text-xs text-muted-foreground">
                 Update your password and sign out other devices
               </p>
             </div>
           </div>
           <Button
+            type="button"
             variant="outline"
             size="sm"
             className="shrink-0 gap-1.5"
@@ -95,32 +99,40 @@ export function AccountTab() {
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
-
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-destructive/10">
-              <Trash2 className="h-4.5 w-4.5 text-destructive" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-destructive">
-                Delete Account
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Permanently delete your account and all data
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="destructive"
-            size="sm"
-            className="shrink-0 gap-1.5"
-            onClick={() => openDialog("delete")}
-          >
-            Delete
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
       </div>
+
+      <section className="space-y-3" aria-label="Danger zone">
+        <h2 className="px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          Danger Zone
+        </h2>
+        <div className="rounded-xl border border-destructive/30 bg-card shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-destructive-soft text-destructive-soft-foreground">
+                <Trash2 className="h-4.5 w-4.5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">
+                  Delete Account
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Permanently delete your account and all messages
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="shrink-0 gap-1.5"
+              onClick={() => openDialog("delete")}
+            >
+              Delete
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      </section>
 
       <ChangeUsernameDialog
         open={activeDialog === "username"}
@@ -152,14 +164,14 @@ export function AccountTab() {
         deletion in our{" "}
         <Link
           to="/privacy"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="font-medium text-primary-text underline-offset-4 hover:underline"
         >
           Privacy Policy
         </Link>{" "}
         and{" "}
         <Link
           to="/terms"
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="font-medium text-primary-text underline-offset-4 hover:underline"
         >
           Terms of Service
         </Link>

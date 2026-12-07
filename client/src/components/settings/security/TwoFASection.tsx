@@ -28,14 +28,16 @@ export function TwoFASection({
       <h2 className="mb-3 px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
         Two-Factor Authentication
       </h2>
-      <div className="divide-y divide-border/50 rounded-xl border border-border/50 bg-card shadow-xs">
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-              <Smartphone className="h-4.5 w-4.5 text-primary" />
+      <div className="divide-y divide-border/60 rounded-xl border border-border/80 bg-card shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+              <Smartphone className="h-4.5 w-4.5" />
             </div>
-            <div>
-              <p className="text-sm font-medium">Authenticator App (TOTP)</p>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">
+                Authenticator App (TOTP)
+              </p>
               <p className="text-xs text-muted-foreground">
                 Use an app like Google Authenticator or Authy to generate
                 verification codes
@@ -48,7 +50,7 @@ export function TwoFASection({
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
                   twoFAStatus?.totpEnabled
-                    ? "bg-teal-500/15 text-teal-800 dark:text-teal-300"
+                    ? "bg-success-soft text-success-foreground"
                     : "bg-muted text-muted-foreground"
                 )}
               >
@@ -62,7 +64,8 @@ export function TwoFASection({
               </span>
             )}
             <Button
-              variant="outline"
+              type="button"
+              variant={twoFAStatus?.totpEnabled ? "destructive" : "outline"}
               size="sm"
               className="gap-1.5"
               onClick={() => handleToggle("totp", !!twoFAStatus?.totpEnabled)}
@@ -74,13 +77,15 @@ export function TwoFASection({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-4 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-              <Mail className="h-4.5 w-4.5 text-primary" />
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+              <Mail className="h-4.5 w-4.5" />
             </div>
-            <div>
-              <p className="text-sm font-medium">Email Verification Codes</p>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">
+                Email Verification Codes
+              </p>
               <p className="text-xs text-muted-foreground">
                 Receive a secure one-time passcode on your registered email
                 address
@@ -93,7 +98,7 @@ export function TwoFASection({
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
                   twoFAStatus?.emailEnabled
-                    ? "bg-teal-500/15 text-teal-800 dark:text-teal-300"
+                    ? "bg-success-soft text-success-foreground"
                     : "bg-muted text-muted-foreground"
                 )}
               >
@@ -107,7 +112,8 @@ export function TwoFASection({
               </span>
             )}
             <Button
-              variant="outline"
+              type="button"
+              variant={twoFAStatus?.emailEnabled ? "destructive" : "outline"}
               size="sm"
               className="gap-1.5"
               onClick={() => handleToggle("email", !!twoFAStatus?.emailEnabled)}
