@@ -104,7 +104,9 @@ All ratios below are computed from exact sRGB hex equivalents via WCAG 2.1 relat
 - **Skeleton shimmer:** `--skeleton-base` (`#EAE6E4` light / `#272224` dark) sweeping to `--skeleton-highlight` (`#F7F5F4` light / `#352E31` dark) over `1.4s`; static solid `--skeleton-base` when `prefers-reduced-motion: reduce`.
 - **Overlays & Scrims:**
   - Modal / drawer scrim (`--scrim`): `oklch(0.10 0.005 15 / 50%)` light, `oklch(0.05 0.005 15 / 72%)` dark + `backdrop-blur-[2px]`.
-  - Lightbox backdrop (`--lightbox-scrim`): `oklch(0.08 0.005 15 / 92%)` with high-contrast `#F7F5F4` icon buttons.
+  - Lightbox backdrop (`--lightbox-scrim`): `oklch(0.08 0.005 15 / 92%)` with high-contrast `--media-overlay-foreground` (`#F7F5F4`) controls.
+  - Media / Video overlays: `--media-stage` (`#000000`), `--media-overlay-bg`, `--media-overlay-hover-bg`, `--media-overlay-subtle-bg`, `--media-overlay-pill-hover`, `--media-overlay-track`, `--media-overlay-border`, `--media-overlay-muted`, `--media-tick-read` (`#7DD3FC`), and `--media-focus-outline` (`#121011`).
+  - Status feedback banners & password meters: `--warning` / `--warning-soft` / `--warning-border` / `--warning-foreground` / `--warning-bar`, `--info` / `--info-soft` / `--info-border` / `--info-foreground` / `--info-bar`, `--success-border`, `--qr-surface` (`#FFFFFF`), and `--card-elevated-shadow`.
   - Drag-and-drop overlay: `2px dashed var(--primary)` border over frosted `var(--background)/88` backdrop + centered drop target card.
 - **Inline code / mono:** `font-mono text-[0.875em] rounded-md px-1.5 py-0.5 bg-[var(--code-bg)] border border-[var(--code-border)]` (`#F2EFED` / `#E2DCDA` light; `#2C2628` / `#423A3D` dark; inside Option B sent bubbles `#FFFFFF` / `#F3C8D4` light and `#242021` / `#592937` dark).
 - **Toasts:** `--popover` background with `1px solid var(--border)` (info/default), teal accent border (`#0D9488` / `#2DD4BF`) for success, vermilion `--destructive-soft` for errors.

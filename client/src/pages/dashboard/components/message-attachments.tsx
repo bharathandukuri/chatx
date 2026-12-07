@@ -115,7 +115,7 @@ export function MessageAttachments({
                   }
                 }}
                 className={cn(
-                  "group/img relative block w-full overflow-hidden rounded-lg bg-black/5 text-left outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-2 focus-visible:outline-[#121011]",
+                  "group/img relative block w-full overflow-hidden rounded-lg bg-media-tile-bg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring-inverse focus-visible:outline-2 focus-visible:outline-media-focus-outline",
                   isThreeFeatured && "row-span-2",
                   isSending ? "cursor-default" : "cursor-pointer"
                 )}
@@ -128,7 +128,7 @@ export function MessageAttachments({
                     "w-full object-cover transition-transform duration-150 motion-reduce:transition-none",
                     !isSending && "group-hover/img:scale-[1.02]",
                     visibleImages.length === 1
-                      ? "max-h-72"
+                      ? "aspect-[4/3] max-h-72"
                       : isThreeFeatured
                         ? "h-[260px]"
                         : "h-32"
@@ -136,13 +136,13 @@ export function MessageAttachments({
                 />
 
                 {isOverflowTile && !isSending && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-lg font-bold text-white tabular-nums backdrop-blur-[1px]">
+                  <div className="absolute inset-0 flex items-center justify-center bg-media-overlay-bg text-lg font-bold text-media-overlay-foreground tabular-nums backdrop-blur-[1px]">
                     +{extraImageCount}
                   </div>
                 )}
 
                 {isSending && progress !== undefined && (
-                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/35 backdrop-blur-[1px]">
+                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-media-overlay-subtle-bg backdrop-blur-[1px]">
                     <UploadProgressRing progress={progress} />
                   </div>
                 )}

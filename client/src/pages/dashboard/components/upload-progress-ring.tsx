@@ -14,7 +14,7 @@ export function UploadProgressRing({ progress = 0 }: { progress?: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={`Uploading ${clamped}%`}
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/65 text-white shadow-sm backdrop-blur-xs"
+      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-media-overlay-bg text-media-overlay-foreground shadow-sm backdrop-blur-xs"
     >
       <svg className="h-9 w-9 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
         <circle
@@ -24,7 +24,7 @@ export function UploadProgressRing({ progress = 0 }: { progress?: number }) {
           fill="none"
           stroke="currentColor"
           strokeWidth="3"
-          className="text-white/25"
+          className="text-media-overlay-track"
         />
         <circle
           cx="18"
@@ -36,7 +36,7 @@ export function UploadProgressRing({ progress = 0 }: { progress?: number }) {
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
-          className="text-white transition-[stroke-dashoffset] duration-150 motion-reduce:transition-none"
+          className="text-media-overlay-foreground transition-[stroke-dashoffset] duration-150 motion-reduce:transition-none"
         />
       </svg>
       <span className="absolute text-[9px] font-bold tabular-nums">

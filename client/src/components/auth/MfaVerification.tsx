@@ -168,10 +168,10 @@ export function MfaVerification({
         )}
 
         {selectedMethod === "email" && otpSentNotice && !errorMessage && (
-          <Alert className="border-teal-600/35 bg-teal-500/10 text-teal-950 dark:text-teal-100">
-            <CheckCircle2 className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+          <Alert className="border-success-border bg-success-soft text-success-foreground">
+            <CheckCircle2 className="h-4 w-4 text-success" />
             <AlertTitle>Code sent</AlertTitle>
-            <AlertDescription className="text-teal-900/90 dark:text-teal-100/85">
+            <AlertDescription className="text-success-foreground/90">
               {otpSentNotice}
             </AlertDescription>
           </Alert>

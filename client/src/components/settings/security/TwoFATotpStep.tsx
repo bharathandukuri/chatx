@@ -31,7 +31,7 @@ export function TwoFATotpStep({
 
       {qrDataUrl && (
         <div className="flex flex-col items-center gap-3">
-          <div className="rounded-xl border bg-white p-3 shadow-sm">
+          <div className="rounded-xl border border-border bg-qr-surface p-3 shadow-sm">
             <img src={qrDataUrl} alt="2FA QR Code" className="h-40 w-40" />
           </div>
           {totpSecret && (
@@ -44,6 +44,7 @@ export function TwoFATotpStep({
                 variant="ghost"
                 size="icon-xs"
                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                aria-label="Copy setup secret"
                 onClick={() => {
                   void navigator.clipboard.writeText(totpSecret);
                   toast.success("Secret copied!");

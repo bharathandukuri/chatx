@@ -142,10 +142,10 @@ export function LoginForm({
         )}
 
         {unverifiedEmail && (
-          <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-950 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
-            <MailWarning className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <Alert className="border-warning-border bg-warning-soft text-warning-foreground">
+            <MailWarning className="h-4 w-4 text-warning" />
             <AlertTitle>Verify your email before signing in</AlertTitle>
-            <AlertDescription className="space-y-3 text-amber-900/90 dark:text-amber-100/85">
+            <AlertDescription className="space-y-3 text-warning-foreground/90">
               <p>
                 Your account for{" "}
                 <span className="font-medium break-all">{unverifiedEmail}</span>{" "}
@@ -153,7 +153,7 @@ export function LoginForm({
               </p>
 
               {resendConfirmed && (
-                <p className="flex items-center gap-1.5 text-xs font-medium text-teal-800 dark:text-teal-300">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-success-foreground">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   Verification email requested. Check your inbox and spam folder.
                 </p>
@@ -165,7 +165,7 @@ export function LoginForm({
                 variant="outline"
                 onClick={() => void handleResendVerification()}
                 disabled={resendVerification.isPending || isCoolingDown}
-                className="h-8 border-amber-500/40 bg-background/80 text-xs font-medium hover:bg-background focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-8 border-warning-border bg-background/80 text-xs font-medium hover:bg-background focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {resendVerification.isPending ? (
                   <>

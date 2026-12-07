@@ -107,10 +107,10 @@ export function ForgotPasswordForm({
 
         <CardContent className="space-y-4">
           {isAuthenticated && (
-            <Alert className="border-amber-500/35 bg-amber-500/10 text-amber-950 dark:text-amber-100">
-              <Info className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            <Alert className="border-warning-border bg-warning-soft text-warning-foreground">
+              <Info className="h-4 w-4 text-warning" />
               <AlertTitle>Signed-in security notice</AlertTitle>
-              <AlertDescription className="text-amber-900/85 dark:text-amber-100/80">
+              <AlertDescription className="text-warning-foreground/90">
                 Finishing a password reset will sign you out of all active devices and sessions.
               </AlertDescription>
             </Alert>
@@ -197,10 +197,10 @@ export function ForgotPasswordForm({
 
       <CardContent className="space-y-5">
         {isAuthenticated && (
-          <Alert className="border-amber-500/35 bg-amber-500/10 text-amber-950 dark:text-amber-100">
-            <Info className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <Alert className="border-warning-border bg-warning-soft text-warning-foreground">
+            <Info className="h-4 w-4 text-warning" />
             <AlertTitle>Signed-in security notice</AlertTitle>
-            <AlertDescription className="text-amber-900/85 dark:text-amber-100/80">
+            <AlertDescription className="text-warning-foreground/90">
               Resetting your password will sign you out of all active devices and sessions.
             </AlertDescription>
           </Alert>

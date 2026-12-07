@@ -77,7 +77,7 @@ export function BlockedUsersSection() {
             <p className="text-sm font-medium text-muted-foreground">
               No blocked users
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground/75">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Users you block will appear here
             </p>
           </div>

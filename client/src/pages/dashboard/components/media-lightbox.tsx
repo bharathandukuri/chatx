@@ -82,21 +82,21 @@ export function MediaLightbox({
           onClose();
         }
       }}
-      className="fixed inset-0 z-(--z-lightbox) flex flex-col bg-lightbox-scrim text-[#F7F5F4] backdrop-blur-xs outline-none"
+      className="fixed inset-0 z-(--z-lightbox) flex flex-col bg-lightbox-scrim text-media-overlay-foreground backdrop-blur-xs outline-none"
     >
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-3">
           {hasMultiple && (
-            <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold tabular-nums">
+            <span className="rounded-full bg-media-overlay-pill-hover px-2.5 py-1 text-xs font-semibold tabular-nums">
               {activeIndex + 1} / {items.length}
             </span>
           )}
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-[#F7F5F4]">
+            <p className="truncate text-sm font-medium text-media-overlay-foreground">
               {current.name}
             </p>
             {current.size ? (
-              <p className="text-[11px] text-white/70 tabular-nums">
+              <p className="text-[11px] text-media-overlay-muted tabular-nums">
                 {formatFileSize(current.size)}
               </p>
             ) : null}
@@ -109,7 +109,7 @@ export function MediaLightbox({
             variant="ghost"
             size="icon"
             asChild
-            className="h-9 w-9 rounded-full text-[#F7F5F4] hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+            className="h-9 w-9 rounded-full text-media-overlay-foreground hover:bg-media-overlay-pill-hover hover:text-media-overlay-foreground focus-visible:ring-2 focus-visible:ring-ring-inverse"
           >
             <a
               href={current.url}
@@ -128,7 +128,7 @@ export function MediaLightbox({
             size="icon"
             onClick={onClose}
             aria-label="Close media preview"
-            className="h-9 w-9 rounded-full text-[#F7F5F4] hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+            className="h-9 w-9 rounded-full text-media-overlay-foreground hover:bg-media-overlay-pill-hover hover:text-media-overlay-foreground focus-visible:ring-2 focus-visible:ring-ring-inverse"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </Button>
@@ -150,7 +150,7 @@ export function MediaLightbox({
             size="icon"
             onClick={handlePrev}
             aria-label="Previous media"
-            className="absolute left-3 z-10 h-11 w-11 rounded-full bg-black/50 text-[#F7F5F4] backdrop-blur-xs hover:bg-black/75 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+            className="absolute left-3 z-10 h-11 w-11 rounded-full bg-media-overlay-bg text-media-overlay-foreground backdrop-blur-xs hover:bg-media-overlay-hover-bg hover:text-media-overlay-foreground focus-visible:ring-2 focus-visible:ring-ring-inverse"
           >
             <ChevronLeft className="h-6 w-6" aria-hidden="true" />
           </Button>
@@ -171,7 +171,7 @@ export function MediaLightbox({
             }}
             onPause={() => releaseActiveMedia(`lightbox-${current.id}`)}
             onEnded={() => releaseActiveMedia(`lightbox-${current.id}`)}
-            className="max-h-[calc(100dvh-7rem)] max-w-full rounded-xl bg-black shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="max-h-[calc(100dvh-7rem)] max-w-full rounded-xl bg-media-stage shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring-inverse"
           />
         ) : (
           <img
@@ -189,7 +189,7 @@ export function MediaLightbox({
             size="icon"
             onClick={handleNext}
             aria-label="Next media"
-            className="absolute right-3 z-10 h-11 w-11 rounded-full bg-black/50 text-[#F7F5F4] backdrop-blur-xs hover:bg-black/75 hover:text-white focus-visible:ring-2 focus-visible:ring-white"
+            className="absolute right-3 z-10 h-11 w-11 rounded-full bg-media-overlay-bg text-media-overlay-foreground backdrop-blur-xs hover:bg-media-overlay-hover-bg hover:text-media-overlay-foreground focus-visible:ring-2 focus-visible:ring-ring-inverse"
           >
             <ChevronRight className="h-6 w-6" aria-hidden="true" />
           </Button>

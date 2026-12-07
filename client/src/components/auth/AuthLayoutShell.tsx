@@ -79,7 +79,7 @@ export function AuthLayoutShell({
 
         <Card
           className={cn(
-            "w-full gap-5 rounded-3xl border border-border/75 bg-card/95 py-6 shadow-[0_18px_48px_-16px_rgba(0,0,0,0.12)] backdrop-blur-xl dark:border-border/80 dark:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.65)] [&_[data-slot=card-footer].border-t]:pt-4! [&_[data-slot=card-header]]:pb-1",
+            "w-full gap-5 rounded-3xl border border-border/75 bg-card/95 py-6 shadow-card-elevated backdrop-blur-xl dark:border-border/80 [&_[data-slot=card-footer].border-t]:pt-4! [&_[data-slot=card-header]]:pb-1",
             cardClassName
           )}
         >

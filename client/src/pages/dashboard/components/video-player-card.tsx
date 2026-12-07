@@ -516,14 +516,14 @@ export function VideoPlayerCard({
             : { aspectRatio: effectiveAspect }
         }
         className={cn(
-          "relative w-full overflow-hidden bg-black outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative w-full overflow-hidden bg-media-stage outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isFullscreen
             ? "fixed inset-0 z-(--z-lightbox) flex h-full w-full items-center justify-center rounded-none"
             : "max-h-72"
         )}
       >
         {isSending ? (
-          <div className="flex h-full w-full items-center justify-center gap-3 px-4 text-white">
+          <div className="flex h-full w-full items-center justify-center gap-3 px-4 text-media-overlay-foreground">
             {progress !== undefined ? (
               <UploadProgressRing progress={progress} />
             ) : (
@@ -585,7 +585,7 @@ export function VideoPlayerCard({
                 {displayState.isDurationKnown && (
                   <span
                     data-slot="video-duration-badge"
-                    className="absolute top-2.5 left-2.5 rounded-full bg-black/75 px-2.5 py-0.5 text-xs font-semibold text-[#F7F5F4] tabular-nums backdrop-blur-xs"
+                    className="absolute top-2.5 left-2.5 rounded-full bg-media-overlay-hover-bg px-2.5 py-0.5 text-xs font-semibold text-media-overlay-foreground tabular-nums backdrop-blur-xs"
                   >
                     {displayState.totalLabel}
                   </span>
@@ -598,7 +598,7 @@ export function VideoPlayerCard({
                     togglePlay();
                   }}
                   aria-label={`Play ${label}`}
-                  className="pointer-events-auto absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/65 text-white shadow-lg backdrop-blur-xs transition-transform outline-none hover:scale-105 hover:bg-primary focus-visible:ring-2 focus-visible:ring-white active:scale-95 motion-reduce:transition-none"
+                  className="pointer-events-auto absolute top-1/2 left-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-media-overlay-border bg-media-overlay-bg text-media-overlay-foreground shadow-lg backdrop-blur-xs transition-transform outline-none hover:scale-105 hover:bg-primary focus-visible:ring-2 focus-visible:ring-ring-inverse active:scale-95 motion-reduce:transition-none"
                 >
                   <Play className="ml-0.5 h-6 w-6 fill-current" aria-hidden="true" />
                 </button>
@@ -620,7 +620,7 @@ export function VideoPlayerCard({
                   });
                 }}
                 className={cn(
-                  "absolute top-2 right-2 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-xs transition-opacity duration-150 outline-none hover:bg-black/85 focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none md:h-9 md:w-9",
+                  "absolute top-2 right-2 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-media-overlay-bg text-media-overlay-foreground backdrop-blur-xs transition-opacity duration-150 outline-none hover:bg-media-overlay-hover-bg focus-visible:ring-2 focus-visible:ring-ring-inverse motion-reduce:transition-none md:h-9 md:w-9",
                   !hasStarted || shouldShowControls
                     ? "opacity-100"
                     : "pointer-events-none opacity-0"
@@ -634,10 +634,10 @@ export function VideoPlayerCard({
               <div
                 role="status"
                 aria-label="Buffering video"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center bg-media-overlay-subtle-bg"
               >
                 <Loader2
-                  className="h-8 w-8 animate-spin text-white motion-reduce:animate-none"
+                  className="h-8 w-8 animate-spin text-media-overlay-foreground motion-reduce:animate-none"
                   aria-hidden="true"
                 />
               </div>
@@ -650,7 +650,7 @@ export function VideoPlayerCard({
                 aria-hidden={!shouldShowControls || undefined}
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                  "absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2.5 pt-6 pb-2 text-white transition-opacity duration-150 motion-reduce:transition-none",
+                  "media-controls-gradient absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1 px-2.5 pt-6 pb-2 text-media-overlay-foreground transition-opacity duration-150 motion-reduce:transition-none",
                   shouldShowControls
                     ? "pointer-events-auto opacity-100"
                     : "pointer-events-none opacity-0"
@@ -689,7 +689,7 @@ export function VideoPlayerCard({
                       type="button"
                       onClick={togglePlay}
                       aria-label={isPlaying ? `Pause ${label}` : `Play ${label}`}
-                      className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none md:h-9 md:w-9"
+                      className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-media-overlay-foreground transition-colors outline-none hover:bg-media-overlay-pill-hover focus-visible:ring-2 focus-visible:ring-ring-inverse motion-reduce:transition-none md:h-9 md:w-9"
                     >
                       {isPlaying ? (
                         <Pause className="h-4.5 w-4.5" aria-hidden="true" />
@@ -700,7 +700,7 @@ export function VideoPlayerCard({
 
                     <span
                       data-slot="video-time-display"
-                      className="px-1 text-xs font-medium text-white/95 tabular-nums"
+                      className="px-1 text-xs font-medium text-media-overlay-foreground tabular-nums"
                     >
                       {displayState.timeDisplay}
                     </span>
@@ -711,7 +711,7 @@ export function VideoPlayerCard({
                       type="button"
                       onClick={toggleMute}
                       aria-label={isMuted ? `Unmute ${label}` : `Mute ${label}`}
-                      className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none md:h-9 md:w-9"
+                      className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-media-overlay-foreground transition-colors outline-none hover:bg-media-overlay-pill-hover focus-visible:ring-2 focus-visible:ring-ring-inverse motion-reduce:transition-none md:h-9 md:w-9"
                     >
                       {isMuted || volume === 0 ? (
                         <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -739,7 +739,7 @@ export function VideoPlayerCard({
                       aria-label={
                         isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
                       }
-                      className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none md:h-9 md:w-9"
+                      className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-media-overlay-foreground transition-colors outline-none hover:bg-media-overlay-pill-hover focus-visible:ring-2 focus-visible:ring-ring-inverse motion-reduce:transition-none md:h-9 md:w-9"
                     >
                       {isFullscreen ? (
                         <Minimize className="h-4 w-4" aria-hidden="true" />

@@ -114,7 +114,7 @@ export function evaluatePasswordStrength(
     return {
       score,
       label: "Fair",
-      barClassName: "bg-amber-500",
+      barClassName: "bg-warning-bar",
       requirements,
     };
   }
@@ -122,14 +122,14 @@ export function evaluatePasswordStrength(
     return {
       score,
       label: "Good",
-      barClassName: "bg-sky-500",
+      barClassName: "bg-info-bar",
       requirements,
     };
   }
   return {
     score: 4,
     label: "Strong",
-    barClassName: "bg-teal-600 dark:bg-teal-400",
+    barClassName: "bg-success",
     requirements,
   };
 }

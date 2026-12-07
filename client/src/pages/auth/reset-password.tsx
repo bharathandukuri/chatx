@@ -70,8 +70,8 @@ export default function ResetPasswordPage() {
           <div
             className={
               isExpired
-                ? "inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                : "inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-destructive/15 text-destructive"
+                ? "inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-warning-soft text-warning"
+                : "inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-destructive-soft text-destructive"
             }
           >
             {isExpired ? (

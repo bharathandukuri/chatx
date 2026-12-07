@@ -44,7 +44,7 @@ export function MessageStatusBar({
       className={cn(
         "flex items-center justify-end gap-1 text-[11px] leading-none tabular-nums select-none",
         overlay
-          ? "rounded-full bg-black/60 px-2 py-0.5 text-white backdrop-blur-xs"
+          ? "rounded-full bg-media-overlay-bg px-2 py-0.5 text-media-overlay-foreground backdrop-blur-xs"
           : isOwn
             ? "text-[var(--bubble-sent-muted)]"
             : "text-[var(--bubble-received-muted)]"
@@ -77,7 +77,7 @@ export function MessageStatusBar({
               onClick={onCancelUpload}
               aria-label="Cancel upload"
               title="Cancel upload"
-              className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="ml-0.5 rounded-full p-0.5 hover:bg-surface-hover-dim focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -97,7 +97,7 @@ export function MessageStatusBar({
             <CheckCheck
               className={cn(
                 "h-3.5 w-3.5",
-                overlay ? "text-sky-300" : "text-[var(--tick-read)]"
+                overlay ? "text-media-tick-read" : "text-[var(--tick-read)]"
               )}
               aria-label="Read"
             />
@@ -105,7 +105,7 @@ export function MessageStatusBar({
             <Check
               className={cn(
                 "h-3.5 w-3.5",
-                overlay ? "text-white/80" : "text-[var(--tick-sent)]"
+                overlay ? "text-media-overlay-muted" : "text-[var(--tick-sent)]"
               )}
               aria-label="Sent"
             />

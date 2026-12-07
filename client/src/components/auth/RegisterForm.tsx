@@ -213,7 +213,7 @@ export function RegisterForm({ onSuccess, onAnnouncement }: RegisterFormProps) {
                       return null;
                     }
                     return (
-                      <p className="flex items-center gap-1.5 px-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
+                      <p className="flex items-center gap-1.5 px-0.5 text-xs font-medium text-success">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                         Passwords match
                       </p>

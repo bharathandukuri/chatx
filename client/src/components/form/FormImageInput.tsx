@@ -170,12 +170,12 @@ function FormImageInput({
             aria-hidden="true"
             className={cn(
               "absolute inset-0 flex flex-col items-center justify-center gap-1.5",
-              "bg-black/50 opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none",
+              "bg-media-overlay-bg opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none",
               circular ? "rounded-full" : "rounded-xl"
             )}
           >
-            <Upload className="h-5 w-5 text-white" />
-            <span className="text-[10px] font-semibold tracking-wide text-white uppercase">
+            <Upload className="h-5 w-5 text-media-overlay-foreground" />
+            <span className="text-[10px] font-semibold tracking-wide text-media-overlay-foreground uppercase">
               {previewUrl ? "Change" : "Upload"}
             </span>
           </div>

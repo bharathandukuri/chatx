@@ -293,7 +293,7 @@ export default function CompleteProfilePage() {
                             <span
                               className={
                                 usernameAvailable
-                                  ? "inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-300"
+                                  ? "inline-flex items-center gap-1 font-medium text-success"
                                   : "inline-flex items-center gap-1 font-medium text-destructive"
                               }
                             >

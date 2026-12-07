@@ -65,7 +65,33 @@
   --online-dot: #16a34a;
   --success: #0f766e;
   --success-soft: #f0fdfa;
+  --success-border: oklch(0.55 0.08 175 / 35%);
   --success-foreground: #115e59;
+  --warning: #b45309;
+  --warning-bar: #d97706;
+  --warning-soft: #fffbeb;
+  --warning-border: #fcd34d;
+  --warning-foreground: #78350f;
+  --info: #0369a1;
+  --info-bar: #0284c7;
+  --info-soft: #f0f9ff;
+  --info-border: #bae6fd;
+  --info-foreground: #0c4a6e;
+  --qr-surface: #ffffff;
+  --surface-hover-dim: rgba(0, 0, 0, 0.1);
+  --card-elevated-shadow: 0 18px 48px -16px rgba(0, 0, 0, 0.12);
+  --media-stage: #000000;
+  --media-tile-bg: rgba(0, 0, 0, 0.05);
+  --media-overlay-bg: rgba(0, 0, 0, 0.62);
+  --media-overlay-hover-bg: rgba(0, 0, 0, 0.8);
+  --media-overlay-subtle-bg: rgba(0, 0, 0, 0.35);
+  --media-overlay-pill-hover: rgba(255, 255, 255, 0.15);
+  --media-overlay-track: rgba(255, 255, 255, 0.25);
+  --media-overlay-border: rgba(255, 255, 255, 0.25);
+  --media-overlay-foreground: #f7f5f4;
+  --media-overlay-muted: rgba(247, 245, 244, 0.78);
+  --media-tick-read: #7dd3fc;
+  --media-focus-outline: #121011;
 
   /* Chat bubbles & stream states (Option B — Soft Rose Tint Sent) */
   --bubble-received: #ffffff;
@@ -219,7 +245,33 @@
   --online-dot: #22c55e;
   --success: #5eead4;
   --success-soft: #0f2926;
+  --success-border: oklch(0.75 0.1 175 / 32%);
   --success-foreground: #99f6e4;
+  --warning: #fbbf24;
+  --warning-bar: #f59e0b;
+  --warning-soft: #2e2107;
+  --warning-border: #78560d;
+  --warning-foreground: #fef3c7;
+  --info: #38bdf8;
+  --info-bar: #0ea5e9;
+  --info-soft: #0c2838;
+  --info-border: #1e4d6b;
+  --info-foreground: #bae6fd;
+  --qr-surface: #ffffff;
+  --surface-hover-dim: rgba(255, 255, 255, 0.12);
+  --card-elevated-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.65);
+  --media-stage: #000000;
+  --media-tile-bg: rgba(255, 255, 255, 0.06);
+  --media-overlay-bg: rgba(0, 0, 0, 0.65);
+  --media-overlay-hover-bg: rgba(0, 0, 0, 0.85);
+  --media-overlay-subtle-bg: rgba(0, 0, 0, 0.35);
+  --media-overlay-pill-hover: rgba(255, 255, 255, 0.15);
+  --media-overlay-track: rgba(255, 255, 255, 0.25);
+  --media-overlay-border: rgba(255, 255, 255, 0.25);
+  --media-overlay-foreground: #f7f5f4;
+  --media-overlay-muted: rgba(247, 245, 244, 0.78);
+  --media-tick-read: #7dd3fc;
+  --media-focus-outline: #121011;
 
   /* Chat bubbles & stream states (Option B — Soft Rose Tint Sent) */
   --bubble-received: #242021;
@@ -360,7 +412,32 @@
   --color-online-dot: var(--online-dot);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
   --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-bar: var(--warning-bar);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-bar: var(--info-bar);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-info-foreground: var(--info-foreground);
+  --color-qr-surface: var(--qr-surface);
+  --color-surface-hover-dim: var(--surface-hover-dim);
+  --color-media-stage: var(--media-stage);
+  --color-media-tile-bg: var(--media-tile-bg);
+  --color-media-overlay-bg: var(--media-overlay-bg);
+  --color-media-overlay-hover-bg: var(--media-overlay-hover-bg);
+  --color-media-overlay-subtle-bg: var(--media-overlay-subtle-bg);
+  --color-media-overlay-pill-hover: var(--media-overlay-pill-hover);
+  --color-media-overlay-track: var(--media-overlay-track);
+  --color-media-overlay-border: var(--media-overlay-border);
+  --color-media-overlay-foreground: var(--media-overlay-foreground);
+  --color-media-overlay-muted: var(--media-overlay-muted);
+  --color-media-tick-read: var(--media-tick-read);
+  --color-media-focus-outline: var(--media-focus-outline);
   --color-row-hover: var(--row-hover);
   --color-row-selected: var(--row-selected);
   --color-row-selected-border: var(--row-selected-border);
@@ -526,7 +603,28 @@
     }
   }
 
+  .shadow-card-elevated {
+    box-shadow: var(--card-elevated-shadow);
+  }
+
+  .media-controls-gradient {
+    background-image: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.85),
+      rgba(0, 0, 0, 0.5) 55%,
+      transparent
+    );
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
     .skeleton-shimmer {
       animation: none;
       background-image: none;

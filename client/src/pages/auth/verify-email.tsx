@@ -137,7 +137,7 @@ export default function VerifyEmailPage() {
 
         {token && isSuccess && !isAlreadyVerified && (
           <>
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700 dark:text-teal-300">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-success-soft text-success">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <CardTitle className="font-heading text-2xl font-bold tracking-tight">
@@ -151,7 +151,7 @@ export default function VerifyEmailPage() {
 
         {token && isSuccess && isAlreadyVerified && (
           <>
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-info-soft text-info">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <CardTitle className="font-heading text-2xl font-bold tracking-tight">
@@ -165,7 +165,7 @@ export default function VerifyEmailPage() {
 
         {token && isError && isExpiredToken && (
           <>
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-warning-soft text-warning">
               <Clock className="h-6 w-6" />
             </div>
             <CardTitle className="font-heading text-2xl font-bold tracking-tight">
@@ -218,10 +218,10 @@ export default function VerifyEmailPage() {
             )}
 
             {resendSent && (
-              <Alert className="border-teal-600/35 bg-teal-500/10 text-teal-950 dark:text-teal-100">
-                <CheckCircle2 className="h-4 w-4 text-teal-700 dark:text-teal-300" />
+              <Alert className="border-success-border bg-success-soft text-success-foreground">
+                <CheckCircle2 className="h-4 w-4 text-success" />
                 <AlertTitle>Verification requested</AlertTitle>
-                <AlertDescription className="text-teal-900/90 dark:text-teal-100/85">
+                <AlertDescription className="text-success-foreground/90">
                   If an unverified account exists for that email, a fresh link has been sent. Returning you to sign in…
                 </AlertDescription>
               </Alert>

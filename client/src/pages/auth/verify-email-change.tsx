@@ -86,7 +86,7 @@ export default function VerifyEmailChangePage() {
 
         {token && isSuccess && (
           <>
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-700 dark:text-teal-300">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-success-soft text-success">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <CardTitle className="font-heading text-2xl font-bold tracking-tight">
@@ -100,7 +100,7 @@ export default function VerifyEmailChangePage() {
 
         {token && isError && isExpiredToken && (
           <>
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-warning-soft text-warning">
               <Clock className="h-6 w-6" />
             </div>
             <CardTitle className="font-heading text-2xl font-bold tracking-tight">
