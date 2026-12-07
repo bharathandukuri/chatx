@@ -32,6 +32,7 @@ import { getOtherParticipant } from "@/lib/chat-utils";
 import {
   extractClipboardFiles,
   insertTextAtCaret,
+  resolveComposerDisabledState,
   shouldSubmitComposerKey,
 } from "@/lib/composer-utils";
 import {
@@ -116,27 +117,31 @@ export function useChatComposer({
     [conversation.isGroup, conversation.participants, currentUser._id]
   );
 
-  const isBlockedByCurrentUser = useMemo(() => {
-    if (conversation.isGroup || !otherParticipant) return false;
-    return (blockedUsersData?.data?.blockedUsers ?? []).some(
-      (user) => user?._id === otherParticipant._id
-    );
-  }, [conversation.isGroup, otherParticipant, blockedUsersData]);
-
-  const isRemovedFromGroup = useMemo(() => {
-    if (!conversation.isGroup) return false;
-    return !conversation.participants.some(
-      (participant) => participant && participant._id === currentUser._id
-    );
-  }, [conversation.isGroup, conversation.participants, currentUser._id]);
-
-  const disabledReason = isBlockedByCurrentUser
-    ? "You blocked this user. Unblock to send messages."
-    : isRemovedFromGroup
-      ? "You are no longer a member of this group."
-      : null;
-
-  const isComposerDisabled = Boolean(disabledReason);
+  const {
+    isDisabled: isComposerDisabled,
+    disabledReason,
+    canUnblockInline,
+  } = useMemo(
+    () =>
+      resolveComposerDisabledState({
+        isGroup: conversation.isGroup,
+        participantIds: conversation.participants
+          .filter((participant): participant is PublicUser => Boolean(participant))
+          .map((participant) => participant._id),
+        currentUserId: currentUser._id,
+        otherParticipantId: otherParticipant?._id ?? null,
+        blockedUserIds: (blockedUsersData?.data?.blockedUsers ?? [])
+          .filter((user): user is NonNullable<typeof user> => Boolean(user))
+          .map((user) => user._id),
+      }),
+    [
+      conversation.isGroup,
+      conversation.participants,
+      currentUser._id,
+      otherParticipant?._id,
+      blockedUsersData,
+    ]
+  );
 
   // Sync draft when entering or leaving message edit mode cleanly without effect setState
   if (editingMessage !== prevEditing) {
@@ -486,7 +491,7 @@ export function useChatComposer({
     canSend,
     isComposerDisabled,
     disabledReason,
-    canUnblockInline: isBlockedByCurrentUser && Boolean(otherParticipant),
+    canUnblockInline,
     isUnblocking: unblockMutation.isPending,
     handleUnblockPeer,
     emitTypingStop,

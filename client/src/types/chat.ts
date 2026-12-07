@@ -40,6 +40,7 @@ export interface ChatStore {
   hasLoadedConversations: boolean;
   mutedConversationIds: string[];
   failedGroupAvatars: Record<string, File>;
+  removedMemberGroupIds: string[];
   messages: Record<string, ConversationMessages>;
   activeConversationId: string | null;
 
@@ -85,6 +86,7 @@ export interface ChatStore {
   }) => Promise<void>;
   onConversationCreated: (conversation: PopulatedConversation) => void;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
+  onConversationRemoved: (conversationId: string) => void;
   setConversationArchived: (conversationId: string, archived: boolean) => void;
   removeConversationLocally: (conversationId: string) => void;
   toggleMuteConversation: (conversationId: string) => void;

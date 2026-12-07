@@ -95,7 +95,7 @@ export function useChatSocket() {
 
     const onConversationRemoved = ({ conversationId }: { conversationId: string }) => {
       if (conversationId) {
-        useChatStore.getState().removeConversationLocally(conversationId);
+        useChatStore.getState().onConversationRemoved(conversationId);
       }
     };
 
@@ -114,7 +114,10 @@ export function useChatSocket() {
       hadDisconnect = false;
       const store = useChatStore.getState();
       void store.fetchConversations();
-      if (store.activeConversationId) {
+      if (
+        store.activeConversationId &&
+        !store.removedMemberGroupIds.includes(store.activeConversationId)
+      ) {
         void store.refreshActiveConversation(store.activeConversationId);
       }
     };

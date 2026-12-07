@@ -22,6 +22,7 @@ export interface ConversationsSlice {
   hasLoadedConversations: boolean;
   mutedConversationIds: string[];
   failedGroupAvatars: Record<string, File>;
+  removedMemberGroupIds: string[];
   fetchConversations: () => Promise<void>;
   createConversation: (
     name: string,
@@ -33,6 +34,7 @@ export interface ConversationsSlice {
   startDm: (participantId: string) => Promise<PopulatedConversation | null>;
   onConversationCreated: (conversation: PopulatedConversation) => void;
   onConversationUpdated: (conversation: PopulatedConversation) => void;
+  onConversationRemoved: (conversationId: string) => void;
   setConversationArchived: (conversationId: string, archived: boolean) => void;
   removeConversationLocally: (conversationId: string) => void;
   toggleMuteConversation: (conversationId: string) => void;
@@ -55,6 +57,7 @@ export const createConversationsSlice: StateCreator<
     }
   })(),
   failedGroupAvatars: {},
+  removedMemberGroupIds: [],
 
   fetchConversations: async () => {
     set({ isLoadingConversations: true });
@@ -159,16 +162,40 @@ export const createConversationsSlice: StateCreator<
         conversation,
         ...state.conversations.filter((c) => c._id !== conversation._id),
       ],
+      removedMemberGroupIds: state.removedMemberGroupIds.filter(
+        (id) => id !== conversation._id
+      ),
     }));
   },
 
   onConversationUpdated: (conversation) => {
     const currentUserId = get().currentUserId;
-    if (
-      currentUserId &&
-      !conversation.participants?.some((p) => p?._id === currentUserId)
-    ) {
-      get().removeConversationLocally(conversation._id);
+    const isParticipant =
+      !currentUserId ||
+      conversation.participants?.some((p) => p?._id === currentUserId);
+
+    if (!isParticipant) {
+      const isViewingActiveGroup =
+        conversation.isGroup &&
+        get().activeConversationId === conversation._id &&
+        get().conversations.some((c) => c._id === conversation._id);
+
+      if (!isViewingActiveGroup) {
+        get().removeConversationLocally(conversation._id);
+        return;
+      }
+
+      set((state) => ({
+        conversations: state.conversations.map((c) =>
+          c._id === conversation._id ? { ...c, ...conversation } : c
+        ),
+        removedMemberGroupIds: state.removedMemberGroupIds.includes(
+          conversation._id
+        )
+          ? state.removedMemberGroupIds
+          : [...state.removedMemberGroupIds, conversation._id],
+      }));
+      usePresenceStore.getState().clearConversationTyping(conversation._id);
       return;
     }
 
@@ -180,8 +207,21 @@ export const createConversationsSlice: StateCreator<
               c._id === conversation._id ? { ...c, ...conversation } : c
             )
           : [conversation, ...state.conversations],
+        removedMemberGroupIds: state.removedMemberGroupIds.filter(
+          (id) => id !== conversation._id
+        ),
       };
     });
+  },
+
+  onConversationRemoved: (conversationId) => {
+    if (
+      get().activeConversationId === conversationId &&
+      get().removedMemberGroupIds.includes(conversationId)
+    ) {
+      return;
+    }
+    get().removeConversationLocally(conversationId);
   },
 
   setConversationArchived: (conversationId, archived) => {
@@ -221,6 +261,9 @@ export const createConversationsSlice: StateCreator<
         ),
         messages: nextMessages,
         failedGroupAvatars: nextFailedAvatars,
+        removedMemberGroupIds: state.removedMemberGroupIds.filter(
+          (id) => id !== conversationId
+        ),
         activeConversationId:
           state.activeConversationId === conversationId
             ? null

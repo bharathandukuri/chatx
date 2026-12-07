@@ -105,3 +105,53 @@ export function isFileDragEvent(
   if (!dataTransfer?.types) return false;
   return Array.from(dataTransfer.types).includes("Files");
 }
+
+export type ComposerDisabledStateInput = {
+  isGroup: boolean;
+  participantIds: readonly string[];
+  currentUserId: string;
+  otherParticipantId?: string | null;
+  blockedUserIds: readonly string[];
+};
+
+export type ComposerDisabledState = {
+  isDisabled: boolean;
+  disabledReason: string | null;
+  isBlockedByCurrentUser: boolean;
+  isRemovedFromGroup: boolean;
+  canUnblockInline: boolean;
+};
+
+/**
+ * Resolves whether the message composer must be disabled.
+ * Deliberately inspects only `blockedUserIds` (users blocked by the current user)
+ * so peer blocks are never surfaced or leaked in the composer UI.
+ */
+export function resolveComposerDisabledState({
+  isGroup,
+  participantIds,
+  currentUserId,
+  otherParticipantId,
+  blockedUserIds,
+}: ComposerDisabledStateInput): ComposerDisabledState {
+  const isBlockedByCurrentUser =
+    !isGroup &&
+    Boolean(otherParticipantId) &&
+    blockedUserIds.includes(otherParticipantId as string);
+
+  const isRemovedFromGroup = isGroup && !participantIds.includes(currentUserId);
+
+  const disabledReason = isBlockedByCurrentUser
+    ? "You blocked this user. Unblock to send messages."
+    : isRemovedFromGroup
+      ? "You are no longer a member of this group."
+      : null;
+
+  return {
+    isDisabled: Boolean(disabledReason),
+    disabledReason,
+    isBlockedByCurrentUser,
+    isRemovedFromGroup,
+    canUnblockInline: isBlockedByCurrentUser && Boolean(otherParticipantId),
+  };
+}

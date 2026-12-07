@@ -205,26 +205,33 @@ export function ConversationDetailPanel({
           />
         )}
 
-        <DetailPanelActions
-          isGroup={isGroup}
-          otherUser={otherUser}
-          isBlocked={isBlocked}
-          checkingBlock={checkingBlock}
-          isUpdatingBlock={isUpdatingBlock}
-          isMuted={isMuted}
-          isOnlyAdmin={!!isOnlyAdmin}
-          isCurrentUserAdmin={!!isCurrentUserAdmin}
-          onToggleMute={handleToggleMute}
-          onBlockToggle={handleBlockToggle}
-          onLeaveGroup={requestLeave}
-          onDeleteGroup={requestDelete}
-        />
+        {(!isGroup ||
+          conversation.participants.some(
+            (participant) => participant && participant._id === currentUser._id
+          )) && (
+          <>
+            <DetailPanelActions
+              isGroup={isGroup}
+              otherUser={otherUser}
+              isBlocked={isBlocked}
+              checkingBlock={checkingBlock}
+              isUpdatingBlock={isUpdatingBlock}
+              isMuted={isMuted}
+              isOnlyAdmin={!!isOnlyAdmin}
+              isCurrentUserAdmin={!!isCurrentUserAdmin}
+              onToggleMute={handleToggleMute}
+              onBlockToggle={handleBlockToggle}
+              onLeaveGroup={requestLeave}
+              onDeleteGroup={requestDelete}
+            />
 
-        {isGroup && (
-          <DetailPanelMediaSection
-            conversationId={conversation._id}
-            lastMessageId={conversation.lastMessage?._id}
-          />
+            {isGroup && (
+              <DetailPanelMediaSection
+                conversationId={conversation._id}
+                lastMessageId={conversation.lastMessage?._id}
+              />
+            )}
+          </>
         )}
       </div>
 

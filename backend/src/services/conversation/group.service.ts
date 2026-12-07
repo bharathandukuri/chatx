@@ -104,6 +104,7 @@ export async function createGroup(
 export async function removeUserFromGroupConversation(
   conversation: ConversationDocument,
   userId: string,
+  options?: { emitUpdatedToRemovedUser?: boolean },
 ): Promise<
   | { deleted: true }
   | { conversation: Awaited<ReturnType<typeof populateConversation>> }
@@ -132,10 +133,12 @@ export async function removeUserFromGroupConversation(
 
   if (wasParticipant) {
     leaveUsersFromConversationRoom([userId], conversationId);
-    emitToUser(userId, SocketEvent.CONVERSATION_REMOVED, { conversationId });
   }
 
   if (conversation.participants.length === 0) {
+    if (wasParticipant) {
+      emitToUser(userId, SocketEvent.CONVERSATION_REMOVED, { conversationId });
+    }
     await deleteConversationCascade(conversationId, conversation);
     return { deleted: true };
   }
@@ -149,7 +152,16 @@ export async function removeUserFromGroupConversation(
 
   await conversation.save();
 
-  return populateAndEmitGroupUpdate(conversationId);
+  const result = await populateAndEmitGroupUpdate(conversationId);
+
+  if (wasParticipant) {
+    if (options?.emitUpdatedToRemovedUser && result.conversation) {
+      emitToUser(userId, SocketEvent.CONVERSATION_UPDATED, result.conversation);
+    }
+    emitToUser(userId, SocketEvent.CONVERSATION_REMOVED, { conversationId });
+  }
+
+  return result;
 }
 
 /** Removes the requesting member from a group conversation and transfers admin or deletes the group if needed. */
@@ -273,7 +285,9 @@ export async function removeParticipant(
     throw new BadRequestError("Use leave conversation instead", "BAD_REQUEST");
   }
 
-  return removeUserFromGroupConversation(conversation, participantId);
+  return removeUserFromGroupConversation(conversation, participantId, {
+    emitUpdatedToRemovedUser: true,
+  });
 }
 
 /** Promotes an existing group participant to admin (admin-only). */

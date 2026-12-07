@@ -34,6 +34,7 @@ const LazyMediaLightbox = lazy(
 type DetailPanelMediaSectionProps = {
   conversationId: string;
   lastMessageId?: string;
+  enabled?: boolean;
 };
 
 function renderFileIcon(mime?: string, name?: string) {
@@ -154,6 +155,7 @@ function SharedFileRow({ item }: { item: ConversationMediaItem }) {
 export function DetailPanelMediaSection({
   conversationId,
   lastMessageId,
+  enabled = true,
 }: DetailPanelMediaSectionProps) {
   const queryClient = useQueryClient();
   const [viewAllMediaOpen, setViewAllMediaOpen] = useState(false);
@@ -176,25 +178,25 @@ export function DetailPanelMediaSection({
     conversationId,
     "media",
     6,
-    true
+    enabled
   );
   const allMediaQuery = useConversationMedia(
     conversationId,
     "media",
     24,
-    viewAllMediaOpen || Boolean(lightboxState?.fromViewAll)
+    enabled && (viewAllMediaOpen || Boolean(lightboxState?.fromViewAll))
   );
   const previewFilesQuery = useConversationMedia(
     conversationId,
     "files",
     4,
-    true
+    enabled
   );
   const allFilesQuery = useConversationMedia(
     conversationId,
     "files",
     20,
-    viewAllFilesOpen
+    enabled && viewAllFilesOpen
   );
 
   const previewMediaItems = useMemo(

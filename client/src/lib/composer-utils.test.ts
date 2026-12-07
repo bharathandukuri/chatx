@@ -11,6 +11,7 @@ import {
   extractClipboardFiles,
   insertTextAtCaret,
   isFileDragEvent,
+  resolveComposerDisabledState,
   shouldSubmitComposerKey,
 } from "./composer-utils.ts";
 import {
@@ -162,4 +163,77 @@ test("extractClipboardFiles and isFileDragEvent separate files from plain text",
   );
   assert.equal(isFileDragEvent({ types: ["Files"] }), true);
   assert.equal(isFileDragEvent({ types: ["text/plain", "text/uri-list"] }), false);
+});
+
+test("resolveComposerDisabledState handles blocked user, non-member group, and avoids leaking peer block", () => {
+  assert.deepEqual(
+    resolveComposerDisabledState({
+      isGroup: false,
+      participantIds: ["alice", "bob"],
+      currentUserId: "alice",
+      otherParticipantId: "bob",
+      blockedUserIds: ["bob"],
+    }),
+    {
+      isDisabled: true,
+      disabledReason: "You blocked this user. Unblock to send messages.",
+      isBlockedByCurrentUser: true,
+      isRemovedFromGroup: false,
+      canUnblockInline: true,
+    }
+  );
+
+  // When Bob blocked Alice (not Alice blocking Bob), Alice's blockedUserIds is empty -> no leak
+  assert.deepEqual(
+    resolveComposerDisabledState({
+      isGroup: false,
+      participantIds: ["alice", "bob"],
+      currentUserId: "alice",
+      otherParticipantId: "bob",
+      blockedUserIds: [],
+    }),
+    {
+      isDisabled: false,
+      disabledReason: null,
+      isBlockedByCurrentUser: false,
+      isRemovedFromGroup: false,
+      canUnblockInline: false,
+    }
+  );
+
+  // Non-member in a group shows explicit explanation without inline unblock
+  assert.deepEqual(
+    resolveComposerDisabledState({
+      isGroup: true,
+      participantIds: ["bob", "carol"],
+      currentUserId: "alice",
+      otherParticipantId: null,
+      blockedUserIds: ["bob"],
+    }),
+    {
+      isDisabled: true,
+      disabledReason: "You are no longer a member of this group.",
+      isBlockedByCurrentUser: false,
+      isRemovedFromGroup: true,
+      canUnblockInline: false,
+    }
+  );
+
+  // Active group member keeps composer enabled even if they blocked another member
+  assert.deepEqual(
+    resolveComposerDisabledState({
+      isGroup: true,
+      participantIds: ["alice", "bob"],
+      currentUserId: "alice",
+      otherParticipantId: null,
+      blockedUserIds: ["bob"],
+    }),
+    {
+      isDisabled: false,
+      disabledReason: null,
+      isBlockedByCurrentUser: false,
+      isRemovedFromGroup: false,
+      canUnblockInline: false,
+    }
+  );
 });

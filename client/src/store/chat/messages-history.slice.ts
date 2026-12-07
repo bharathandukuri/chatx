@@ -29,6 +29,14 @@ export const createMessagesHistorySlice = (
 
   setActiveConversation: async (conversationId) => {
     const prevConversationId = get().activeConversationId;
+    if (
+      prevConversationId &&
+      prevConversationId !== conversationId &&
+      get().removedMemberGroupIds.includes(prevConversationId)
+    ) {
+      get().removeConversationLocally(prevConversationId);
+    }
+
     set((state) => {
       if (!prevConversationId || prevConversationId === conversationId) {
         return { activeConversationId: conversationId };
@@ -46,6 +54,10 @@ export const createMessagesHistorySlice = (
       };
     });
     if (!conversationId) return;
+
+    if (get().removedMemberGroupIds.includes(conversationId)) {
+      return;
+    }
 
     set((state) => ({
       conversations: state.conversations.map((c) =>
