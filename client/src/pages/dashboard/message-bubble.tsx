@@ -997,5 +997,46 @@ function MessageBubbleComponent({
   );
 }
 
-export const MessageBubble = memo(MessageBubbleComponent);
+function sameParticipantsList(
+  prev?: (PublicUser | null)[],
+  next?: (PublicUser | null)[]
+): boolean {
+  if (prev === next) return true;
+  if (!prev || !next || prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i += 1) {
+    const a = prev[i];
+    const b = next[i];
+    if (a === b) continue;
+    if (!a || !b) return false;
+    if (a._id !== b._id || a.name !== b.name || a.avatar !== b.avatar) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function areMessageBubblePropsEqual(
+  prev: MessageBubbleProps,
+  next: MessageBubbleProps
+): boolean {
+  return (
+    prev.message === next.message &&
+    prev.currentUserId === next.currentUserId &&
+    prev.currentUser?._id === next.currentUser?._id &&
+    prev.currentUser?.name === next.currentUser?.name &&
+    prev.currentUser?.avatar === next.currentUser?.avatar &&
+    prev.isOwn === next.isOwn &&
+    prev.showSender === next.showSender &&
+    prev.showAvatar === next.showAvatar &&
+    prev.groupPosition === next.groupPosition &&
+    prev.isDm === next.isDm &&
+    prev.otherUserId === next.otherUserId &&
+    prev.onReply === next.onReply &&
+    prev.onEdit === next.onEdit &&
+    prev.onOpenMedia === next.onOpenMedia &&
+    (prev.isDm || sameParticipantsList(prev.participants, next.participants))
+  );
+}
+
+export const MessageBubble = memo(MessageBubbleComponent, areMessageBubblePropsEqual);
 MessageBubble.displayName = "MessageBubble";

@@ -3,10 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useSocket } from "@/context/socket.context";
 import { getChatPath } from "@/lib/chat-routes";
 import { normalizeSocketMessage } from "@/lib/chat-utils";
-import {
-  notifyIncomingMessage,
-  requestNotificationPermissionIfEnabled,
-} from "@/lib/notification-service";
+import { notifyIncomingMessage } from "@/lib/notification-service";
 import {
   SocketEvent,
   type MessagesReadPayload,
@@ -22,8 +19,6 @@ export function useChatSocket() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    void requestNotificationPermissionIfEnabled();
-
     const onNewMessage = (raw: PopulatedMessage) => {
       const msg = normalizeSocketMessage(raw);
       const chatStore = useChatStore.getState();

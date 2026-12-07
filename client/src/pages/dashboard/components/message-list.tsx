@@ -1,5 +1,6 @@
 import {
   lazy,
+  memo,
   Suspense,
   useCallback,
   useEffect,
@@ -73,7 +74,24 @@ function MessageListSkeleton() {
   );
 }
 
-export function MessageList({
+function MessageLiveAnnouncer() {
+  const liveIncomingAnnouncement = useChatStore(
+    (s) => s.liveIncomingAnnouncement
+  );
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-slot="message-live-announcer"
+      className="sr-only"
+    >
+      {liveIncomingAnnouncement?.text ?? ""}
+    </div>
+  );
+}
+
+function MessageListComponent({
   conversationId,
   currentUser,
   isGroup,
@@ -89,9 +107,6 @@ export function MessageList({
   );
   const loadMoreMessages = useChatStore((s) => s.loadMoreMessages);
   const retryLoadMessages = useChatStore((s) => s.retryLoadMessages);
-  const liveIncomingAnnouncement = useChatStore(
-    (s) => s.liveIncomingAnnouncement
-  );
 
   const messages = messageSlice?.messages ?? EMPTY_MESSAGES;
   const unreadDivider = messageSlice?.unreadDivider ?? null;
@@ -255,15 +270,7 @@ export function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        data-slot="message-live-announcer"
-        className="sr-only"
-      >
-        {liveIncomingAnnouncement?.text ?? ""}
-      </div>
+      <MessageLiveAnnouncer />
       <div
         id="message-log"
         ref={scrollRef}
@@ -493,3 +500,6 @@ export function MessageList({
     </div>
   );
 }
+
+export const MessageList = memo(MessageListComponent);
+MessageList.displayName = "MessageList";

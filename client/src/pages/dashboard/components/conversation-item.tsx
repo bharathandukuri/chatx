@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import {
   AlertCircle,
   Archive,
@@ -46,12 +47,15 @@ export type ConversationItemProps = {
   conversation: PopulatedConversation;
   currentUserId?: string;
   isActive: boolean;
-  onSelect: () => void;
+  onSelect: (conversationId: string) => void;
   isArchived?: boolean;
   tabIndex?: number;
-  buttonRef?: (el: HTMLButtonElement | null) => void;
-  onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
-  onFocus?: React.FocusEventHandler<HTMLButtonElement>;
+  registerRef?: (conversationId: string, el: HTMLButtonElement | null) => void;
+  onKeyDown?: (
+    conversationId: string,
+    event: React.KeyboardEvent<HTMLButtonElement>
+  ) => void;
+  onFocus?: (conversationId: string) => void;
 };
 
 function PreviewTickIcon({ status }: { status: PreviewTickStatus }) {
@@ -104,17 +108,38 @@ function PreviewAttachmentIcon({ kind }: { kind: AttachmentKind | null }) {
   }
 }
 
-export function ConversationItem({
+function ConversationItemComponent({
   conversation,
   currentUserId,
   isActive,
   onSelect,
   isArchived = false,
   tabIndex,
-  buttonRef,
+  registerRef,
   onKeyDown,
   onFocus,
 }: ConversationItemProps) {
+  const buttonRef = useCallback(
+    (el: HTMLButtonElement | null) => {
+      registerRef?.(conversation._id, el);
+    },
+    [conversation._id, registerRef]
+  );
+
+  const handleClick = useCallback(() => {
+    onSelect(conversation._id);
+  }, [conversation._id, onSelect]);
+
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      onKeyDown?.(conversation._id, event);
+    },
+    [conversation._id, onKeyDown]
+  );
+
+  const handleFocus = useCallback(() => {
+    onFocus?.(conversation._id);
+  }, [conversation._id, onFocus]);
   const otherUser = getOtherParticipant(conversation.participants, currentUserId);
   const showOnline = usePresenceStore(
     (s) => !conversation.isGroup && !!otherUser && s.onlineUserIds.has(otherUser._id)
@@ -188,9 +213,9 @@ export function ConversationItem({
           ref={buttonRef}
           type="button"
           tabIndex={tabIndex}
-          onClick={onSelect}
-          onKeyDown={onKeyDown}
-          onFocus={onFocus}
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+          onFocus={handleFocus}
           aria-current={isActive ? "true" : undefined}
           className={cn(
             "relative flex w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none",
@@ -373,3 +398,6 @@ export function ConversationItem({
     </>
   );
 }
+
+export const ConversationItem = memo(ConversationItemComponent);
+ConversationItem.displayName = "ConversationItem";

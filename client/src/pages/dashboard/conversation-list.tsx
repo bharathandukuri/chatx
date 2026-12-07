@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Archive,
@@ -92,6 +92,49 @@ export function ConversationList({
   );
 
   const filteredIds = useMemo(() => filtered.map((c) => c._id), [filtered]);
+  const filteredIdsRef = useRef(filteredIds);
+  useEffect(() => {
+    filteredIdsRef.current = filteredIds;
+  }, [filteredIds]);
+
+  const registerItemRef = useCallback(
+    (conversationId: string, el: HTMLButtonElement | null) => {
+      if (el) itemButtonRefs.current.set(conversationId, el);
+      else itemButtonRefs.current.delete(conversationId);
+    },
+    []
+  );
+
+  const handleItemKeyDown = useCallback(
+    (
+      conversationId: string,
+      event: React.KeyboardEvent<HTMLButtonElement>
+    ) => {
+      const nextId = getNextRovingConversationId({
+        ids: filteredIdsRef.current,
+        currentId: conversationId,
+        key: event.key,
+      });
+      if (!nextId) return;
+      event.preventDefault();
+      setFocusedId(nextId);
+      itemButtonRefs.current.get(nextId)?.focus();
+    },
+    []
+  );
+
+  const handleItemSelect = useCallback(
+    (conversationId: string) => {
+      setFocusedId(conversationId);
+      if (onSelectConversation) {
+        onSelectConversation(conversationId);
+      } else {
+        setActiveConversation(conversationId);
+      }
+    },
+    [onSelectConversation, setActiveConversation]
+  );
+
   const effectiveFocusedId =
     focusedId && filteredIds.includes(focusedId)
       ? focusedId
@@ -295,30 +338,10 @@ export function ConversationList({
               currentUserId={currentUserId}
               isActive={conversation._id === activeId}
               tabIndex={conversation._id === effectiveFocusedId ? 0 : -1}
-              buttonRef={(el) => {
-                if (el) itemButtonRefs.current.set(conversation._id, el);
-                else itemButtonRefs.current.delete(conversation._id);
-              }}
-              onFocus={() => setFocusedId(conversation._id)}
-              onKeyDown={(event) => {
-                const nextId = getNextRovingConversationId({
-                  ids: filteredIds,
-                  currentId: conversation._id,
-                  key: event.key,
-                });
-                if (!nextId) return;
-                event.preventDefault();
-                setFocusedId(nextId);
-                itemButtonRefs.current.get(nextId)?.focus();
-              }}
-              onSelect={() => {
-                setFocusedId(conversation._id);
-                if (onSelectConversation) {
-                  onSelectConversation(conversation._id);
-                } else {
-                  setActiveConversation(conversation._id);
-                }
-              }}
+              registerRef={registerItemRef}
+              onFocus={setFocusedId}
+              onKeyDown={handleItemKeyDown}
+              onSelect={handleItemSelect}
               isArchived={conversation.archivedBy?.includes(
                 currentUserId ?? ""
               )}

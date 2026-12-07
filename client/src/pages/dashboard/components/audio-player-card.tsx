@@ -253,7 +253,7 @@ export function AudioPlayerCard({
       data-slot="audio-player-card"
       onKeyDown={handleCardKeyDown}
       className={cn(
-        "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex min-h-[72px] items-center gap-2.5 rounded-xl border px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isOwn
           ? "border-[var(--bubble-sent-border)] bg-[var(--quote-sent-bg)]"
           : "border-[var(--bubble-received-border)] bg-[var(--quote-received-bg)]"

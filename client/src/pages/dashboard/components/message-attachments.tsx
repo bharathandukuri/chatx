@@ -71,7 +71,9 @@ export function MessageAttachments({
         <div
           className={cn(
             "grid gap-1 overflow-hidden rounded-xl",
-            visibleImages.length === 1 ? "grid-cols-1" : "grid-cols-2"
+            visibleImages.length === 1
+              ? "w-[min(68vw,20rem)] max-w-full grid-cols-1"
+              : "w-[min(74vw,22rem)] max-w-full grid-cols-2"
           )}
         >
           {visibleImages.map(({ file, fileUrl, mediaId }, idx) => {
@@ -153,51 +155,53 @@ export function MessageAttachments({
       )}
 
       {videos.map(({ file, fileUrl, mediaId }) => (
-        <Suspense
-          key={mediaId}
-          fallback={
-            <div
-              data-no-longpress="true"
-              className="aspect-video max-h-72 w-full animate-pulse rounded-xl border border-border/50 bg-muted/60 motion-reduce:animate-none"
+        <div key={mediaId} className="w-[min(74vw,24rem)] max-w-full">
+          <Suspense
+            fallback={
+              <div
+                data-no-longpress="true"
+                className="aspect-video max-h-72 w-full animate-pulse rounded-xl border border-border/50 bg-muted/60 motion-reduce:animate-none"
+              />
+            }
+          >
+            <LazyVideoPlayerCard
+              mediaId={mediaId}
+              file={file}
+              fileUrl={fileUrl}
+              isOwn={isOwn}
+              isSending={isSending}
+              progress={progress}
+              onOpenMedia={onOpenMedia}
             />
-          }
-        >
-          <LazyVideoPlayerCard
-            mediaId={mediaId}
-            file={file}
-            fileUrl={fileUrl}
-            isOwn={isOwn}
-            isSending={isSending}
-            progress={progress}
-            onOpenMedia={onOpenMedia}
-          />
-        </Suspense>
+          </Suspense>
+        </div>
       ))}
 
       {audios.map(({ file, fileUrl, mediaId }) => (
-        <Suspense
-          key={mediaId}
-          fallback={
-            <div
-              data-no-longpress="true"
-              className={cn(
-                "h-[76px] w-full animate-pulse rounded-xl border motion-reduce:animate-none",
-                isOwn
-                  ? "border-[var(--bubble-sent-border)] bg-[var(--quote-sent-bg)]"
-                  : "border-[var(--bubble-received-border)] bg-[var(--quote-received-bg)]"
-              )}
+        <div key={mediaId} className="w-[min(70vw,19rem)] max-w-full">
+          <Suspense
+            fallback={
+              <div
+                data-no-longpress="true"
+                className={cn(
+                  "h-[72px] w-full animate-pulse rounded-xl border motion-reduce:animate-none",
+                  isOwn
+                    ? "border-[var(--bubble-sent-border)] bg-[var(--quote-sent-bg)]"
+                    : "border-[var(--bubble-received-border)] bg-[var(--quote-received-bg)]"
+                )}
+              />
+            }
+          >
+            <LazyAudioPlayerCard
+              mediaId={mediaId}
+              file={file}
+              fileUrl={fileUrl}
+              isOwn={isOwn}
+              isSending={isSending}
+              progress={progress}
             />
-          }
-        >
-          <LazyAudioPlayerCard
-            mediaId={mediaId}
-            file={file}
-            fileUrl={fileUrl}
-            isOwn={isOwn}
-            isSending={isSending}
-            progress={progress}
-          />
-        </Suspense>
+          </Suspense>
+        </div>
       ))}
 
       {files.map(({ file, fileUrl, mediaId }) => {
