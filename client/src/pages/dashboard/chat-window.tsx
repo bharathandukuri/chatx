@@ -27,6 +27,7 @@ type ChatWindowProps = {
   onStartDm?: () => void;
   onCreateGroup?: () => void;
   onDetailOverlayChange?: (isOpen: boolean) => void;
+  useH1Heading?: boolean;
 };
 
 export function ChatWindow({
@@ -38,6 +39,7 @@ export function ChatWindow({
   onStartDm,
   onCreateGroup,
   onDetailOverlayChange,
+  useH1Heading = false,
 }: ChatWindowProps) {
   const [replyingTo, setReplyingTo] = useState<PopulatedMessage | null>(null);
   const [editingMessage, setEditingMessage] =
@@ -177,6 +179,7 @@ export function ChatWindow({
       detailTriggerRef={detailTriggerRef}
       isModalOverlay={isModalOverlay}
       onBack={onBack}
+      useH1Heading={useH1Heading}
     />
   );
 }
@@ -198,6 +201,7 @@ type ActiveChatPaneProps = {
   detailTriggerRef: React.RefObject<HTMLButtonElement | null>;
   isModalOverlay: boolean;
   onBack?: () => void;
+  useH1Heading?: boolean;
 };
 
 function ActiveChatPane({
@@ -217,18 +221,41 @@ function ActiveChatPane({
   detailTriggerRef,
   isModalOverlay,
   onBack,
+  useH1Heading = false,
 }: ActiveChatPaneProps) {
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const dragDepthRef = useRef(0);
+
+  const handleClearReply = useCallback(() => onReply(null), [onReply]);
+  const handleClearEdit = useCallback(() => onEdit(null), [onEdit]);
 
   const composer = useChatComposer({
     conversation,
     currentUser,
     replyingTo,
-    onClearReply: () => onReply(null),
+    onClearReply: handleClearReply,
     editingMessage,
-    onClearEdit: () => onEdit(null),
+    onClearEdit: handleClearEdit,
   });
+
+  const { focusTextarea } = composer;
+
+  const handleMessageReply = useCallback(
+    (msg: PopulatedMessage) => {
+      onEdit(null);
+      onReply(msg);
+      focusTextarea();
+    },
+    [focusTextarea, onEdit, onReply]
+  );
+
+  const handleMessageEdit = useCallback(
+    (msg: PopulatedMessage) => {
+      onReply(null);
+      onEdit(msg);
+    },
+    [onEdit, onReply]
+  );
 
   const isDm = !conversation.isGroup;
   const otherUser = getOtherParticipant(
@@ -315,6 +342,7 @@ function ActiveChatPane({
           isDetailOpen={isDetailOpen}
           detailPanelId={detailPanelId}
           detailTriggerRef={detailTriggerRef}
+          useH1Heading={useH1Heading}
         />
 
         <MessageList
@@ -324,22 +352,15 @@ function ActiveChatPane({
           isGroup={conversation.isGroup}
           isDm={isDm}
           otherUserId={otherUserId}
-          onReply={(msg) => {
-            onEdit(null);
-            onReply(msg);
-            composer.focusTextarea();
-          }}
-          onEdit={(msg) => {
-            onReply(null);
-            onEdit(msg);
-          }}
+          onReply={handleMessageReply}
+          onEdit={handleMessageEdit}
           participants={conversation.participants}
         />
 
         <ChatInput
           composer={composer}
           replyingTo={replyingTo}
-          onClearReply={() => onReply(null)}
+          onClearReply={handleClearReply}
           editingMessage={editingMessage}
         />
       </div>

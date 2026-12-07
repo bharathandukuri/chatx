@@ -164,6 +164,7 @@ export default function DashboardPage() {
                 onStartDm={() => setNewDmOpen(true)}
                 onCreateGroup={() => setNewGroupOpen(true)}
                 onDetailOverlayChange={setIsDetailOverlayOpen}
+                useH1Heading
               />
             </main>
           ) : (

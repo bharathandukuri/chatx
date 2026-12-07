@@ -47,6 +47,7 @@ type ChatHeaderProps = {
   isDetailOpen?: boolean;
   detailPanelId?: string;
   detailTriggerRef?: RefObject<HTMLButtonElement | null>;
+  useH1Heading?: boolean;
 };
 
 export function ChatHeader({
@@ -57,6 +58,7 @@ export function ChatHeader({
   isDetailOpen = false,
   detailPanelId,
   detailTriggerRef,
+  useH1Heading = false,
 }: ChatHeaderProps) {
   const conversationId = conversation._id;
   const currentUserId = currentUser._id;
@@ -147,9 +149,15 @@ export function ChatHeader({
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <p className="font-heading truncate text-sm font-bold text-foreground">
-                {title}
-              </p>
+              {useH1Heading ? (
+                <h1 className="font-heading truncate text-sm font-bold text-foreground">
+                  {title}
+                </h1>
+              ) : (
+                <h2 className="font-heading truncate text-sm font-bold text-foreground">
+                  {title}
+                </h2>
+              )}
               {isMuted && (
                 <BellOff
                   className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
