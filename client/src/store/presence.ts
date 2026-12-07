@@ -10,7 +10,7 @@ type PresenceStore = {
     lastSeenByUser: Record<string, string>;
   }) => void;
   setUserOnline: (userId: string) => void;
-  setUserOffline: (userId: string, lastSeenAt: string) => void;
+  setUserOffline: (userId: string, lastSeenAt?: string | null) => void;
   setTyping: (
     conversationId: string,
     userId: string,
@@ -18,6 +18,8 @@ type PresenceStore = {
   ) => void;
   isOnline: (userId: string) => boolean;
   isTypingIn: (conversationId: string, userId: string) => boolean;
+  clearConversationTyping: (conversationId: string) => void;
+  reset: () => void;
 };
 
 export const usePresenceStore = create<PresenceStore>((set, get) => ({
@@ -46,7 +48,9 @@ export const usePresenceStore = create<PresenceStore>((set, get) => ({
       next.delete(userId);
       return {
         onlineUserIds: next,
-        lastSeenByUser: { ...state.lastSeenByUser, [userId]: lastSeenAt },
+        lastSeenByUser: lastSeenAt
+          ? { ...state.lastSeenByUser, [userId]: lastSeenAt }
+          : state.lastSeenByUser,
       };
     });
   },
@@ -72,4 +76,21 @@ export const usePresenceStore = create<PresenceStore>((set, get) => ({
 
   isTypingIn: (conversationId, userId) =>
     !!get().typingByConversation[conversationId]?.[userId],
+
+  clearConversationTyping: (conversationId) => {
+    set((state) => {
+      if (!(conversationId in state.typingByConversation)) return state;
+      const next = { ...state.typingByConversation };
+      delete next[conversationId];
+      return { typingByConversation: next };
+    });
+  },
+
+  reset: () => {
+    set({
+      onlineUserIds: new Set(),
+      lastSeenByUser: {},
+      typingByConversation: {},
+    });
+  },
 }));

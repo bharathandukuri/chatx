@@ -1,4 +1,4 @@
-import jwt, { JwtPayload } from "jsonwebtoken";
+import jwt, { JwtPayload, TokenExpiredError } from "jsonwebtoken";
 import { env } from "@/config/env.config";
 
 export const VerificationTokenTypes = {
@@ -10,11 +10,16 @@ export const VerificationTokenTypes = {
 export type VerificationTokenType =
     (typeof VerificationTokenTypes)[keyof typeof VerificationTokenTypes];
 
-interface VerificationPayload extends JwtPayload {
+export interface VerificationPayload extends JwtPayload {
     sub: string;
     type: VerificationTokenType;
     exp: number;
 }
+
+export type VerifyTokenResult =
+    | { status: "valid"; payload: VerificationPayload }
+    | { status: "expired"; payload: VerificationPayload }
+    | { status: "invalid" };
 
 export const generateVerificationToken = (
     userId: string,
@@ -27,29 +32,41 @@ export const generateVerificationToken = (
     );
 };
 
-export const isVerificationTokenValid = (
+export const verifyVerificationToken = (
     token: string,
-    tokenType: VerificationTokenType,
-) => {
+    expectedType?: VerificationTokenType,
+): VerifyTokenResult => {
     try {
         const decoded = jwt.verify(
             token,
             env.VERIFICATION_TOKEN_SECRET,
         ) as VerificationPayload;
 
-        return decoded.type === tokenType;
+        if (!decoded?.sub || (expectedType && decoded.type !== expectedType)) {
+            return { status: "invalid" };
+        }
+
+        return { status: "valid", payload: decoded };
     } catch (error) {
-        return false;
+        if (error instanceof TokenExpiredError) {
+            const decoded = jwt.decode(token) as VerificationPayload | null;
+            if (!decoded?.sub || (expectedType && decoded.type !== expectedType)) {
+                return { status: "invalid" };
+            }
+            return { status: "expired", payload: decoded };
+        }
+        return { status: "invalid" };
     }
 };
 
+export const isVerificationTokenValid = (
+    token: string,
+    tokenType: VerificationTokenType,
+) => {
+    return verifyVerificationToken(token, tokenType).status === "valid";
+};
+
 export const getVerificationTokenPayload = (token: string) => {
-    try {
-        return jwt.verify(
-            token,
-            env.VERIFICATION_TOKEN_SECRET,
-        ) as VerificationPayload;
-    } catch (error) {
-        return null;
-    }
+    const result = verifyVerificationToken(token);
+    return result.status === "valid" ? result.payload : null;
 };

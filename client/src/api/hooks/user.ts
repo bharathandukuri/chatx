@@ -21,17 +21,22 @@ import {
   blockUser,
   unblockUser,
   getBlockedUsers,
+  reportUser,
   type GetMeReturnType,
   type CheckUsernameReturnType,
   type SearchUsersResponse,
   type TwoFAStatusResponse,
 } from "@/api/methods/user";
+import useAuth from "@/context/auth.context";
 import type { AxiosError } from "axios";
 
 export const useGetMe = () => {
+  const { isAuthenticated } = useAuth();
   return useQuery<GetMeReturnType, AxiosError<GetMeReturnType>>({
     queryKey: ["me"],
     queryFn: getMeFn,
+    enabled: isAuthenticated,
+    retry: 1,
   });
 };
 
@@ -180,5 +185,12 @@ export const useUnblockUser = () => {
       queryClient.invalidateQueries({ queryKey: ["blocked-users"] });
       queryClient.invalidateQueries({ queryKey: ["me"] });
     },
+  });
+};
+
+export const useReportUser = () => {
+  return useMutation({
+    mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
+      reportUser(userId, reason),
   });
 };

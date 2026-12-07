@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { env } from "@/config/env.config";
 import jwt, { SignOptions } from "jsonwebtoken";
 
@@ -46,6 +47,7 @@ export const generateRefreshToken = (
 
     return generateJWT(userId, expiresIn, env.JWT.REFRESH_TOKEN_SECRET, {
         sid: sessionId,
+        jti: crypto.randomUUID(),
     });
 };
 

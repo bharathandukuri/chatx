@@ -11,13 +11,14 @@ export interface Message {
   replyTo?: string;
   isDeleted: boolean;
   isEdited?: boolean;
+  isSystem?: boolean;
   reactions?: MessageReaction[];
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface MessageReaction {
-  userId: PublicUser;
+  userId: PublicUser | null;
   emoji: string;
 }
 
@@ -26,7 +27,7 @@ export interface PopulatedMessage extends Omit<
   "senderId" | "replyTo"
 > {
   _id: string;
-  senderId: PublicUser;
+  senderId: PublicUser | null;
   replyTo?: PopulatedMessage;
   localId: string;
 }
@@ -37,8 +38,6 @@ export interface MessageWithStatus extends PopulatedMessage {
   _id: string;
   localId: string;
   status: MessageStatus;
-  cancel?: () => void;
-  retry?: () => void;
   progress?: number;
 }
 

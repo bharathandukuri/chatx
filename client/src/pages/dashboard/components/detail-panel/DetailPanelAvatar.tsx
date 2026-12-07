@@ -1,8 +1,9 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { getInitials } from "@/lib/chat-utils";
-import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { UserAvatar } from "@/components/UserAvatar";
+import { Loader2 } from "lucide-react";
+import { AVATAR_INPUT_ACCEPT } from "@/lib/dialog-utils";
 
 type DetailPanelAvatarProps = {
   isGroup: boolean;
@@ -31,46 +32,28 @@ export function DetailPanelAvatar({
   otherUserAvatarUrl,
   isLoading = false,
 }: DetailPanelAvatarProps) {
+  const activeSrc = isGroup
+    ? (avatarPreview ?? (removeAvatar ? null : groupAvatarUrl))
+    : otherUserAvatarUrl;
+  const resolvedName = name || (isGroup ? "Group" : undefined);
+
   return (
     <div className="relative">
-      <div
+      <UserAvatar
+        src={activeSrc}
+        name={resolvedName}
+        size="2xl"
         className={cn(
-          "relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-linear-to-br from-primary/20 to-primary/5 text-3xl font-semibold text-primary shadow-xs ring-4 ring-card transition-opacity",
+          "shadow-xs ring-4 ring-card transition-opacity",
           isLoading && "opacity-50"
         )}
       >
-        {isGroup ? (
-          avatarPreview ? (
-            <img
-              src={avatarPreview}
-              alt={name}
-              className="h-full w-full object-cover"
-            />
-          ) : groupAvatarUrl && !removeAvatar ? (
-            <img
-              src={groupAvatarUrl}
-              alt={name}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            getInitials(name || "Group")
-          )
-        ) : otherUserAvatarUrl ? (
-          <img
-            src={otherUserAvatarUrl}
-            alt={name}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          getInitials(name || "User")
-        )}
-
         {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/10">
+          <div className="absolute inset-0 flex items-center justify-center rounded-full bg-scrim">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         )}
-      </div>
+      </UserAvatar>
 
       {isGroup && isEditingDetails && (
         <>
@@ -78,7 +61,8 @@ export function DetailPanelAvatar({
             type="file"
             ref={fileInputRef}
             onChange={onFileChange}
-            accept="image/*"
+            accept={AVATAR_INPUT_ACCEPT}
+            aria-label="Change group photo"
             className="hidden"
             disabled={isLoading}
           />

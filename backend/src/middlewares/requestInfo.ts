@@ -11,9 +11,10 @@ export const requestInfo = (
     const forwarded = req.headers["x-forwarded-for"];
 
     const ip =
-        typeof forwarded === "string"
+        req.ip ||
+        (typeof forwarded === "string"
             ? forwarded.split(",")[0].trim()
-            : req.socket.remoteAddress || "";
+            : req.socket.remoteAddress || "");
 
     const ua = req.headers["user-agent"] || "";
     const parser = new UAParser(ua);

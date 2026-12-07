@@ -10,6 +10,7 @@ export interface MessageDocument extends Document {
   replyTo?: mongoose.Types.ObjectId;
   isDeleted: boolean;
   isEdited?: boolean;
+  isSystem?: boolean;
   reactions?: {
     userId: mongoose.Types.ObjectId;
     emoji: string;
@@ -53,6 +54,10 @@ const messageSchema = new Schema<MessageDocument>(
       type: Boolean,
       default: false,
     },
+    isSystem: {
+      type: Boolean,
+      default: false,
+    },
     reactions: [
       {
         userId: {
@@ -70,8 +75,18 @@ const messageSchema = new Schema<MessageDocument>(
   { timestamps: true },
 );
 
-// Compound index for extremely fast retrieval and pagination of messages in a conversation
-messageSchema.index({ conversationId: 1, createdAt: -1 });
+// Compound index for message pagination (excluding deleted) and unread aggregation
+messageSchema.index({ conversationId: 1, isDeleted: 1, createdAt: -1 });
+// Fast ownership lookup for per-user attachment SHA-256 deduplication
+messageSchema.index(
+  { senderId: 1, "attachments.hash": 1 },
+  {
+    partialFilterExpression: {
+      isDeleted: false,
+      "attachments.hash": { $exists: true },
+    },
+  },
+);
 
 export const Message = mongoose.model<MessageDocument>(
   "Message",

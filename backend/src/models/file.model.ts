@@ -2,7 +2,9 @@ import { Document, Schema } from "mongoose";
 
 export type FileSubDocument = Document & {
   url: string;
-  publicId: string;
+  key?: string;
+  publicId?: string;
+  hash?: string;
   type?: string;
   name?: string;
   size?: number;
@@ -12,7 +14,9 @@ export type FileSubDocument = Document & {
 export const fileSchema = new Schema<FileSubDocument>(
   {
     url: { type: String, required: true },
-    publicId: { type: String, required: true },
+    key: { type: String },
+    publicId: { type: String },
+    hash: { type: String },
     type: { type: String },
     name: { type: String },
     size: { type: Number },

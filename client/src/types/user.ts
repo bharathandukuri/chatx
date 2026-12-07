@@ -14,6 +14,7 @@ export interface Session {
   };
   isRevoked: boolean;
   revokedAt?: Date;
+  lastActive?: string | Date;
   createdAt: Date;
   expiresAt: Date;
 }

@@ -1,17 +1,16 @@
-import ProfileTab from "@/components/settings/profile"
+import ProfileTab from "@/components/settings/profile";
+import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 
 export default function SettingsProfilePage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Profile</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage your public profile information.
-        </p>
-      </div>
-      <div className="rounded-xl border border-border/50 bg-card p-6 shadow-sm">
+    <div className="animate-in space-y-6 duration-300 fade-in">
+      <SettingsPageHeader
+        title="Profile"
+        description="Manage your public profile photo, name, date of birth, and bio."
+      />
+      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs sm:p-6">
         <ProfileTab />
       </div>
     </div>
-  )
+  );
 }

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Lock, ShieldAlert } from "lucide-react";
-import { AxiosError } from "axios";
+import { showApiError } from "@/lib/api-error";
 
 interface TwoFADisableDialogProps {
   open: boolean;
@@ -48,9 +48,7 @@ export function TwoFADisableDialog({
       toast.success("Two-Factor Authentication disabled");
       handleClose();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err?.response?.data?.message || "Failed to disable 2FA");
-      }
+      showApiError(err, "Failed to disable 2FA");
       console.error(err);
     }
   };
@@ -70,7 +68,7 @@ export function TwoFADisableDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-xs text-destructive">
+          <div className="rounded-lg border border-destructive/30 bg-destructive-soft/75 px-3 py-2.5 text-xs text-destructive-soft-foreground">
             Disabling:{" "}
             <strong>
               {method === "totp" ? "Authenticator App" : "Email OTP"}
@@ -99,7 +97,7 @@ export function TwoFADisableDialog({
             Cancel
           </Button>
           <Button
-            variant="destructive"
+            variant="destructive-solid"
             onClick={handleDisable2FA}
             disabled={!disablePassword || disable2FAMutation.isPending}
           >

@@ -1,16 +1,33 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { LockKeyhole, Mail, Smartphone, ArrowLeft } from "lucide-react";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
+import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useSendMfaOtp, useVerifyMfaLogin } from "@/api/hooks/auth";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { getAuthErrorMessage, useCooldown } from "@/lib/auth-feedback";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  ChevronRight,
+  LockKeyhole,
+  Mail,
+  RefreshCw,
+  Smartphone,
+} from "lucide-react";
 import { toast } from "sonner";
 
 interface MfaVerificationProps {
@@ -18,6 +35,7 @@ interface MfaVerificationProps {
   allowedMethods: ("totp" | "email")[];
   onSuccess: (accessToken: string) => void;
   onCancel: () => void;
+  onAnnouncement?: (message: string) => void;
 }
 
 export function MfaVerification({
@@ -25,165 +43,283 @@ export function MfaVerification({
   allowedMethods,
   onSuccess,
   onCancel,
+  onAnnouncement,
 }: MfaVerificationProps) {
-  const [selectedMfaMethod, setSelectedMfaMethod] = useState<"totp" | "email" | null>(null);
+  const hasTotp = allowedMethods.includes("totp");
+  const hasEmail = allowedMethods.includes("email");
+  const singleMethod: "totp" | "email" | null =
+    hasTotp && !hasEmail ? "totp" : hasEmail && !hasTotp ? "email" : null;
+
+  const [selectedMethod, setSelectedMethod] = useState<"totp" | "email" | null>(
+    () => singleMethod
+  );
   const [mfaCode, setMfaCode] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [otpSentNotice, setOtpSentNotice] = useState<string | null>(null);
 
   const sendMfaOtpMutation = useSendMfaOtp();
   const verifyMfaLoginMutation = useVerifyMfaLogin();
+  const { secondsLeft, isCoolingDown, startCooldown } = useCooldown(60);
 
-  // If there's only 1 method, auto-select it
+  // One-shot guard keyed on the current MFA token so email OTP is sent at most once
+  // per login challenge automatically even when allowedMethods changes reference.
+  const sentTokenRef = useRef<string | null>(null);
+  const sendOtpMutateRef = useRef(sendMfaOtpMutation.mutateAsync);
   useEffect(() => {
-    if (allowedMethods.length === 1) {
-      const method = allowedMethods[0];
-      setSelectedMfaMethod(method);
-      if (method === "email") {
-        void handleSendEmailOtp(mfaToken);
+    sendOtpMutateRef.current = sendMfaOtpMutation.mutateAsync;
+  }, [sendMfaOtpMutation.mutateAsync]);
+
+  const dispatchEmailOtp = useCallback(
+    (token: string, { isManual }: { isManual: boolean }) => {
+      if (!isManual && sentTokenRef.current === token) {
+        return;
       }
-    } else {
-      setSelectedMfaMethod(null);
-    }
-  }, [allowedMethods, mfaToken]);
+      if (!isManual) {
+        sentTokenRef.current = token;
+      }
 
-  const handleSendEmailOtp = async (token: string) => {
-    try {
-      await sendMfaOtpMutation.mutateAsync(token);
-      toast.success("Verification code sent to your email!");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to send verification code");
-    }
-  };
+      void sendOtpMutateRef
+        .current(token)
+        .then(() => {
+          setErrorMessage(null);
+          const notice =
+            "Verification code sent to your email. Valid for 10 minutes.";
+          setOtpSentNotice(notice);
+          startCooldown(60);
+          onAnnouncement?.(notice);
+        })
+        .catch((err) => {
+          const msg = getAuthErrorMessage(
+            err,
+            "Failed to send verification code. Please try again."
+          );
+          setErrorMessage(msg);
+          onAnnouncement?.(msg);
+        });
+    },
+    [onAnnouncement, startCooldown]
+  );
 
-  const handleSelectMethod = async (method: "totp" | "email") => {
-    setSelectedMfaMethod(method);
-    if (method === "email" && mfaToken) {
-      await handleSendEmailOtp(mfaToken);
+  useEffect(() => {
+    if (singleMethod === "email") {
+      dispatchEmailOtp(mfaToken, { isManual: false });
+    }
+  }, [mfaToken, singleMethod, dispatchEmailOtp]);
+
+  const handleSelectMethod = (method: "totp" | "email") => {
+    setSelectedMethod(method);
+    setMfaCode("");
+    setErrorMessage(null);
+    if (method === "email" && sentTokenRef.current !== mfaToken) {
+      dispatchEmailOtp(mfaToken, { isManual: false });
     }
   };
 
   const handleVerifyMfaCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mfaToken || !selectedMfaMethod || !mfaCode) return;
+    if (!mfaToken || !selectedMethod || mfaCode.length !== 6) return;
+
+    setErrorMessage(null);
     try {
       const result = await verifyMfaLoginMutation.mutateAsync({
         mfaToken,
         code: mfaCode,
-        method: selectedMfaMethod,
+        method: selectedMethod,
       });
       const { accessToken } = (result.data ?? {}) as { accessToken: string };
       onSuccess(accessToken);
-      toast.success("Successfully logged in!");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Invalid verification code");
+      toast.success("Successfully signed in!");
+    } catch (err) {
+      const msg = getAuthErrorMessage(
+        err,
+        "Invalid or expired verification code."
+      );
+      setErrorMessage(msg);
+      setMfaCode("");
+      onAnnouncement?.(msg);
     }
   };
 
   return (
     <>
-      <CardHeader className="pb-4 text-center">
-        <CardTitle className="text-xl font-semibold flex items-center justify-center gap-2">
-          <LockKeyhole className="h-5 w-5 text-primary" />
-          2FA Verification
+      <CardHeader className="space-y-1.5 pb-4 text-left">
+        <div className="mb-1 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <LockKeyhole className="h-5 w-5" />
+        </div>
+        <CardTitle as="h1" className="font-heading text-2xl font-bold tracking-tight">
+          Two-factor verification
         </CardTitle>
         <CardDescription>
-          {selectedMfaMethod
-            ? `Enter the code for your ${selectedMfaMethod === "totp" ? "authenticator app" : "email OTP"}`
-            : "Choose a verification method to continue"}
+          {selectedMethod === "totp"
+            ? "Enter the 6-digit code from your authenticator app."
+            : selectedMethod === "email"
+              ? "Enter the 6-digit verification code sent to your email."
+              : "Choose how you want to verify this sign-in attempt."}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">
-        {selectedMfaMethod === null ? (
-          <div className="space-y-4">
-            <p className="text-sm text-center text-muted-foreground">
-              Select which method you want to use to verify your identity:
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              {allowedMethods.includes("totp") && (
-                <Button
-                  variant="outline"
-                  type="button"
-                  className="flex flex-col h-24 gap-2 items-center justify-center border-border/50 hover:border-primary hover:bg-primary/5"
-                  onClick={() => handleSelectMethod("totp")}
-                >
-                  <Smartphone className="h-6 w-6 text-primary" />
-                  <span className="text-xs font-semibold">Authenticator App</span>
-                </Button>
-              )}
-              {allowedMethods.includes("email") && (
-                <Button
-                  variant="outline"
-                  type="button"
-                  className="flex flex-col h-24 gap-2 items-center justify-center border-border/50 hover:border-primary hover:bg-primary/5"
-                  onClick={() => handleSelectMethod("email")}
-                >
-                  <Mail className="h-6 w-6 text-primary" />
-                  <span className="text-xs font-semibold">Email Code</span>
-                </Button>
-              )}
-            </div>
+        {errorMessage && (
+          <Alert variant="destructive" className="border-destructive/40 bg-destructive/5">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Verification failed</AlertTitle>
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        )}
 
-            <Button variant="ghost" onClick={onCancel} className="w-full gap-2">
-              <ArrowLeft className="h-4 w-4" /> Back to Login
-            </Button>
+        {selectedMethod === "email" && otpSentNotice && !errorMessage && (
+          <Alert className="border-success-border bg-success-soft text-success-foreground">
+            <CheckCircle2 className="h-4 w-4 text-success" />
+            <AlertTitle>Code sent</AlertTitle>
+            <AlertDescription className="text-success-foreground/90">
+              {otpSentNotice}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {selectedMethod === null ? (
+          <div className="space-y-3">
+            {hasTotp && (
+              <button
+                type="button"
+                onClick={() => handleSelectMethod("totp")}
+                className="flex w-full items-center gap-3.5 rounded-2xl border border-border/80 bg-background/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Smartphone className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">Authenticator app</p>
+                  <p className="text-xs text-muted-foreground">
+                    Use a rotating 6-digit code from your authenticator app
+                  </p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            )}
+
+            {hasEmail && (
+              <button
+                type="button"
+                onClick={() => handleSelectMethod("email")}
+                className="flex w-full items-center gap-3.5 rounded-2xl border border-border/80 bg-background/70 p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Mail className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">Email verification code</p>
+                  <p className="text-xs text-muted-foreground">
+                    Send a one-time 6-digit code to your inbox
+                  </p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            )}
           </div>
         ) : (
-          <form onSubmit={handleVerifyMfaCode} className="space-y-4">
-            <div className="space-y-1.5">
+          <form onSubmit={handleVerifyMfaCode} className="space-y-5">
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <Label htmlFor="mfa-code">Verification Code</Label>
-                {selectedMfaMethod === "email" && (
+                <Label htmlFor="mfa-otp-input">6-digit code</Label>
+                {selectedMethod === "email" && (
                   <Button
-                    variant="link"
                     type="button"
-                    onClick={() => handleSendEmailOtp(mfaToken)}
-                    disabled={sendMfaOtpMutation.isPending}
-                    className="h-auto p-0 text-xs text-primary font-medium"
+                    variant="link"
+                    size="sm"
+                    onClick={() => {
+                      setErrorMessage(null);
+                      dispatchEmailOtp(mfaToken, { isManual: true });
+                    }}
+                    disabled={sendMfaOtpMutation.isPending || isCoolingDown}
+                    className="h-auto p-0 text-xs font-medium text-primary-text"
                   >
-                    {sendMfaOtpMutation.isPending ? "Sending..." : "Resend OTP"}
+                    {sendMfaOtpMutation.isPending ? (
+                      <>
+                        <Spinner className="mr-1 h-3 w-3" /> Sending…
+                      </>
+                    ) : isCoolingDown ? (
+                      `Resend in ${secondsLeft}s`
+                    ) : (
+                      <>
+                        <RefreshCw className="mr-1 h-3 w-3" /> Resend code
+                      </>
+                    )}
                   </Button>
                 )}
               </div>
-              <Input
-                id="mfa-code"
-                type="text"
-                maxLength={6}
-                placeholder="123456"
-                className="text-center tracking-widest font-mono text-lg font-bold"
-                value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
-                disabled={verifyMfaLoginMutation.isPending}
-                autoFocus
-              />
+
+              <div className="flex justify-center">
+                <InputOTP
+                  id="mfa-otp-input"
+                  maxLength={6}
+                  pattern={REGEXP_ONLY_DIGITS}
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  value={mfaCode}
+                  onChange={(value) => {
+                    setMfaCode(value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  disabled={verifyMfaLoginMutation.isPending}
+                  autoFocus
+                >
+                  <InputOTPGroup className="gap-2">
+                    {[0, 1, 2, 3, 4, 5].map((index) => (
+                      <InputOTPSlot
+                        key={index}
+                        index={index}
+                        className="size-11 rounded-xl border border-input-border bg-card font-mono text-base font-semibold first:rounded-xl first:border last:rounded-xl sm:size-12"
+                      />
+                    ))}
+                  </InputOTPGroup>
+                </InputOTP>
+              </div>
             </div>
 
             <Button
+              type="submit"
               size="lg"
-              className="w-full shadow-md shadow-primary/20"
+              className="h-10 w-full rounded-xl shadow-md shadow-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
               disabled={mfaCode.length !== 6 || verifyMfaLoginMutation.isPending}
             >
-              {verifyMfaLoginMutation.isPending ? <Spinner /> : "Verify Code"}
+              {verifyMfaLoginMutation.isPending ? (
+                <>
+                  <Spinner className="h-4 w-4" /> Verifying…
+                </>
+              ) : (
+                "Verify & sign in"
+              )}
             </Button>
-
-            {allowedMethods.length > 1 && (
-              <Button
-                variant="ghost"
-                type="button"
-                className="w-full gap-2"
-                onClick={() => setSelectedMfaMethod(null)}
-              >
-                <ArrowLeft className="h-4 w-4" /> Use different method
-              </Button>
-            )}
-
-            {allowedMethods.length === 1 && (
-              <Button variant="ghost" type="button" className="w-full gap-2" onClick={onCancel}>
-                <ArrowLeft className="h-4 w-4" /> Back to Login
-              </Button>
-            )}
           </form>
         )}
       </CardContent>
+
+      <CardFooter className="border-t border-border/50 pt-4">
+        {selectedMethod !== null && !singleMethod ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setSelectedMethod(null);
+              setMfaCode("");
+              setErrorMessage(null);
+            }}
+            className="w-full gap-2 text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" /> Choose another verification method
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onCancel}
+            className="w-full gap-2 text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to sign in
+          </Button>
+        )}
+      </CardFooter>
     </>
   );
 }

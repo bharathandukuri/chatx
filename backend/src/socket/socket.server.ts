@@ -4,7 +4,10 @@ import { env } from "@/config/env.config";
 import { socketAuthMiddleware } from "./socket.middleware";
 import { SocketEventType } from "./socket.events";
 import { handlePresence } from "./handlers/presence.handler";
-import { registerChatHandlers } from "./handlers/chat.handler";
+import {
+  clearUserTypingForConversation,
+  registerChatHandlers,
+} from "./handlers/chat.handler";
 
 let io: SocketIOServer;
 
@@ -19,11 +22,10 @@ export function initSocket(httpServer: HttpServer): SocketIOServer {
   io.use(socketAuthMiddleware);
 
   io.on("connection", async (socket) => {
-    const userId = socket.data.userId as string;
-    const sessionId = socket.data.sessionId as string;
-
-    await handlePresence(io, socket);
-    registerChatHandlers(io, socket);
+    await Promise.all([
+      handlePresence(io, socket),
+      registerChatHandlers(io, socket),
+    ]);
   });
 
   return io;
@@ -55,4 +57,46 @@ export function emitToConversation<T>(
   } else {
     io.to(room).emit(event, data);
   }
+}
+
+/** Joins all connected sockets of the given users into a conversation room. */
+export function joinUsersToConversationRoom(
+  userIds: string[],
+  conversationId: string,
+): void {
+  if (!io || userIds.length === 0) return;
+
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return;
+
+  io.in(uniqueIds.map((id) => `user:${id}`)).socketsJoin(
+    `conversation:${conversationId}`,
+  );
+}
+
+/** Removes all connected sockets of the given users from a conversation room and clears typing state. */
+export function leaveUsersFromConversationRoom(
+  userIds: string[],
+  conversationId: string,
+): void {
+  if (!io || userIds.length === 0) return;
+
+  const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return;
+
+  for (const uid of uniqueIds) {
+    clearUserTypingForConversation(io, conversationId, uid);
+  }
+
+  io.in(uniqueIds.map((id) => `user:${id}`)).socketsLeave(
+    `conversation:${conversationId}`,
+  );
+}
+
+/** Clears typing state and forces every socket to leave the conversation room. */
+export function vacateConversationRoom(conversationId: string): void {
+  if (!io) return;
+
+  clearUserTypingForConversation(io, conversationId);
+  io.socketsLeave(`conversation:${conversationId}`);
 }

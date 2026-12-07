@@ -108,8 +108,8 @@ export async function changeEmail(data: unknown) {
   return res.data;
 }
 
-export async function deleteAccount() {
-  const res = await api.delete<ApiResponse>("/user/delete-account");
+export async function deleteAccount(data?: { currentPassword?: string }) {
+  const res = await api.delete<ApiResponse>("/user/delete-account", { data });
   return res.data;
 }
 

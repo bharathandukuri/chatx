@@ -34,6 +34,8 @@ export const ERROR_CODES = {
   MISSING_RECIPIENT_ID: "MISSING_RECIPIENT_ID",
   RECIPIENT_NOT_FOUND: "RECIPIENT_NOT_FOUND",
   BAD_REQUEST: "BAD_REQUEST",
+  FORBIDDEN: "FORBIDDEN",
+  DUPLICATE_RESOURCE: "DUPLICATE_RESOURCE",
   MESSAGE_NOT_FOUND: "MESSAGE_NOT_FOUND",
 
   TWO_FA_ALREADY_ENABLED: "TWO_FA_ALREADY_ENABLED",
@@ -44,6 +46,7 @@ export const ERROR_CODES = {
   INVALID_MFA_TOKEN: "INVALID_MFA_TOKEN",
   USER_PRIVACY_RESTRICTED: "USER_PRIVACY_RESTRICTED",
   USER_BLOCKED: "USER_BLOCKED",
+  TOO_MANY_REQUESTS: "TOO_MANY_REQUESTS",
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -95,5 +98,11 @@ export class ConflictError extends AppError {
 export class TooManyRequestsError extends AppError {
   constructor(message: string, errorCode: ErrorCode, error?: unknown) {
     super(HTTP_STATUS.TOO_MANY_REQUESTS, message, errorCode, error);
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message: string, errorCode: ErrorCode = ERROR_CODES.FORBIDDEN, error?: unknown) {
+    super(HTTP_STATUS.FORBIDDEN, message, errorCode, error);
   }
 }

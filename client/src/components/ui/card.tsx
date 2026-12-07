@@ -33,9 +33,13 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+function CardTitle({
+  as: Comp = "div",
+  className,
+  ...props
+}: React.ComponentProps<"div"> & { as?: "div" | "h1" | "h2" }) {
   return (
-    <div
+    <Comp
       data-slot="card-title"
       className={cn("font-heading text-base font-medium", className)}
       {...props}

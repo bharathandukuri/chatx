@@ -1,39 +1,425 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { NextFunction, Request, Response } from "express";
+import { fileTypeFromFile } from "file-type";
 import multer, { FileFilterCallback } from "multer";
-import path from "path";
-import fs from "fs";
-import { Request } from "express";
+import {
+  ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION,
+  ATTACHMENT_MAX_FILES,
+  AVATAR_ACCEPTED_MIMES_BY_EXTENSION,
+  AVATAR_MAX_FILE_SIZE_MB,
+  DANGEROUS_OR_KNOWN_EXTENSIONS_LIST,
+} from "@/config/attachment-rules";
 import { env } from "@/config/env.config";
+import { storage } from "@/storage";
+import { BadRequestError, ERROR_CODES } from "@/utils/app-error";
 
-const uploadDir = path.join(process.cwd(), "uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+interface UploadRule {
+  acceptedClientMimes: readonly string[];
+  canonicalMime: string | ((clientMime: string) => string);
+  expectedSniffedMimes?: readonly string[];
+  textCheck?: boolean;
 }
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
+const AVATAR_RULES: Record<string, UploadRule> = {
+  ".jpg": {
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".jpg"],
+    canonicalMime: "image/jpeg",
+    expectedSniffedMimes: ["image/jpeg"],
   },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(
-      null,
-      file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname),
-    );
+  ".jpeg": {
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".jpeg"],
+    canonicalMime: "image/jpeg",
+    expectedSniffedMimes: ["image/jpeg"],
   },
-});
-
-const fileFilter = (
-  req: Request,
-  file: Express.Multer.File,
-  cb: FileFilterCallback,
-) => {
-  return cb(null, true);
+  ".png": {
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".png"],
+    canonicalMime: "image/png",
+    expectedSniffedMimes: ["image/png"],
+  },
+  ".webp": {
+    acceptedClientMimes: AVATAR_ACCEPTED_MIMES_BY_EXTENSION[".webp"],
+    canonicalMime: "image/webp",
+    expectedSniffedMimes: ["image/webp"],
+  },
 };
 
-export const upload = multer({
-  storage,
-  limits: {
-    fileSize: Number(env.MAX_FILE_SIZE_MB) * 1024 * 1024,
+const ATTACHMENT_RULES: Record<string, UploadRule> = {
+  ...AVATAR_RULES,
+  ".gif": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".gif"],
+    canonicalMime: "image/gif",
+    expectedSniffedMimes: ["image/gif"],
   },
-  fileFilter,
-});
+  ".avif": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".avif"],
+    canonicalMime: "image/avif",
+    expectedSniffedMimes: ["image/avif"],
+  },
+  ".mp4": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mp4"],
+    canonicalMime: "video/mp4",
+    expectedSniffedMimes: ["video/mp4"],
+  },
+  ".mov": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mov"],
+    canonicalMime: "video/quicktime",
+    expectedSniffedMimes: ["video/quicktime"],
+  },
+  ".webm": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".webm"],
+    canonicalMime: (clientMime) =>
+      clientMime.toLowerCase().startsWith("audio/") ? "audio/webm" : "video/webm",
+    expectedSniffedMimes: ["video/webm", "audio/webm"],
+  },
+  ".mkv": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mkv"],
+    canonicalMime: "video/x-matroska",
+    expectedSniffedMimes: ["video/x-matroska", "video/matroska"],
+  },
+  ".mp3": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".mp3"],
+    canonicalMime: "audio/mpeg",
+    expectedSniffedMimes: ["audio/mpeg"],
+  },
+  ".wav": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".wav"],
+    canonicalMime: "audio/wav",
+    expectedSniffedMimes: ["audio/vnd.wave", "audio/wav", "audio/x-wav"],
+  },
+  ".ogg": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".ogg"],
+    canonicalMime: "audio/ogg",
+    expectedSniffedMimes: ["audio/ogg", "application/ogg", "video/ogg"],
+  },
+  ".m4a": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".m4a"],
+    canonicalMime: "audio/mp4",
+    expectedSniffedMimes: ["audio/mp4", "audio/x-m4a", "video/mp4"],
+  },
+  ".aac": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".aac"],
+    canonicalMime: "audio/aac",
+    expectedSniffedMimes: ["audio/aac", "audio/x-aac", "audio/x-hx-aac-adts"],
+  },
+  ".pdf": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".pdf"],
+    canonicalMime: "application/pdf",
+    expectedSniffedMimes: ["application/pdf"],
+  },
+  ".zip": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".zip"],
+    canonicalMime: "application/zip",
+    expectedSniffedMimes: ["application/zip"],
+  },
+  ".docx": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".docx"],
+    canonicalMime:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    expectedSniffedMimes: [
+      "application/zip",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+  },
+  ".xlsx": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".xlsx"],
+    canonicalMime:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    expectedSniffedMimes: [
+      "application/zip",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ],
+  },
+  ".pptx": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".pptx"],
+    canonicalMime:
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    expectedSniffedMimes: [
+      "application/zip",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ],
+  },
+  ".doc": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".doc"],
+    canonicalMime: "application/msword",
+    expectedSniffedMimes: ["application/x-cfb", "application/msword"],
+  },
+  ".xls": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".xls"],
+    canonicalMime: "application/vnd.ms-excel",
+    expectedSniffedMimes: ["application/x-cfb", "application/vnd.ms-excel"],
+  },
+  ".ppt": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".ppt"],
+    canonicalMime: "application/vnd.ms-powerpoint",
+    expectedSniffedMimes: ["application/x-cfb", "application/vnd.ms-powerpoint"],
+  },
+  ".txt": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".txt"],
+    canonicalMime: "text/plain",
+    textCheck: true,
+  },
+  ".csv": {
+    acceptedClientMimes: ATTACHMENT_ACCEPTED_MIMES_BY_EXTENSION[".csv"],
+    canonicalMime: "text/csv",
+    textCheck: true,
+  },
+};
+
+const DANGEROUS_OR_KNOWN_EXTENSIONS = new Set(
+  DANGEROUS_OR_KNOWN_EXTENSIONS_LIST,
+);
+
+interface UploadTrackedRequest extends Request {
+  uploadedTempPaths?: string[];
+}
+
+function getValidatedRule(
+  originalname: string,
+  mimetype: string,
+  rules: Record<string, UploadRule>,
+): { ext: string; rule: UploadRule } | { error: string } {
+  if (!originalname || originalname.includes("\0")) {
+    return { error: "Invalid file name" };
+  }
+
+  const base = path.posix.basename(originalname.replace(/\\/g, "/"));
+  const segments = base.toLowerCase().split(".");
+  if (segments.length < 2) {
+    return { error: "File must have a valid extension" };
+  }
+
+  // Reject hidden double-extension attacks such as malware.exe.png or xss.html.jpg.
+  const intermediateSegments = segments.slice(1, -1);
+  if (intermediateSegments.some((seg) => DANGEROUS_OR_KNOWN_EXTENSIONS.has(seg))) {
+    return { error: "Files with double extensions are not allowed" };
+  }
+
+  const ext = `.${segments[segments.length - 1]}`;
+  const rule = rules[ext];
+  if (!rule) {
+    return { error: `File type '${ext}' is not allowed` };
+  }
+
+  const normalizedMime = mimetype.toLowerCase().split(";")[0].trim();
+  if (!rule.acceptedClientMimes.includes(normalizedMime)) {
+    return {
+      error: `MIME type '${normalizedMime}' does not match extension '${ext}'`,
+    };
+  }
+
+  return { ext, rule };
+}
+
+async function unlinkSafe(filePath: string): Promise<void> {
+  try {
+    await fs.promises.unlink(filePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.warn("Temp upload cleanup warning:", err);
+    }
+  }
+}
+
+export async function cleanupUploadedTempFiles(req: Request): Promise<void> {
+  const tracked = (req as UploadTrackedRequest).uploadedTempPaths;
+  if (!tracked || tracked.length === 0) return;
+  const paths = tracked.splice(0, tracked.length);
+  await Promise.all(paths.map((p) => unlinkSafe(p)));
+}
+
+async function verifyTextContent(filePath: string): Promise<void> {
+  const handle = await fs.promises.open(filePath, "r");
+  try {
+    const buffer = Buffer.alloc(8192);
+    const { bytesRead } = await handle.read(buffer, 0, 8192, 0);
+    const slice = buffer.subarray(0, bytesRead);
+    if (slice.includes(0)) {
+      throw new BadRequestError(
+        "File content does not match text format",
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+    const textPrefix = slice.toString("utf8").toLowerCase();
+    if (/<!doctype\s+html|<html\b|<script\b|<svg\b/.test(textPrefix)) {
+      throw new BadRequestError(
+        "HTML and SVG content are not allowed",
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
+async function verifyUploadedFilesContent(
+  files: Express.Multer.File[],
+  rules: Record<string, UploadRule>,
+): Promise<void> {
+  for (const file of files) {
+    const ext = path.extname(file.filename || file.originalname).toLowerCase();
+    const rule = rules[ext];
+    if (!rule) {
+      throw new BadRequestError(
+        `File type '${ext}' is not allowed`,
+        ERROR_CODES.VALIDATION_ERROR,
+      );
+    }
+
+    const detected = await fileTypeFromFile(file.path);
+
+    if (rule.textCheck) {
+      if (detected) {
+        throw new BadRequestError(
+          `File content ('${detected.mime}') does not match '${ext}'`,
+          ERROR_CODES.VALIDATION_ERROR,
+        );
+      }
+      await verifyTextContent(file.path);
+    } else {
+      if (!detected || !rule.expectedSniffedMimes?.includes(detected.mime)) {
+        throw new BadRequestError(
+          `Uploaded file content does not match '${ext}'`,
+          ERROR_CODES.VALIDATION_ERROR,
+        );
+      }
+    }
+
+    file.mimetype =
+      typeof rule.canonicalMime === "function"
+        ? rule.canonicalMime(file.mimetype)
+        : rule.canonicalMime;
+  }
+}
+
+function buildUploadMiddleware(options: {
+  rules: Record<string, UploadRule>;
+  maxFileSizeBytes: number;
+  maxFiles: number;
+  invokeMulter: (instance: multer.Multer) => (
+    req: Request,
+    res: Response,
+    cb: (err?: unknown) => void,
+  ) => void;
+}) {
+  const diskStorage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      storage.ensureDirectories();
+      cb(null, storage.getTempDir());
+    },
+    filename: (req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      if (!/^\.[a-z0-9]{1,10}$/.test(ext)) {
+        return cb(
+          new BadRequestError(
+            "Unsupported file extension",
+            ERROR_CODES.VALIDATION_ERROR,
+          ),
+          "",
+        );
+      }
+      const tempName = `${crypto.randomUUID()}${ext}`;
+      const tempPath = path.join(storage.getTempDir(), tempName);
+      const tracked = ((req as UploadTrackedRequest).uploadedTempPaths ??= []);
+      tracked.push(tempPath);
+      cb(null, tempName);
+    },
+  });
+
+  const fileFilter = (
+    _req: Request,
+    file: Express.Multer.File,
+    cb: FileFilterCallback,
+  ) => {
+    const check = getValidatedRule(
+      file.originalname,
+      file.mimetype,
+      options.rules,
+    );
+    if ("error" in check) {
+      return cb(new BadRequestError(check.error, ERROR_CODES.VALIDATION_ERROR));
+    }
+    return cb(null, true);
+  };
+
+  const multerInstance = multer({
+    storage: diskStorage,
+    limits: {
+      fileSize: options.maxFileSizeBytes,
+      files: options.maxFiles,
+    },
+    fileFilter,
+  });
+
+  const middleware = options.invokeMulter(multerInstance);
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    storage.ensureDirectories();
+
+    let clientAborted = false;
+    const cleanupOnAbort = () => {
+      clientAborted = true;
+      void cleanupUploadedTempFiles(req);
+    };
+    const cleanupOnClose = () => {
+      if (!res.writableEnded) {
+        clientAborted = true;
+      }
+      void cleanupUploadedTempFiles(req);
+    };
+
+    req.once("aborted", cleanupOnAbort);
+    res.once("close", cleanupOnClose);
+    res.once("finish", () => {
+      void cleanupUploadedTempFiles(req);
+    });
+
+    middleware(req, res, async (err?: unknown) => {
+      if (err) {
+        await cleanupUploadedTempFiles(req);
+        return next(err);
+      }
+
+      if (clientAborted) {
+        await cleanupUploadedTempFiles(req);
+        return;
+      }
+
+      const files: Express.Multer.File[] = [];
+      if (req.file) files.push(req.file);
+      if (Array.isArray(req.files)) files.push(...req.files);
+
+      try {
+        if (files.length > 0) {
+          await verifyUploadedFilesContent(files, options.rules);
+        }
+        return next();
+      } catch (verifyErr) {
+        await cleanupUploadedTempFiles(req);
+        return next(verifyErr);
+      }
+    });
+  };
+}
+
+export function uploadAvatar(fieldName: "avatar" | "groupAvatar") {
+  return buildUploadMiddleware({
+    rules: AVATAR_RULES,
+    maxFileSizeBytes: AVATAR_MAX_FILE_SIZE_MB * 1024 * 1024,
+    maxFiles: 1,
+    invokeMulter: (instance) => instance.single(fieldName),
+  });
+}
+
+export function uploadAttachments(
+  fieldName: string = "attachments",
+  maxFiles: number = ATTACHMENT_MAX_FILES,
+) {
+  return buildUploadMiddleware({
+    rules: ATTACHMENT_RULES,
+    maxFileSizeBytes: Number(env.MAX_FILE_SIZE_MB) * 1024 * 1024,
+    maxFiles,
+    invokeMulter: (instance) => instance.array(fieldName, maxFiles),
+  });
+}

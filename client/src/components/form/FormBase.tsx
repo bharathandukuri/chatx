@@ -1,50 +1,55 @@
-import { type ReactNode } from "react"
-import { useFieldContext } from "@/components/form/hooks"
+import { type ReactNode } from "react";
+import { useFieldContext } from "@/components/form/hooks";
 import {
   Field,
   FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from "@/components/ui/field"
+} from "@/components/ui/field";
 
 export type FormControlProps = {
-  label: string
-  description?: string
-}
+  label: string;
+  description?: string;
+  invalid?: boolean;
+};
 
 export type FormBaseProps = FormControlProps & {
-  children?: ReactNode
-  horizantal?: boolean
-  controlFirst?: boolean
-}
+  children?: ReactNode;
+  horizantal?: boolean;
+  controlFirst?: boolean;
+};
 
 function FormBase({
   label,
   description,
+  invalid,
   children,
   horizantal,
   controlFirst,
 }: FormBaseProps) {
-  const field = useFieldContext()
+  const field = useFieldContext();
 
-  const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid
+  const isInvalid =
+    Boolean(invalid) || (field.state.meta.isTouched && !field.state.meta.isValid);
+  const errorId = `${field.name}-error`;
 
   const labelElement = (
     <>
       <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
       {description && <FieldDescription>{description}</FieldDescription>}
     </>
-  )
+  );
 
   const errorElement = isInvalid && (
-    <FieldError errors={field.state.meta.errors}></FieldError>
-  )
+    <FieldError id={errorId} errors={field.state.meta.errors} />
+  );
 
   return (
     <Field
       orientation={horizantal ? "horizontal" : undefined}
       data-invalid={isInvalid}
+      className="gap-1.5"
     >
       {controlFirst ? (
         <>
@@ -62,6 +67,6 @@ function FormBase({
         </>
       )}
     </Field>
-  )
+  );
 }
-export default FormBase
+export default FormBase;

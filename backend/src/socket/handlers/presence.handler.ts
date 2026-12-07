@@ -1,147 +1,133 @@
 import { Server as SocketIOServer, Socket } from "socket.io";
-import { SocketEvent } from "../socket.events";
+import { User } from "@/models/user.model";
 import {
-  getOnlineUserIds,
-  isUserOnline,
-  setUserOffline,
+  scheduleUserOffline,
   setUserOnline,
 } from "@/services/presence.service";
+import { getSharedConversationUserIds } from "@/utils/shared-conversation";
+import { SocketEvent } from "../socket.events";
 
-async function getVisibleRecipients(
-  userId: string,
-  privacyField: "privacyOnlineStatus" | "privacyLastSeen",
-): Promise<string[] | "all"> {
-  const { User } = await import("@/models/user.model");
-  const user = await User.findById(userId).select(privacyField);
-  if (!user) return [];
-  const setting = user[privacyField] || "everyone";
+async function getPresenceVisibilityContext(userId: string): Promise<{
+  privacyOnlineStatus: "everyone" | "conversations" | "nobody";
+  privacyLastSeen: "everyone" | "conversations" | "nobody";
+  eligibleSharedIds: string[];
+  onlineRecipients: string[];
+}> {
+  const [user, usersWhoBlockedMe, sharedUserIds] = await Promise.all([
+    User.findById(userId)
+      .select("privacyOnlineStatus privacyLastSeen blockedUsers")
+      .lean(),
+    User.find({ blockedUsers: userId }).select("_id").lean(),
+    getSharedConversationUserIds(userId),
+  ]);
 
-  if (setting === "nobody") {
-    return [];
+  if (!user) {
+    return {
+      privacyOnlineStatus: "everyone",
+      privacyLastSeen: "everyone",
+      eligibleSharedIds: [],
+      onlineRecipients: [],
+    };
   }
-  if (setting === "conversations") {
-    const { Conversation } = await import("@/models/conversation.model");
-    const conversations = await Conversation.find(
-      { participants: userId },
-      { participants: 1 },
-    );
-    const participantIds = new Set<string>();
-    conversations.forEach((c) => {
-      c.participants.forEach((p) => {
-        if (p.toString() !== userId) {
-          participantIds.add(p.toString());
-        }
-      });
-    });
-    return Array.from(participantIds);
-  }
-  return "all";
+
+  const blockedSet = new Set<string>([
+    ...(user.blockedUsers ?? []).map((id) => id.toString()),
+    ...usersWhoBlockedMe.map((u) => u._id.toString()),
+  ]);
+
+  const eligibleSharedIds = sharedUserIds.filter((id) => !blockedSet.has(id));
+  const privacyOnlineStatus = user.privacyOnlineStatus || "everyone";
+  const privacyLastSeen = user.privacyLastSeen || "everyone";
+  const onlineRecipients =
+    privacyOnlineStatus === "nobody" ? [] : eligibleSharedIds;
+
+  return {
+    privacyOnlineStatus,
+    privacyLastSeen,
+    eligibleSharedIds,
+    onlineRecipients,
+  };
 }
 
+/**
+ * Registers connection presence, targeted privacy/block-aware broadcasts to shared-conversation
+ * peers, initial PRESENCE_SYNC state, and debounced multi-tab offline handling.
+ */
 export async function handlePresence(io: SocketIOServer, socket: Socket) {
   const userId = socket.data.userId as string;
 
-  socket.join(`user:${userId}`);
-  await setUserOnline(userId);
+  await socket.join(`user:${userId}`);
 
-  const onlineRecipients = await getVisibleRecipients(
-    userId,
-    "privacyOnlineStatus",
-  );
-  if (onlineRecipients === "all") {
-    io.emit(SocketEvent.PRESENCE_ONLINE, { userId });
-  } else {
-    onlineRecipients.forEach((rId) => {
-      io.to(`user:${rId}`).emit(SocketEvent.PRESENCE_ONLINE, { userId });
-    });
-    io.to(`user:${userId}`).emit(SocketEvent.PRESENCE_ONLINE, { userId });
-  }
+  socket.on("disconnect", () => {
+    void scheduleUserOffline(userId, async (lastSeenAt) => {
+      const ctx = await getPresenceVisibilityContext(userId);
+      const offlineLastSeen =
+        ctx.privacyLastSeen === "nobody" ? null : lastSeenAt.toISOString();
 
-  const onlineIds = await getOnlineUserIds();
-  const { User } = await import("@/models/user.model");
-  const { Conversation } = await import("@/models/conversation.model");
-  const allUsers = await User.find(
-    { _id: { $in: onlineIds } },
-    { privacyOnlineStatus: 1, privacyLastSeen: 1, lastSeenAt: 1 },
-  );
+      for (const recipientId of ctx.onlineRecipients) {
+        io.to(`user:${recipientId}`).emit(SocketEvent.PRESENCE_OFFLINE, {
+          userId,
+          lastSeenAt: offlineLastSeen,
+        });
+      }
 
-  const Aconversations = await Conversation.find(
-    { participants: userId },
-    { participants: 1 },
-  );
-  const AknownUserIds = new Set<string>();
-  Aconversations.forEach((c) => {
-    c.participants.forEach((p) => {
-      AknownUserIds.add(p.toString());
+      io.to(`user:${userId}`).emit(SocketEvent.PRESENCE_OFFLINE, {
+        userId,
+        lastSeenAt: lastSeenAt.toISOString(),
+      });
+    }).catch((err) => {
+      console.error("Failed to handle socket disconnect presence:", err);
     });
   });
 
-  const visibleOnlineIds: string[] = [];
+  const { becameOnline } = await setUserOnline(userId);
+  if (socket.disconnected) return;
+
+  const ctx = await getPresenceVisibilityContext(userId);
+  if (socket.disconnected) return;
+
+  if (becameOnline) {
+    for (const recipientId of ctx.onlineRecipients) {
+      io.to(`user:${recipientId}`).emit(SocketEvent.PRESENCE_ONLINE, {
+        userId,
+      });
+    }
+    io.to(`user:${userId}`).emit(SocketEvent.PRESENCE_ONLINE, { userId });
+  }
+
+  const peers =
+    ctx.eligibleSharedIds.length > 0
+      ? await User.find(
+          { _id: { $in: ctx.eligibleSharedIds } },
+          {
+            isOnline: 1,
+            privacyOnlineStatus: 1,
+            privacyLastSeen: 1,
+            lastSeenAt: 1,
+          },
+        ).lean()
+      : [];
+
+  if (socket.disconnected) return;
+
+  const visibleOnlineIds: string[] = [userId];
   const visibleLastSeenMap: Record<string, string> = {};
 
-  for (const u of allUsers) {
-    const bId = u._id.toString();
-    if (bId === userId) {
-      visibleOnlineIds.push(bId);
-      continue;
+  for (const peer of peers) {
+    const peerId = peer._id.toString();
+    const peerOnlineSetting = peer.privacyOnlineStatus || "everyone";
+    if (peer.isOnline && peerOnlineSetting !== "nobody") {
+      visibleOnlineIds.push(peerId);
     }
 
-    const onlineStatusSetting = u.privacyOnlineStatus || "everyone";
-    let canSeeOnline = false;
-    if (onlineStatusSetting === "everyone") {
-      canSeeOnline = true;
-    } else if (onlineStatusSetting === "conversations") {
-      canSeeOnline = AknownUserIds.has(bId);
-    }
-
-    if (canSeeOnline) {
-      visibleOnlineIds.push(bId);
-    }
-
-    const lastSeenSetting = u.privacyLastSeen || "everyone";
-    let canSeeLastSeen = false;
-    if (lastSeenSetting === "everyone") {
-      canSeeLastSeen = true;
-    } else if (lastSeenSetting === "conversations") {
-      canSeeLastSeen = AknownUserIds.has(bId);
-    }
-
-    if (canSeeLastSeen && u.lastSeenAt) {
-      visibleLastSeenMap[bId] = u.lastSeenAt.toISOString();
+    const peerLastSeenSetting = peer.privacyLastSeen || "everyone";
+    if (peerLastSeenSetting !== "nobody" && peer.lastSeenAt) {
+      visibleLastSeenMap[peerId] = new Date(peer.lastSeenAt).toISOString();
     }
   }
 
   socket.emit(SocketEvent.PRESENCE_SYNC, {
     onlineUserIds: visibleOnlineIds,
     lastSeenByUser: visibleLastSeenMap,
-  });
-
-  socket.on("disconnect", async () => {
-    await setUserOffline(userId);
-    if (!isUserOnline(userId)) {
-      const u = await User.findById(userId).select("lastSeenAt");
-      const lastSeenAt = u?.lastSeenAt
-        ? (u.lastSeenAt as Date).toISOString()
-        : new Date().toISOString();
-
-      const lastSeenRecipients = await getVisibleRecipients(
-        userId,
-        "privacyLastSeen",
-      );
-      if (lastSeenRecipients === "all") {
-        io.emit(SocketEvent.PRESENCE_OFFLINE, { userId, lastSeenAt });
-      } else {
-        lastSeenRecipients.forEach((rId) => {
-          io.to(`user:${rId}`).emit(SocketEvent.PRESENCE_OFFLINE, {
-            userId,
-            lastSeenAt,
-          });
-        });
-        io.to(`user:${userId}`).emit(SocketEvent.PRESENCE_OFFLINE, {
-          userId,
-          lastSeenAt,
-        });
-      }
-    }
   });
 }

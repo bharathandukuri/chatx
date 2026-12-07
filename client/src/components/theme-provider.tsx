@@ -1,5 +1,5 @@
-/* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
+import { resolveThemePreference } from "@/lib/theme-bootstrap"
 
 type Theme = "dark" | "light" | "system"
 type ResolvedTheme = "dark" | "light"
@@ -40,19 +40,14 @@ function getSystemTheme(): ResolvedTheme {
 }
 
 function disableTransitionsTemporarily() {
-  const style = document.createElement("style")
-  style.appendChild(
-    document.createTextNode(
-      "*,*::before,*::after{-webkit-transition:none!important;transition:none!important}"
-    )
-  )
-  document.head.appendChild(style)
+  const root = document.documentElement
+  root.classList.add("theme-transitions-disabled")
 
   return () => {
     window.getComputedStyle(document.body)
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        style.remove()
+        root.classList.remove("theme-transitions-disabled")
       })
     })
   }
@@ -104,14 +99,24 @@ export function ThemeProvider({
   const applyTheme = React.useCallback(
     (nextTheme: Theme) => {
       const root = document.documentElement
-      const resolvedTheme =
-        nextTheme === "system" ? getSystemTheme() : nextTheme
-      const restoreTransitions = disableTransitionOnChange
-        ? disableTransitionsTemporarily()
-        : null
+      const { resolvedTheme, colorScheme, themeColor } = resolveThemePreference({
+        storedTheme: nextTheme,
+        systemPrefersDark: getSystemTheme() === "dark",
+      })
+      const isChanging = !root.classList.contains(resolvedTheme)
+      const restoreTransitions =
+        disableTransitionOnChange && isChanging
+          ? disableTransitionsTemporarily()
+          : null
 
       root.classList.remove("light", "dark")
       root.classList.add(resolvedTheme)
+      root.style.colorScheme = colorScheme
+
+      const meta = document.querySelector('meta[name="theme-color"]')
+      if (meta) {
+        meta.setAttribute("content", themeColor)
+      }
 
       if (restoreTransitions) {
         restoreTransitions()

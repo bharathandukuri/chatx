@@ -12,7 +12,9 @@ export const SocketEvent = {
   CHAT_MESSAGE_EDITED: "chat:message_edited",
   CHAT_MESSAGE_DELETED: "chat:message_deleted",
   CHAT_MESSAGE_REACTED: "chat:message_reacted",
+  CONVERSATION_CREATED: "conversation:created",
   CONVERSATION_UPDATED: "conversation:updated",
+  CONVERSATION_REMOVED: "conversation:removed",
 
   PRESENCE_ONLINE: "presence:online",
   PRESENCE_OFFLINE: "presence:offline",

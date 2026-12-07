@@ -1,6 +1,9 @@
 import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useSocket } from "@/context/socket.context";
+import { getChatPath } from "@/lib/chat-routes";
 import { normalizeSocketMessage } from "@/lib/chat-utils";
+import { notifyIncomingMessage } from "@/lib/notification-service";
 import {
   SocketEvent,
   type MessagesReadPayload,
@@ -13,59 +16,22 @@ import type { PopulatedConversation, PopulatedMessage } from "@/types/chat";
 
 export function useChatSocket() {
   const { socket } = useSocket();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      const desktopNotifSetting = localStorage.getItem("desktop-notifications") !== "false";
-      if (desktopNotifSetting && Notification.permission === "default") {
-        Notification.requestPermission().catch(console.error);
-      }
-    }
-
     const onNewMessage = (raw: PopulatedMessage) => {
       const msg = normalizeSocketMessage(raw);
-      useChatStore.getState().onNewMessage(msg);
+      const chatStore = useChatStore.getState();
+      chatStore.onNewMessage(msg);
 
-      if (
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "granted" &&
-        msg.senderId._id !== useChatStore.getState().currentUserId
-      ) {
-        const desktopNotifSetting = localStorage.getItem("desktop-notifications") !== "false";
-        if (desktopNotifSetting) {
-          const isCurrentActive = useChatStore.getState().activeConversationId === msg.conversationId;
-          const isPageVisible = !document.hidden;
-
-          if (!isPageVisible || !isCurrentActive) {
-            const mutedConversationIds = useChatStore.getState().mutedConversationIds;
-            const isMuted = mutedConversationIds.includes(msg.conversationId);
-
-            if (!isMuted) {
-              const showPreviews = localStorage.getItem("message-previews") !== "false";
-              const title = showPreviews ? msg.senderId.name : "New Message";
-              const body = showPreviews
-                ? (msg.text || (msg.attachments?.length ? "📎 Attachment" : "Message"))
-                : "You received a new message";
-
-              try {
-                const notification = new Notification(title, {
-                  body,
-                  tag: msg.conversationId,
-                  requireInteraction: false,
-                });
-
-                notification.onclick = () => {
-                  window.focus();
-                  useChatStore.getState().setActiveConversation(msg.conversationId);
-                };
-              } catch (err) {
-                console.error("Failed to show Notification:", err);
-              }
-            }
-          }
-        }
-      }
+      notifyIncomingMessage({
+        message: msg,
+        currentUserId: chatStore.currentUserId,
+        mutedConversationIds: chatStore.mutedConversationIds,
+        onOpenConversation: (conversationId) => {
+          navigate(getChatPath(conversationId));
+        },
+      });
     };
 
     const onUploadProgress = (data: { localId: string; progress: number }) => {
@@ -97,7 +63,7 @@ export function useChatSocket() {
       lastSeenAt,
     }: {
       userId: string;
-      lastSeenAt: string;
+      lastSeenAt?: string | null;
     }) => {
       usePresenceStore.getState().setUserOffline(userId, lastSeenAt);
     };
@@ -114,10 +80,59 @@ export function useChatSocket() {
       useChatStore.getState().onMessageReacted(normalizeSocketMessage(raw));
     };
 
+    const onConversationCreated = (raw: PopulatedConversation) => {
+      useChatStore.getState().onConversationCreated(raw);
+    };
+
     const onConversationUpdated = (raw: PopulatedConversation) => {
       useChatStore.getState().onConversationUpdated(raw);
     };
 
+    const onConversationRemoved = ({ conversationId }: { conversationId: string }) => {
+      if (conversationId) {
+        useChatStore.getState().onConversationRemoved(conversationId);
+      }
+    };
+
+    let hadDisconnect = false;
+
+    const onDisconnect = () => {
+      hadDisconnect = true;
+    };
+
+    const onConnectError = () => {
+      hadDisconnect = true;
+    };
+
+    const onConnect = () => {
+      if (!hadDisconnect) return;
+      hadDisconnect = false;
+      const store = useChatStore.getState();
+      void store.fetchConversations();
+      if (
+        store.activeConversationId &&
+        !store.removedMemberGroupIds.includes(store.activeConversationId)
+      ) {
+        void store.refreshActiveConversation(store.activeConversationId);
+      }
+    };
+
+    const onBrowserOffline = () => {
+      hadDisconnect = true;
+    };
+
+    const onBrowserOnline = () => {
+      hadDisconnect = true;
+      if (socket.connected) {
+        onConnect();
+      }
+    };
+
+    socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onConnectError);
+    socket.on("connect", onConnect);
+    window.addEventListener("offline", onBrowserOffline);
+    window.addEventListener("online", onBrowserOnline);
     socket.on(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
     socket.on(SocketEvent.CHAT_TYPING, onTyping);
     socket.on(SocketEvent.CHAT_MESSAGES_READ, onMessagesRead);
@@ -128,9 +143,16 @@ export function useChatSocket() {
     socket.on(SocketEvent.CHAT_MESSAGE_EDITED, onMessageEdited);
     socket.on(SocketEvent.CHAT_MESSAGE_DELETED, onMessageDeleted);
     socket.on(SocketEvent.CHAT_MESSAGE_REACTED, onMessageReacted);
+    socket.on(SocketEvent.CONVERSATION_CREATED, onConversationCreated);
     socket.on(SocketEvent.CONVERSATION_UPDATED, onConversationUpdated);
+    socket.on(SocketEvent.CONVERSATION_REMOVED, onConversationRemoved);
 
     return () => {
+      socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onConnectError);
+      socket.off("connect", onConnect);
+      window.removeEventListener("offline", onBrowserOffline);
+      window.removeEventListener("online", onBrowserOnline);
       socket.off(SocketEvent.CHAT_NEW_MESSAGE, onNewMessage);
       socket.off(SocketEvent.CHAT_TYPING, onTyping);
       socket.off(SocketEvent.CHAT_MESSAGES_READ, onMessagesRead);
@@ -141,7 +163,9 @@ export function useChatSocket() {
       socket.off(SocketEvent.CHAT_MESSAGE_EDITED, onMessageEdited);
       socket.off(SocketEvent.CHAT_MESSAGE_DELETED, onMessageDeleted);
       socket.off(SocketEvent.CHAT_MESSAGE_REACTED, onMessageReacted);
+      socket.off(SocketEvent.CONVERSATION_CREATED, onConversationCreated);
       socket.off(SocketEvent.CONVERSATION_UPDATED, onConversationUpdated);
+      socket.off(SocketEvent.CONVERSATION_REMOVED, onConversationRemoved);
     };
-  }, [socket]);
+  }, [socket, navigate]);
 }

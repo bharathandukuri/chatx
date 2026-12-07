@@ -14,34 +14,49 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Mail } from "lucide-react";
-import { AxiosError } from "axios";
+import {
+  getApiErrorMessage,
+  isInvalidPasswordError,
+  showApiError,
+} from "@/lib/api-error";
+import { CurrentPasswordField } from "./CurrentPasswordField";
 
 interface ChangeEmailDialogProps {
   open: boolean;
   onClose: () => void;
+  userEmail?: string;
 }
 
-export function ChangeEmailDialog({ open, onClose }: ChangeEmailDialogProps) {
+export function ChangeEmailDialog({
+  open,
+  onClose,
+  userEmail,
+}: ChangeEmailDialogProps) {
   const [newEmail, setNewEmail] = useState("");
   const [emailPassword, setEmailPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const changeEmailMutation = useChangeEmail();
 
   const handleClose = () => {
     setNewEmail("");
     setEmailPassword("");
+    setPasswordError(null);
     onClose();
   };
 
   const handleUpdateEmail = async () => {
+    if (changeEmailMutation.isPending) return;
     if (!newEmail.trim()) {
       toast.error("Please enter a valid email address");
       return;
     }
     if (!emailPassword) {
-      toast.error("Please enter your current password");
+      setPasswordError("Please enter your current password");
       return;
     }
+
+    setPasswordError(null);
     try {
       await changeEmailMutation.mutateAsync({
         newEmail: newEmail.trim(),
@@ -52,9 +67,11 @@ export function ChangeEmailDialog({ open, onClose }: ChangeEmailDialogProps) {
       );
       handleClose();
     } catch (err) {
-      if (err instanceof AxiosError) {
-        toast.error(err?.response?.data?.message || "Failed to update email");
+      if (isInvalidPasswordError(err)) {
+        setPasswordError(getApiErrorMessage(err, "Invalid password"));
+        return;
       }
+      showApiError(err, "Failed to update email");
       console.error(err);
     }
   };
@@ -73,53 +90,69 @@ export function ChangeEmailDialog({ open, onClose }: ChangeEmailDialogProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="email">New Email Address</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="you@example.com"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              disabled={changeEmailMutation.isPending}
-            />
-          </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleUpdateEmail();
+          }}
+        >
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="email">New Email Address</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                disabled={changeEmailMutation.isPending}
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email-pass">Current Password</Label>
-            <Input
+            <CurrentPasswordField
+              key={String(open)}
               id="email-pass"
-              type="password"
-              placeholder="••••••••"
               value={emailPassword}
-              onChange={(e) => setEmailPassword(e.target.value)}
+              onChange={(val) => {
+                setEmailPassword(val);
+                if (passwordError) setPasswordError(null);
+              }}
+              error={passwordError}
               disabled={changeEmailMutation.isPending}
+              userEmail={userEmail}
+              hasUnsavedInput={Boolean(newEmail || emailPassword)}
+              onBeforeForgotNavigate={handleClose}
             />
           </div>
-        </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="outline" onClick={handleClose}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleUpdateEmail}
-            disabled={
-              !newEmail.trim() ||
-              !emailPassword ||
-              changeEmailMutation.isPending
-            }
-          >
-            {changeEmailMutation.isPending ? (
-              <>
-                <Spinner className="mr-2" /> Saving...
-              </>
-            ) : (
-              "Save Changes"
-            )}
-          </Button>
-        </DialogFooter>
+          <DialogFooter className="mt-4 gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleClose}
+              disabled={changeEmailMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                !newEmail.trim() ||
+                !emailPassword ||
+                changeEmailMutation.isPending
+              }
+            >
+              {changeEmailMutation.isPending ? (
+                <>
+                  <Spinner className="mr-2" /> Saving...
+                </>
+              ) : (
+                "Save Changes"
+              )}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

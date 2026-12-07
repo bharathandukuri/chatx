@@ -21,6 +21,11 @@ declare global {
       requestInfo?: RequestInfo;
       user: UserDocument;
       sessionId: mongoose.Types.ObjectId;
+      validated?: {
+        body?: any;
+        query?: any;
+        params?: any;
+      };
     }
   }
 }

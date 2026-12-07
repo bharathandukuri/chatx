@@ -1,284 +1,198 @@
-import { useState, useEffect, useRef, useMemo } from "react";
-import { Edit2, Check, X, Loader2 } from "lucide-react";
+import type { RefObject } from "react";
+import { AlertCircle, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { blockUser, unblockUser } from "@/api/methods/user";
-import { useGetBlockedUsers } from "@/api/hooks/user";
-import {
-  editConversationDetails,
-  leaveConversation,
-  deleteConversation,
-} from "@/api/methods/conversation";
-import { useQueryClient } from "@tanstack/react-query";
-import { useChatStore } from "@/store/chat";
+import { Spinner } from "@/components/ui/spinner";
+import { useConversationConfirm } from "@/hooks/use-conversation-confirm";
+import { useConversationDetails } from "@/hooks/use-conversation-details";
+import { getAvatarUrl, getUserDisplayName } from "@/lib/chat-utils";
+import { cn } from "@/lib/utils";
 import type { PopulatedConversation, PublicUser } from "@/types/chat";
-import { toast } from "sonner";
-
-import DetailPanelHeader from "./components/detail-panel/DetailPanelHeader";
-import DetailPanelAvatar from "./components/detail-panel/DetailPanelAvatar";
-import GroupMembersSection from "./components/detail-panel/GroupMembersSection";
+import { ConversationConfirmDialog } from "./components/conversation-confirm-dialog";
 import DetailPanelActions from "./components/detail-panel/DetailPanelActions";
+import DetailPanelAvatar from "./components/detail-panel/DetailPanelAvatar";
+import DetailPanelHeader from "./components/detail-panel/DetailPanelHeader";
+import { DetailPanelMediaSection } from "./components/detail-panel/DetailPanelMediaSection";
+import { DetailPanelProfileInfo } from "./components/detail-panel/DetailPanelProfileInfo";
+import GroupMembersSection from "./components/detail-panel/GroupMembersSection";
 
 type ConversationDetailPanelProps = {
+  id?: string;
+  headingId?: string;
+  panelRef?: RefObject<HTMLElement | null>;
+  isModalOverlay?: boolean;
+  isClosing?: boolean;
   onClose: () => void;
   conversation: PopulatedConversation;
   currentUser: PublicUser;
 };
 
 export function ConversationDetailPanel({
+  id,
+  headingId,
+  panelRef,
+  isModalOverlay = false,
+  isClosing = false,
   onClose,
   conversation,
   currentUser,
 }: ConversationDetailPanelProps) {
-  const queryClient = useQueryClient();
-  const [isEditingDetails, setIsEditingDetails] = useState(false);
-  const [editName, setEditName] = useState(conversation.name || "");
-  const [editDesc, setEditDesc] = useState(conversation.description || "");
+  const {
+    isGroup,
+    otherUser,
+    isCurrentUserAdmin,
+    isOnlyAdmin,
+    isBlocked,
+    checkingBlock,
+    isUpdatingBlock,
+    isMuted,
+    handleToggleMute,
+    isEditingDetails,
+    editName,
+    setEditName,
+    editDesc,
+    setEditDesc,
+    avatarPreview,
+    removeAvatar,
+    fileInputRef,
+    isSubmitting,
+    failedGroupAvatarFile,
+    isRetryingGroupAvatar,
+    handleRetryGroupAvatar,
+    handleDismissFailedGroupAvatar,
+    onConversationUpdated,
+    startEditing,
+    cancelEditing,
+    handleFileChange,
+    handleRemoveAvatar,
+    handleSaveDetails,
+    handleBlockToggle,
+  } = useConversationDetails({ conversation, currentUser, onClose });
 
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [removeAvatar, setRemoveAvatar] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    return () => {
-      if (avatarPreview) {
-        URL.revokeObjectURL(avatarPreview);
-      }
-    };
-  }, [avatarPreview]);
-
-  const onConversationUpdated = useChatStore((s) => s.onConversationUpdated);
-  const removeConversationLocally = useChatStore(
-    (s) => s.removeConversationLocally
-  );
-
-  const isGroup = conversation.isGroup;
-  const otherUser = conversation.participants.find(
-    (p) => p._id !== currentUser._id
-  );
-
-  const isCurrentUserAdmin = isGroup
-    ? conversation.admin?.some((a) => a._id === currentUser._id)
-    : false;
-
-  const isOnlyAdmin =
-    isGroup &&
-    isCurrentUserAdmin &&
-    conversation.admin?.length === 1 &&
-    conversation.admin[0]._id === currentUser._id;
-
-  const { data: blockedUsersData, isLoading: checkingBlock } =
-    useGetBlockedUsers();
-
-  const isBlocked = useMemo(() => {
-    if (isGroup || !otherUser || !blockedUsersData?.data?.blockedUsers)
-      return false;
-    return blockedUsersData.data.blockedUsers.some(
-      (u) => u._id === otherUser._id
-    );
-  }, [isGroup, otherUser, blockedUsersData]);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const file = e.target.files[0];
-      setAvatarFile(file);
-      setAvatarPreview(URL.createObjectURL(file));
-      setRemoveAvatar(false);
-    }
-  };
-
-  const handleRemoveAvatar = () => {
-    setAvatarFile(null);
-    if (avatarPreview) {
-      URL.revokeObjectURL(avatarPreview);
-    }
-    setAvatarPreview(null);
-    setRemoveAvatar(true);
-  };
-
-  const handleSaveDetails = async () => {
-    if (!editName.trim()) {
-      toast.error("Group name cannot be empty");
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      const formData = new FormData();
-      formData.append("name", editName.trim());
-      formData.append("description", editDesc.trim());
-      if (avatarFile) {
-        formData.append("groupAvatar", avatarFile);
-      }
-      if (removeAvatar) {
-        formData.append("removeAvatar", "true");
-      }
-
-      const res = await editConversationDetails(conversation._id, formData);
-      if (res.data?.conversation) {
-        onConversationUpdated(res.data.conversation);
-        setIsEditingDetails(false);
-        toast.success("Group details updated");
-      }
-    } catch (err) {
-      toast.error("Failed to update group details");
-      console.error(err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleBlockToggle = async () => {
-    if (!otherUser) return;
-    try {
-      if (isBlocked) {
-        await unblockUser(otherUser._id);
-        toast.success("User unblocked");
-      } else {
-        await blockUser(otherUser._id);
-
-        toast.success("User blocked");
-      }
-      queryClient.invalidateQueries({ queryKey: ["blocked-users"] });
-      queryClient.invalidateQueries({ queryKey: ["me"] });
-    } catch (err) {
-      toast.error("Failed to update block status");
-      console.error(err);
-    }
-  };
-
-  const handleLeaveGroup = async () => {
-    try {
-      const res = await leaveConversation(conversation._id);
-      if (res.data?.conversation) {
-        onConversationUpdated(res.data.conversation);
-      }
-      removeConversationLocally(conversation._id);
-      onClose();
-      toast.success("Left group successfully");
-    } catch (err) {
-      removeConversationLocally(conversation._id);
-      onClose();
-      console.error(err);
-      toast.success("Left group successfully");
-    }
-  };
-
-  const handleDeleteGroup = async () => {
-    try {
-      await deleteConversation(conversation._id);
-      removeConversationLocally(conversation._id);
-      onClose();
-      toast.success("Group deleted successfully");
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to delete group");
-    }
-  };
+  const { requestDelete, requestLeave, confirmDialogProps } =
+    useConversationConfirm({
+      conversation,
+      currentUserId: currentUser._id,
+      onSuccess: onClose,
+    });
 
   return (
-    <div className="absolute inset-y-0 right-0 z-50 flex h-full w-full flex-col overflow-hidden border-border/50 bg-background md:static md:z-auto md:w-80 md:border-l lg:w-85">
-      <DetailPanelHeader isGroup={isGroup} onClose={onClose} />
+    <aside
+      id={id}
+      ref={panelRef}
+      role={isModalOverlay ? "dialog" : "complementary"}
+      aria-modal={isModalOverlay ? true : undefined}
+      aria-labelledby={isModalOverlay && headingId ? headingId : undefined}
+      aria-label={
+        !isModalOverlay ? (isGroup ? "Group details" : "Contact details") : undefined
+      }
+      aria-hidden={isClosing || undefined}
+      inert={isClosing || undefined}
+      tabIndex={isModalOverlay ? -1 : undefined}
+      className={cn(
+        "fixed inset-0 z-(--z-drawer) flex h-full w-full flex-col overflow-hidden bg-sidebar outline-none md:inset-y-0 md:right-0 md:left-auto md:w-80 md:border-l md:border-border md:shadow-2xl xl:static xl:z-auto xl:w-[340px] xl:shrink-0 xl:shadow-none",
+        "animate-in slide-in-from-right duration-200 transition-[transform,opacity] ease-out motion-reduce:animate-none motion-reduce:transition-none",
+        isClosing && "pointer-events-none translate-x-full opacity-0"
+      )}
+    >
+      <DetailPanelHeader
+        isGroup={isGroup}
+        onClose={onClose}
+        headingId={headingId}
+      />
 
-      <div className="scrollbar-thin min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5">
-        <div className="flex flex-col items-center space-y-3 border-b border-border/40 pb-6 text-center">
+      <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
+        <div className="flex flex-col items-center space-y-3 border-b border-border/50 pb-5 text-center">
           <DetailPanelAvatar
             isGroup={isGroup}
             avatarPreview={avatarPreview}
-            groupAvatarUrl={conversation.groupAvatar?.url || null}
+            groupAvatarUrl={getAvatarUrl(conversation.groupAvatar) || null}
             removeAvatar={removeAvatar}
-            name={editName || conversation.name || ""}
+            name={
+              isGroup
+                ? editName || conversation.name || "Group"
+                : getUserDisplayName(otherUser)
+            }
             isEditingDetails={isEditingDetails}
             onFileChange={handleFileChange}
             onRemoveAvatar={handleRemoveAvatar}
             fileInputRef={fileInputRef}
-            otherUserAvatarUrl={otherUser?.avatar?.url || null}
+            otherUserAvatarUrl={getAvatarUrl(otherUser?.avatar) || null}
             isLoading={isSubmitting}
           />
 
-          {isGroup ? (
-            isEditingDetails ? (
-              <div className="w-full space-y-3 pt-2">
-                <Input
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Group name"
-                  className="text-center font-semibold"
-                />
-                <Input
-                  value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
-                  placeholder="Group description"
-                  className="text-center text-xs text-muted-foreground"
-                />
-                <div className="flex justify-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={isSubmitting}
-                    onClick={() => setIsEditingDetails(false)}
-                  >
-                    <X className="mr-1 h-4 w-4" /> Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={handleSaveDetails}
-                    disabled={isSubmitting}
-                  >
-                    {isSubmitting ? (
-                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Check className="mr-1 h-4 w-4" />
-                    )}
-                    Save
-                  </Button>
+          <DetailPanelProfileInfo
+            isGroup={isGroup}
+            isEditingDetails={isEditingDetails}
+            isCurrentUserAdmin={isCurrentUserAdmin}
+            isSubmitting={isSubmitting}
+            conversationName={conversation.name}
+            conversationDescription={conversation.description}
+            editName={editName}
+            editDesc={editDesc}
+            otherUser={otherUser}
+            onEditNameChange={setEditName}
+            onEditDescChange={setEditDesc}
+            onStartEditing={startEditing}
+            onCancelEditing={cancelEditing}
+            onSaveDetails={handleSaveDetails}
+          />
+
+          {isGroup && isCurrentUserAdmin && failedGroupAvatarFile && (
+            <div
+              data-slot="group-avatar-retry-banner"
+              role="alert"
+              className="w-full rounded-xl border border-destructive/30 bg-destructive-soft p-3 text-left text-destructive-soft-foreground"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-start gap-2">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">
+                      Group created, photo upload failed
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] opacity-85">
+                      {failedGroupAvatarFile.name}
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleDismissFailedGroupAvatar}
+                  disabled={isRetryingGroupAvatar}
+                  aria-label="Dismiss group photo upload failure notice"
+                  className="rounded-md p-1 opacity-75 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                >
+                  <X className="size-3.5" />
+                </button>
               </div>
-            ) : (
-              <div className="w-full space-y-1.5">
-                <div className="flex items-center justify-center gap-2">
-                  <h2 className="max-w-50 truncate text-xl font-bold tracking-tight">
-                    {conversation.name}
-                  </h2>
-                  {isCurrentUserAdmin && (
-                    <button
-                      onClick={() => {
-                        setIsEditingDetails(true);
-                        setEditName(conversation.name || "");
-                        setEditDesc(conversation.description || "");
-                        setAvatarFile(null);
-                        setAvatarPreview(null);
-                        setRemoveAvatar(false);
-                      }}
-                      className="text-muted-foreground transition-all hover:text-foreground"
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </button>
+
+              <div className="mt-2.5 flex justify-end">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={isRetryingGroupAvatar}
+                  onClick={() => void handleRetryGroupAvatar()}
+                  className="border-destructive/30 bg-card text-foreground hover:bg-muted"
+                >
+                  {isRetryingGroupAvatar ? (
+                    <Spinner className="mr-1.5 size-3" />
+                  ) : (
+                    <RefreshCw className="mr-1.5 size-3" />
                   )}
-                </div>
-                {conversation.description && (
-                  <p className="mx-auto max-w-xs text-xs wrap-break-word text-muted-foreground">
-                    {conversation.description}
-                  </p>
-                )}
+                  {isRetryingGroupAvatar ? "Retrying..." : "Retry upload"}
+                </Button>
               </div>
-            )
-          ) : (
-            <div className="w-full space-y-1">
-              <h2 className="max-w-55 truncate text-xl font-bold tracking-tight">
-                {otherUser?.name}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                @{otherUser?.username || "username"}
-              </p>
-              <p className="truncate pt-1 text-xs text-muted-foreground opacity-80">
-                {otherUser?.email}
-              </p>
             </div>
           )}
         </div>
+
+        {!isGroup && (
+          <DetailPanelMediaSection
+            conversationId={conversation._id}
+            lastMessageId={conversation.lastMessage?._id}
+          />
+        )}
 
         {isGroup && (
           <GroupMembersSection
@@ -291,18 +205,38 @@ export function ConversationDetailPanel({
           />
         )}
 
-        <DetailPanelActions
-          isGroup={isGroup}
-          isBlocked={isBlocked}
-          checkingBlock={checkingBlock}
-          isOnlyAdmin={!!isOnlyAdmin}
-          isCurrentUserAdmin={!!isCurrentUserAdmin}
-          onBlockToggle={handleBlockToggle}
-          onLeaveGroup={handleLeaveGroup}
-          onDeleteGroup={handleDeleteGroup}
-        />
+        {(!isGroup ||
+          conversation.participants.some(
+            (participant) => participant && participant._id === currentUser._id
+          )) && (
+          <>
+            <DetailPanelActions
+              isGroup={isGroup}
+              otherUser={otherUser}
+              isBlocked={isBlocked}
+              checkingBlock={checkingBlock}
+              isUpdatingBlock={isUpdatingBlock}
+              isMuted={isMuted}
+              isOnlyAdmin={!!isOnlyAdmin}
+              isCurrentUserAdmin={!!isCurrentUserAdmin}
+              onToggleMute={handleToggleMute}
+              onBlockToggle={handleBlockToggle}
+              onLeaveGroup={requestLeave}
+              onDeleteGroup={requestDelete}
+            />
+
+            {isGroup && (
+              <DetailPanelMediaSection
+                conversationId={conversation._id}
+                lastMessageId={conversation.lastMessage?._id}
+              />
+            )}
+          </>
+        )}
       </div>
-    </div>
+
+      <ConversationConfirmDialog {...confirmDialogProps} />
+    </aside>
   );
 }
 

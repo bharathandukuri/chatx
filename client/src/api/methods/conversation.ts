@@ -48,15 +48,20 @@ export async function deleteConversation(conversationId: string) {
   return res.data;
 }
 
+export type ArchiveConversationResponse = ApiResponse<{
+  archived: boolean;
+  conversationId: string;
+}>;
+
 export async function archiveConversation(conversationId: string) {
-  const res = await api.post<ApiResponse<{ conversation: PopulatedConversation }>>(
+  const res = await api.post<ArchiveConversationResponse>(
     `/conversation/${conversationId}/archive`
   );
   return res.data;
 }
 
 export async function unarchiveConversation(conversationId: string) {
-  const res = await api.post<ApiResponse<{ conversation: PopulatedConversation }>>(
+  const res = await api.post<ArchiveConversationResponse>(
     `/conversation/${conversationId}/unarchive`
   );
   return res.data;

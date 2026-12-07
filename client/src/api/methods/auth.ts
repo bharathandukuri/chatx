@@ -33,6 +33,11 @@ export const logoutFn = async () => {
   return res.data;
 };
 
+export const logoutAllFn = async () => {
+  const res = await api.post<LogoutFnReturnType>("/auth/logout-all");
+  return res.data;
+};
+
 export type RefreshFnReturnType = ApiResponse<{ accessToken: string }>;
 export const refreshFn = async () => {
   const res = await api.post<RefreshFnReturnType>(
@@ -45,7 +50,9 @@ export const refreshFn = async () => {
   return res.data;
 };
 
-export type VerifyEmailFnReturnType = ApiResponse;
+export type VerifyEmailFnReturnType = ApiResponse<{
+  alreadyVerified?: boolean;
+}>;
 export const verifyEmailFn = async (token: string) => {
   const res = await api.get<VerifyEmailFnReturnType>("/auth/verify-email", {
     params: { token },
@@ -56,7 +63,7 @@ export const verifyEmailFn = async (token: string) => {
 export type ResendVerificationFnReturnType = ApiResponse;
 export const resendVerificationFn = async (email: string) => {
   const res = await api.get<ResendVerificationFnReturnType>(
-    `/auth/resend-verification/${email}`
+    `/auth/resend-verification/${encodeURIComponent(email)}`
   );
   return res.data;
 };
@@ -64,7 +71,7 @@ export const resendVerificationFn = async (email: string) => {
 export type ForgotPasswordFnReturnType = ApiResponse;
 export const forgotPasswordFn = async (payload: ForgotPasswordSchemaType) => {
   const res = await api.post<ForgotPasswordFnReturnType>(
-    `/auth/forgot-password/${payload.email}`
+    `/auth/forgot-password/${encodeURIComponent(payload.email.trim())}`
   );
   return res.data;
 };

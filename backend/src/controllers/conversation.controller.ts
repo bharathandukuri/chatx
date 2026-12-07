@@ -14,25 +14,25 @@ import {
     makeAdmin,
     removeParticipant,
     unarchiveConversation,
-} from "@/services/conversation.service";
+} from "@/services/conversation";
 
 export const createOrGetDmHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {participantId} = createDmSchema.parse(req.body);
+    const {participantId} = req.validated?.body ?? createDmSchema.parse(req.body);
     const result = await createOrGetDm(user._id.toString(), participantId);
     return successResponse(res, HTTP_STATUS.OK, "Direct message conversation ready", result);
 });
 
 export const createConversationHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {name, participants} = createGroupConversationSchema.parse(req.body);
+    const {name, participants} = req.validated?.body ?? createGroupConversationSchema.parse(req.body);
     const result = await createGroup(user._id.toString(), {name, participants});
     return successResponse(res, HTTP_STATUS.CREATED, "Group conversation created successfully", result);
 });
 
 export const deleteConversationHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId} = req.params as { conversationId: string };
+    const {conversationId} = (req.validated?.params ?? req.params) as { conversationId: string };
     const result = await deleteConversation(user._id.toString(), conversationId);
     return successResponse(res, HTTP_STATUS.OK, "Conversation deleted successfully", result);
 });
@@ -45,21 +45,21 @@ export const getMyConversationsHandler = asyncHandler(async (req, res) => {
 
 export const archiveConversationHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId} = req.params as { conversationId: string };
+    const {conversationId} = (req.validated?.params ?? req.params) as { conversationId: string };
     const result = await archiveConversation(conversationId, user._id.toString());
     return successResponse(res, HTTP_STATUS.OK, "Conversation archived successfully", result);
 });
 
 export const unarchiveConversationHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId} = req.params as { conversationId: string };
+    const {conversationId} = (req.validated?.params ?? req.params) as { conversationId: string };
     const result = await unarchiveConversation(conversationId, user._id.toString());
     return successResponse(res, HTTP_STATUS.OK, "Conversation unarchived successfully", result);
 });
 
 export const leaveConversationHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId} = req.params as { conversationId: string };
+    const {conversationId} = (req.validated?.params ?? req.params) as { conversationId: string };
     const result = await leaveConversation(conversationId, user._id.toString());
 
     if ("deleted" in result) {
@@ -71,15 +71,15 @@ export const leaveConversationHandler = asyncHandler(async (req, res) => {
 
 export const addParticipantHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId} = req.params as { conversationId: string };
-    const {participantId} = req.body as { participantId: string };
+    const {conversationId} = (req.validated?.params ?? req.params) as { conversationId: string };
+    const {participantId} = (req.validated?.body ?? req.body) as { participantId: string };
     const result = await addParticipant(conversationId, user._id.toString(), participantId);
     return successResponse(res, HTTP_STATUS.OK, "Participant added successfully", result);
 });
 
 export const removeParticipantHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId, participantId} = req.params as {
+    const {conversationId, participantId} = (req.validated?.params ?? req.params) as {
         conversationId: string;
         participantId: string;
     };
@@ -89,16 +89,16 @@ export const removeParticipantHandler = asyncHandler(async (req, res) => {
 
 export const makeAdminHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId} = req.params as { conversationId: string };
-    const {participantId} = req.body as { participantId: string };
+    const {conversationId} = (req.validated?.params ?? req.params) as { conversationId: string };
+    const {participantId} = (req.validated?.body ?? req.body) as { participantId: string };
     const result = await makeAdmin(conversationId, user._id.toString(), participantId);
     return successResponse(res, HTTP_STATUS.OK, "Participant promoted to admin successfully", result);
 });
 
 export const editConversationDetailsHandler = asyncHandler(async (req, res) => {
     const user = req.user!;
-    const {conversationId} = req.params as { conversationId: string };
-    const {name, description, removeAvatar} = req.body as {
+    const {conversationId} = (req.validated?.params ?? req.params) as { conversationId: string };
+    const {name, description, removeAvatar} = (req.validated?.body ?? req.body) as {
         name?: string;
         description?: string;
         removeAvatar?: string;

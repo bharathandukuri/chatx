@@ -1,17 +1,16 @@
-import SessionsTab from "@/components/settings/session"
+import SessionsTab from "@/components/settings/session";
+import { SettingsPageHeader } from "@/components/settings/SettingsPageHeader";
 
 export default function SettingsSessionsPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Sessions</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage your active sessions. Revoke any device you don&apos;t recognise.
-        </p>
-      </div>
-      <div className="rounded-xl border border-border/50 bg-card p-5 shadow-sm">
+    <div className="animate-in space-y-6 duration-300 fade-in">
+      <SettingsPageHeader
+        title="Sessions"
+        description="Manage your active sessions and sign out devices you don't recognise."
+      />
+      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs sm:p-5">
         <SessionsTab />
       </div>
     </div>
-  )
+  );
 }

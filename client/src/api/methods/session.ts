@@ -18,3 +18,12 @@ export const revokeSessionFn = async (sessionId: string): Promise<RevokeSessionR
   const response = await api.delete(`/session/${sessionId}`)
   return response.data
 }
+
+export type RevokeOtherSessionsReturnType = ApiResponse<{
+  revokedCount: number
+}>
+
+export const revokeOtherSessionsFn = async (): Promise<RevokeOtherSessionsReturnType> => {
+  const response = await api.post("/session/revoke-others")
+  return response.data
+}

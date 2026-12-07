@@ -14,7 +14,14 @@ export const usernameSchema = z
         "Username can only contain letters, numbers, and underscores",
     );
 
-export const emailSchema = z.email("Invalid email address");
+export const emailSchema = z.preprocess(
+    (val) => (typeof val === "string" ? val.trim().toLowerCase() : val),
+    z.email("Invalid email address"),
+);
+
+export const emailParamSchema = z.object({
+    email: emailSchema,
+});
 
 export const passwordSchema = z
     .string("Password is required")

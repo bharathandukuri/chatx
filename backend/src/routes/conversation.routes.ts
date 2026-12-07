@@ -1,41 +1,94 @@
 import { Router } from "express";
 import {
+  addParticipantHandler,
+  archiveConversationHandler,
   createConversationHandler,
   createOrGetDmHandler,
   deleteConversationHandler,
-  getMyConversationsHandler,
-  archiveConversationHandler,
-  unarchiveConversationHandler,
-  leaveConversationHandler,
-  addParticipantHandler,
-  removeParticipantHandler,
-  makeAdminHandler,
   editConversationDetailsHandler,
+  getMyConversationsHandler,
+  leaveConversationHandler,
+  makeAdminHandler,
+  removeParticipantHandler,
+  unarchiveConversationHandler,
 } from "@/controllers/conversation.controller";
 import { authenticate } from "@/middlewares/authenticate";
-import { upload } from "@/middlewares/upload";
+import {
+  conversationReadLimiter,
+  conversationWriteLimiter,
+} from "@/middlewares/rateLimiter";
+import { uploadAvatar } from "@/middlewares/upload";
+import { validate } from "@/middlewares/validate";
+import {
+  conversationIdParamSchema,
+  createDmSchema,
+  createGroupConversationSchema,
+  editConversationDetailsSchema,
+  participantBodySchema,
+  removeParticipantParamsSchema,
+} from "@/schema/conversation.schema";
 
 const router = Router();
 
 router.use(authenticate);
 
-router.post("/dm", createOrGetDmHandler);
-router.post("/group/create", createConversationHandler);
-router.get("/", getMyConversationsHandler);
-router.delete("/:conversationId", deleteConversationHandler);
+router.post("/dm", conversationWriteLimiter, validate({ body: createDmSchema }), createOrGetDmHandler);
+router.post(
+  "/group/create",
+  conversationWriteLimiter,
+  validate({ body: createGroupConversationSchema }),
+  createConversationHandler,
+);
+router.get("/", conversationReadLimiter, getMyConversationsHandler);
+router.delete(
+  "/:conversationId",
+  conversationWriteLimiter,
+  validate({ params: conversationIdParamSchema }),
+  deleteConversationHandler,
+);
 
-router.post("/:conversationId/archive", archiveConversationHandler);
-router.post("/:conversationId/unarchive", unarchiveConversationHandler);
-router.post("/:conversationId/leave", leaveConversationHandler);
-router.post("/:conversationId/participants", addParticipantHandler);
+router.post(
+  "/:conversationId/archive",
+  conversationWriteLimiter,
+  validate({ params: conversationIdParamSchema }),
+  archiveConversationHandler,
+);
+router.post(
+  "/:conversationId/unarchive",
+  conversationWriteLimiter,
+  validate({ params: conversationIdParamSchema }),
+  unarchiveConversationHandler,
+);
+router.post(
+  "/:conversationId/leave",
+  conversationWriteLimiter,
+  validate({ params: conversationIdParamSchema }),
+  leaveConversationHandler,
+);
+router.post(
+  "/:conversationId/participants",
+  conversationWriteLimiter,
+  validate({ params: conversationIdParamSchema, body: participantBodySchema }),
+  addParticipantHandler,
+);
 router.delete(
   "/:conversationId/participants/:participantId",
+  conversationWriteLimiter,
+  validate({ params: removeParticipantParamsSchema }),
   removeParticipantHandler,
 );
-router.post("/:conversationId/admins", makeAdminHandler);
+router.post(
+  "/:conversationId/admins",
+  conversationWriteLimiter,
+  validate({ params: conversationIdParamSchema, body: participantBodySchema }),
+  makeAdminHandler,
+);
 router.patch(
   "/:conversationId",
-  upload.single("groupAvatar"),
+  conversationWriteLimiter,
+  validate({ params: conversationIdParamSchema }),
+  uploadAvatar("groupAvatar"),
+  validate({ body: editConversationDetailsSchema }),
   editConversationDetailsHandler,
 );
 

@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import {
   loginFn,
   registerFn,
+  logoutAllFn,
   logoutFn,
   refreshFn,
   verifyEmailFn,
@@ -57,6 +58,12 @@ export const useLogout = () => {
   })
 }
 
+export const useLogoutAll = () => {
+  return useMutation<LogoutFnReturnType, AxiosError<LogoutFnReturnType>, void>({
+    mutationFn: logoutAllFn,
+  })
+}
+
 export const useRefresh = () => {
   return useQuery<RefreshFnReturnType, AxiosError<RefreshFnReturnType>>({
     queryKey: ["refresh"],
@@ -65,15 +72,14 @@ export const useRefresh = () => {
   })
 }
 
-export const useVerifyEmail = (token: string) => {
-  return useQuery<VerifyEmailFnReturnType, AxiosError<VerifyEmailFnReturnType>>(
-    {
-      queryKey: ["verify-email", token],
-      queryFn: () => verifyEmailFn(token),
-      enabled: !!token,
-      retry: false,
-    }
-  )
+export const useVerifyEmail = () => {
+  return useMutation<
+    VerifyEmailFnReturnType,
+    AxiosError<VerifyEmailFnReturnType>,
+    string
+  >({
+    mutationFn: verifyEmailFn,
+  })
 }
 
 export const useResendVerification = () => {

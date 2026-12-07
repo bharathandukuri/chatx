@@ -1,216 +1,166 @@
-import { MessageSquare, Settings, Users, User, LogOut } from "lucide-react";
+import { useMemo } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { MessageSquare, MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { UserAvatar } from "@/components/UserAvatar";
+import { computeInboxUnreadBadge } from "@/lib/nav-utils";
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import type { PublicUser } from "@/types/chat";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useChatStore } from "@/store/chat";
-
-export type AppNavAction =
-  | "chats"
-  | "groups"
-  | "new-dm"
-  | "new-group"
-  | "settings";
-
-export type ConversationFilter = "dm" | "groups";
+import type { PublicUser } from "@/types/chat";
+import { AccountMenu } from "./components/account-menu";
 
 type AppNavProps = {
-  filter: ConversationFilter;
-  setFilter: (filter: ConversationFilter) => void;
+  onChatsClick?: () => void;
   className?: string;
-  variant?: "sidebar" | "bottom";
   currentUser: PublicUser | null;
-  onSettingsClick?: () => void;
   onLogout?: () => void;
+  inert?: boolean;
 };
 
+const ACTIVE_RAIL_INDICATOR_CLASS =
+  "before:pointer-events-none before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary";
+
+/**
+ * Primary navigation rail for tablet/desktop (`md+`) containing the brand tile,
+ * unified Chats trigger, and bottom Account menu trigger (active on `/settings`),
+ * while keeping the browser document title synced with inbox unread counts.
+ */
 export function AppNav({
-  filter,
-  setFilter,
+  onChatsClick,
   className,
-  variant = "sidebar",
   currentUser,
-  onSettingsClick,
   onLogout,
+  inert = false,
 }: AppNavProps) {
-  const conversations = useChatStore((s) => s.conversations);
+  const { pathname } = useLocation();
+  const currentUserId = currentUser?._id ?? "";
 
-  const dmUnreadCount = conversations
-    .filter((c) => !c.isGroup && !c.archivedBy?.includes(currentUser?._id ?? ''))
-    .reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
+  const conversations = useChatStore((state) => state.conversations);
+  const mutedConversationIds = useChatStore(
+    (state) => state.mutedConversationIds
+  );
 
-  const groupUnreadCount = conversations
-    .filter((c) => c.isGroup && !c.archivedBy?.includes(currentUser?._id ?? ''))
-    .reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
+  const badge = useMemo(
+    () =>
+      computeInboxUnreadBadge(
+        conversations,
+        currentUserId,
+        mutedConversationIds
+      ),
+    [conversations, currentUserId, mutedConversationIds]
+  );
 
-  const navItems: {
-    id: AppNavAction;
-    label: string;
-    icon: typeof MessageSquare;
-    filterValue?: ConversationFilter;
-    unreadCount?: number;
-    onClick: () => void;
-  }[] = [
-    {
-      id: "chats",
-      label: "Chats",
-      icon: MessageSquare,
-      filterValue: "dm",
-      unreadCount: dmUnreadCount,
-      onClick: () => {
-        setFilter("dm");
-      },
-    },
-    {
-      id: "groups",
-      label: "Groups",
-      icon: Users,
-      filterValue: "groups",
-      unreadCount: groupUnreadCount,
-      onClick: () => {
-        setFilter("groups");
-      },
-    },
-  ];
-
-  if (variant === "bottom") {
-    return (
-      <nav
-        className={cn(
-          "flex h-16 shrink-0 items-center justify-around border-t border-border/60 bg-card/95 px-2 backdrop-blur-md md:hidden",
-          className
-        )}
-        style={{ paddingBottom: "max(0px, env(safe-area-inset-bottom))" }}
-      >
-        {navItems.map(({ id, label, icon: Icon, onClick, filterValue, unreadCount }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onClick()}
-            className={cn(
-              "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground active:scale-95",
-              filter === filterValue ? "bg-background text-foreground" : null
-            )}
-          >
-            <div className="relative">
-              <Icon className="h-5 w-5" />
-              {(unreadCount ?? 0) > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[8px] font-bold text-white">
-                  {unreadCount! > 99 ? '99+' : unreadCount}
-                </span>
-              )}
-            </div>
-            <span className="truncate text-[10px] font-medium">{label}</span>
-          </button>
-        ))}
-
-        <button
-          type="button"
-          onClick={onSettingsClick}
-          className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground active:scale-95"
-        >
-          <Settings className="h-5 w-5" />
-          <span className="truncate text-[10px] font-medium">Settings</span>
-        </button>
-      </nav>
-    );
-  }
+  const isSettingsActive = pathname.startsWith("/settings");
+  const isChatsActive = !isSettingsActive;
 
   return (
     <nav
+      aria-label="Main navigation"
+      inert={inert}
+      aria-hidden={inert || undefined}
       className={cn(
-        "hidden w-18 shrink-0 flex-col border-r border-border/50 bg-card/30 py-4 md:flex",
+        "z-(--z-nav) hidden shrink-0 flex-col border-r border-border bg-sidebar py-4 md:flex md:w-[68px] lg:w-[72px]",
         className
       )}
     >
-      <div className="flex flex-col items-center gap-2">
-        <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/25">
-          <MessageSquare className="h-5 w-5 text-primary-foreground" />
-        </div>
+      <div className="flex w-full flex-col items-center gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Link
+              to="/chat"
+              onClick={onChatsClick}
+              aria-label="ChatX home"
+              className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20 ring-1 ring-primary/20 transition-colors outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none"
+            >
+              <MessageSquare className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          </TooltipTrigger>
+          <TooltipContent side="right">ChatX</TooltipContent>
+        </Tooltip>
 
-        {navItems.map(({ id, label, icon: Icon, onClick, filterValue, unreadCount }) => (
-          <Tooltip key={id}>
+        <div
+          className={cn(
+            "relative flex w-full justify-center",
+            isChatsActive && ACTIVE_RAIL_INDICATOR_CLASS
+          )}
+        >
+          <Tooltip>
             <TooltipTrigger asChild>
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
+                aria-current={isChatsActive ? "page" : undefined}
+                aria-label={badge.navAriaLabel}
                 className={cn(
-                  "h-11 w-11 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary",
-                  filter === filterValue ? "bg-primary/10 text-primary" : null
+                  "h-11 w-11 rounded-xl transition-colors motion-reduce:transition-none",
+                  isChatsActive
+                    ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border hover:bg-row-selected"
+                    : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
                 )}
-                onClick={() => onClick()}
+                onClick={onChatsClick}
               >
                 <div className="relative">
-                  <Icon className="h-5 w-5" />
-                  {(unreadCount ?? 0) > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[9px] font-bold text-white">
-                      {unreadCount! > 99 ? '99+' : unreadCount}
+                  <MessagesSquare className="h-5 w-5" aria-hidden="true" />
+                  {badge.count > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -top-2 -right-2.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] leading-none font-bold tabular-nums ring-2 ring-sidebar",
+                        badge.mutedOnly
+                          ? "bg-unread-muted-badge text-unread-muted-badge-foreground"
+                          : "bg-unread-badge text-unread-badge-foreground"
+                      )}
+                    >
+                      {badge.displayText}
                     </span>
                   )}
                 </div>
-                <span className="sr-only">{label}</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="right">{label}</TooltipContent>
+            <TooltipContent side="right">Chats</TooltipContent>
           </Tooltip>
-        ))}
+        </div>
       </div>
 
-      <div className="mt-auto flex flex-col items-center gap-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary"
-              onClick={onSettingsClick}
-            >
-              <Settings className="h-5 w-5" />
-              <span className="sr-only">Settings</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="right">Settings</TooltipContent>
-        </Tooltip>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button className="rounded-full transition-transform hover:scale-105 focus:outline-none">
-              <Avatar className="h-10 w-10 border border-border">
-                <AvatarImage src={currentUser?.avatar?.url} />
-                <AvatarFallback>
-                  {currentUser?.name?.[0] ?? <User className="h-4 w-4" />}
-                </AvatarFallback>
-              </Avatar>
-            </button>
-          </DropdownMenuTrigger>
-
-          <DropdownMenuContent align="end" side="right" className="w-56">
-            <DropdownMenuLabel className="flex flex-col">
-              <span className="font-medium">{currentUser?.name ?? "User"}</span>
-              <span className="text-xs text-muted-foreground">
-                @{currentUser?.username}
-              </span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onLogout} variant="destructive">
-              <LogOut className="mr-2 size-4" />
-              Logout
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+      <div className="mt-auto flex w-full flex-col items-center">
+        <div
+          className={cn(
+            "relative flex w-full justify-center",
+            isSettingsActive && ACTIVE_RAIL_INDICATOR_CLASS
+          )}
+        >
+          <AccountMenu
+            variant="desktop"
+            currentUser={currentUser}
+            onLogout={onLogout}
+            trigger={
+              <button
+                type="button"
+                aria-label="Account menu"
+                aria-current={isSettingsActive ? "page" : undefined}
+                className={cn(
+                  "flex h-11 w-11 items-center justify-center rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar motion-reduce:transition-none",
+                  isSettingsActive
+                    ? "bg-row-selected text-primary-text ring-1 ring-row-selected-border hover:bg-row-selected"
+                    : "text-muted-foreground hover:bg-row-hover hover:text-foreground"
+                )}
+              >
+                <UserAvatar
+                  user={currentUser}
+                  size="sm"
+                  isOnline
+                  className="ring-1 ring-border"
+                />
+              </button>
+            }
+          />
+        </div>
       </div>
     </nav>
   );
